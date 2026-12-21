@@ -1,0 +1,8 @@
+/* Notte */
+/* La stessa interfaccia piatta al buio: fondo nero, scritte color carta, il rosso per cio' che conta. Per lavorare la
+   sera senza lo schermo chiaro in faccia e per giudicare meglio le foto. */
+:root{
+  --paper:#141413; --paper2:#262624; --ink:#eceae4; --ink2:#cfcdc6; --mute:#8d8b84; --off:#4f4d48; --acc:#ff4a3a; --scr:#000;
+  --tab:#262624; --tabt:#8d8b84; --bar:#000; --bart:#eceae4;
+}
+.scr{border:2px solid var(--ink)}

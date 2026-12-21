@@ -1,0 +1,21 @@
+/* Ardesia */
+/* (5.10) Low key piu' morbido: grigio ardesia con grana, scritte bianche. Le scelte accese sono ARANCIONI (non bianche):
+   il bianco resta per le scritte e i contorni, l'arancione per cio' che e' scelto e per SCAN ALL. */
+:root{
+  --paper:#353532; --paper2:#41413d; --ink:#efede7; --ink2:#d0cdc5; --mute:#97948c; --off:#5f5d58; --acc:#ff7a29; --scr:#1a1a19;
+  --tab:#2a2a28; --tabt:#97948c; --bar:#222220; --bart:#efede7; --lite:#efede7; --white:var(--paper);
+  --sep:#4c4b47; --grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .07 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+html,body,.chassis,.mod,.mod:nth-child(2),.mod:nth-child(4),.panel,.tray,.cards,.trayhead,.bedwrap{background-color:var(--paper)!important;background-image:var(--grain)!important}
+header,header>.logo{background-color:var(--bar);background-image:var(--grain)}
+main>section{border-right:2px solid var(--sep)}
+.mod{border-bottom:2px solid var(--sep)}
+.trayhead{border-bottom:2px solid var(--sep)}
+.tabs button.on{background:var(--paper);background-image:var(--grain)}
+.scr{border:2px solid #46453f}
+/* le scelte accese: arancione pieno, scritte bianche */
+#modMode .frows .sw .opt.act,.fseg button.on,#modMode .tog.on,.dtog.on{background:var(--acc);color:#fff}
+#modMode .tog.on .bx,.dtog.on .bx{background:#fff;border-color:#fff}
+#modMode .tog.on small{color:#fff}
+.htools .lbtn.act,.htools .lbtn.on,.htools .tsz>button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.htools .lbtn.act kbd,.htools .lbtn.on kbd{background:#fff;color:var(--acc)}

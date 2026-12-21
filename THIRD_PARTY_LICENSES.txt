@@ -1,0 +1,757 @@
+SCN - THIRD-PARTY COMPONENTS AND THEIR LICENCES
+SCN itself: Copyright (C) 2026 Critical Hit Club, GNU GPL version 3 or later (file LICENSE).
+
+Everything below is free software or free-of-charge software; nothing in or around SCN needs a paid licence.
+Each entry gives: the component, its copyright holder(s), project URL, licence (SPDX identifier), how SCN
+uses it, and the file in the "licenze" folder that holds the full licence text.
+  bundled    = the file is inside the SCN release package (zip)
+  downloaded = the user's computer downloads it from the original publisher, only on first use or on request
+Packages listed in section C ship their own LICENSE / NOTICE files inside their ".dist-info" folders in the
+package; those files must be kept. They list further bundled libraries (for example numpy: OpenBLAS, LAPACK,
+GCC runtime; opencv: FFmpeg, libjpeg-turbo, libpng, zlib, libwebp, OpenJPEG; Pillow: freetype, libtiff, lcms2,
+harfbuzz and others; shapely: GEOS; onnxruntime: ThirdPartyNotices.txt). Versions are those of the Windows
+package at the time of writing; the licence of a newer version of the same project is the same unless its own
+notice says otherwise.
+Licence texts are in the folder "licenze" and are named by SPDX identifier. The text of GPL-3.0-or-later is the
+file LICENSE in the main folder.
+
+====================================================================================================
+A. CODE INSIDE THE SCN SOURCE
+====================================================================================================
+
+[A1] scanengine_lite.py
+    Copyright:   Copyright (c) 2026 gli autori di scanengine
+    Author:      the scanengine authors
+    URL:         (the file header names no URL; the full MIT text is inside the file, section "LICENZA
+                 (MIT)")
+    Licence:     MIT
+    Use in SCN:  bundled (source file, vendored unchanged in terms of licence)
+    Text:        licenze/MIT.txt
+    Notes:       SPDX line in the file: "SPDX-License-Identifier: MIT". The notice "in testa al file"
+                 must stay in the file.
+
+[A2] scandrivers_pubblici.py
+    Copyright:   Copyright (c) 2026 gli autori di scanengine
+    Author:      the scanengine authors
+    URL:         (same as A1)
+    Licence:     MIT
+    Use in SCN:  bundled (source file)
+    Text:        licenze/MIT.txt
+    Notes:       Same header and same MIT text as A1. The eSCL/Mopria specification it refers to is only
+                 read, not included.
+
+[A3] filmscan (ideas and thresholds for roll colour and infrared dust cleaning)
+    Copyright:   Copyright (c) 2026 TheTartalex
+    Author:      TheTartalex
+    URL:         https://github.com/TheTartalex/gretag_masterflex
+    Licence:     MIT
+    Use in SCN:  inspiration only: the code in SCN is written for SCN; credit kept as the author asks
+    Text:        licenze/MIT.txt and the full MIT text in CREDITS.txt
+    Notes:       Also credited in CREDITS.txt: roll classes idea from Kodak Digital EyeTech; infrared
+                 cleaning from Digital ICE as described by openICE and nkscan (ideas only, no code
+                 taken).
+
+[A4] SCN logo, icons, translations (lingue/*.json), themes
+    Copyright:   Copyright (C) 2026 Critical Hit Club
+    Licence:     GPL-3.0-or-later
+    Use in SCN:  bundled, own work of SCN
+    Text:        LICENSE
+
+[A5] verso.npz (orientation judge: numbers only, no photos)
+    Copyright:   Copyright (C) 2026 Critical Hit Club
+    Licence:     GPL-3.0-or-later
+    Use in SCN:  bundled, made by SCN
+    Text:        LICENSE
+    Notes:       Small table of coefficients computed on top of the ResNet50 features (see C5). It
+                 contains no image.
+
+====================================================================================================
+B. FONTS (embedded in ui.html)
+====================================================================================================
+
+[B1] Inter (variable, weight axis only), embedded as a subset in ui.html as WOFF2 under the CSS family name "Inter SCN" (font version 4.001, name table "Version 4.001;git-66647c0bb")
+    Copyright:   Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+    Author:      Rasmus Andersson and the Inter Project Authors
+    URL:         https://github.com/rsms/inter
+    Licence:     OFL-1.1
+    Use in SCN:  bundled inside ui.html (base64 @font-face, a subset: 230 characters, 518 glyphs)
+    Text:        licenze/OFL-1.1.txt
+    Notes:       Inter declares no Reserved Font Name (the copyright line of upstream LICENSE.txt has no
+                 "with Reserved Font Name"), so a subset under another CSS name is allowed. The OFL
+                 applies to the font file, not to ui.html; it does not make the rest of SCN OFL.
+                 Conditions kept: this copyright line and the licence text travel with the font (this
+                 file and licenze/OFL-1.1.txt); the font is not sold on its own.
+
+[B2] Yellowtail (only the three letters "Abc", converted to SVG outlines and drawn as vector paths in ui.html, constant ABC_ICON; the font file is NOT embedded)
+    Copyright:   Copyright (c) 2011 by Brian J. Bonislawsky DBA Astigmatic (AOETI). All rights reserved.
+                 Available under the Apache 2.0 licence.
+    Author:      Astigmatic (Brian J. Bonislawsky)
+    URL:         https://fonts.google.com/specimen/Yellowtail
+    Licence:     Apache-2.0
+    Use in SCN:  bundled inside ui.html, as vector outlines derived from the font
+    Text:        licenze/Apache-2.0.txt
+    Notes:       Verified on the Google Fonts repository: directory "apache/yellowtail", METADATA.pb
+                 says license "APACHE2" and carries the copyright line above
+                 (https://github.com/google/fonts/tree/main/apache/yellowtail). Yellowtail is NOT under
+                 the SIL OFL.
+                 ui.html (comment above ABC_ICON) and LEGGIMI.txt (line 220) still say "SIL Open Font
+                 License": that is wrong and should be corrected to Apache License 2.0.
+
+All other text in the app uses the fonts of the user's system (Segoe UI, system-ui) which are not distributed by SCN.
+
+====================================================================================================
+C. BUNDLED PYTHON AND PACKAGES (Windows package; macOS package: see C4)
+====================================================================================================
+
+[C1] CPython 3.12 (embedded 64-bit interpreter in folder "python")
+    Copyright:   Copyright (c) 2001 Python Software Foundation; All Rights Reserved (and earlier
+                 holders, see Python LICENSE.txt)
+    Author:      Python Software Foundation
+    URL:         https://www.python.org/
+    Licence:     Python-2.0.1
+    Use in SCN:  bundled (python\ in the Windows package)
+    Text:        licenze/Python-2.0.1.txt
+    Notes:       Keep python\LICENSE.txt that comes with the embeddable distribution: it also covers the
+                 libraries inside the interpreter (OpenSSL, SQLite, zlib, expat, libffi, bzip2, xz and
+                 others).
+
+[C2] Microsoft Visual C++ runtime DLLs (vcruntime140.dll, msvcp140.dll, vcomp140.dll and similar) next to python.exe and inside some wheels
+    Copyright:   Copyright (c) Microsoft Corporation
+    Author:      Microsoft
+    URL:         https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution
+    Licence:     LicenseRef-Microsoft-VC-Redistributable
+    Use in SCN:  bundled; not open source but free of charge and redistributable with applications under
+                 Microsoft's "distributable code" terms; cannot be modified
+    Text:        no SPDX text: terms at the URL above and in the licence of the Visual Studio
+                 redistributable
+    Notes:       Microsoft allows redistribution with an application. For the GPL they are normally read
+                 as the Windows system runtime (GPL-3.0 section 1, "System Libraries"); this is the
+                 usual reading, not legal advice. Costs nothing.
+
+[C3] CPython 3.12.8 embeddable 32-bit (folder "py32", used only by the TWAIN helper twain_bridge.py)
+    Author:      Python Software Foundation
+    URL:         https://www.python.org/ftp/python/3.12.8/python-3.12.8-embed-win32.zip
+    Licence:     Python-2.0.1
+    Use in SCN:  downloaded on first TWAIN use by SCN (core.py ensure_py32); the package builder
+                 (crea_pacchetto.py, DIRS) also copies the py32 folder of the builder PC into the
+                 Windows zip, so it can be bundled as well
+    Text:        licenze/Python-2.0.1.txt
+
+C-pkg  PYTHON PACKAGES IN THE WINDOWS PACKAGE (python\Lib\site-packages), versions as installed
+        Use for all of them: bundled in the Windows package. "Text" gives the file in licenze/.
+
+[C-01] bottle 0.13.4
+    Copyright:   Copyright (c) 2009-2024, Marcel Hellkamp.
+    Author:      Marcel Hellkamp
+    URL:         http://bottlepy.org/
+    Licence:     MIT
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/MIT.txt
+    Notes:       needed by pywebview
+
+[C-02] certifi 2026.10.23
+    Copyright:   (data package: Mozilla CA certificate bundle, no copyright line in its LICENSE)
+    Author:      Kenneth Reitz and contributors
+    URL:         https://github.com/certifi/python-certifi
+    Licence:     MPL-2.0
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/MPL-2.0.txt
+    Notes:       data file cacert.pem, not modified by SCN
+
+[C-03] cffi 2.1.1
+    Copyright:   (its LICENSE has no copyright line; it is MIT No Attribution)
+    Author:      Armin Rigo, Maciej Fijalkowski
+    URL:         https://cffi.readthedocs.io/
+    Licence:     MIT-0
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/MIT-0.txt
+
+[C-04] charset-normalizer 3.5.2
+    Copyright:   Copyright (c) 2025 TAHRI Ahmed R.
+    Author:      Ahmed R. TAHRI
+    URL:         https://pypi.org/project/charset-normalizer/
+    Licence:     MIT
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/MIT.txt
+    Notes:       needed by requests
+
+[C-05] clr_loader 0.3.1
+    Copyright:   Copyright (c) 2019-2026 Benedikt Reinartz
+    Author:      Benedikt Reinartz
+    URL:         https://pypi.org/project/clr-loader/
+    Licence:     MIT
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/MIT.txt
+    Notes:       needed by pythonnet / pywebview (Windows window)
+
+[C-06] colorlog 6.12.0
+    Copyright:   Copyright (c) 2012-2021 Sam Clements <sam@borntyping.co.uk>
+    Author:      Sam Clements
+    URL:         https://pypi.org/project/colorlog/
+    Licence:     MIT
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/MIT.txt
+    Notes:       needed by rapidocr
+
+[C-07] flatbuffers 25.12.19
+    Copyright:   (no copyright line is shipped in the wheel; licence stated in METADATA: Apache 2.0)
+    Author:      Derek Bailey (Google)
+    URL:         https://github.com/google/flatbuffers
+    Licence:     Apache-2.0
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/Apache-2.0.txt
+    Notes:       needed by onnxruntime
+
+[C-08] idna 3.20
+    Copyright:   Copyright (c) 2013-2026, Kim Davies and contributors.
+    Author:      Kim Davies and contributors
+    URL:         https://pypi.org/project/idna/
+    Licence:     BSD-3-Clause
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/BSD-3-Clause.txt
+    Notes:       needed by requests
+
+[C-09] ifaddr 0.2.0
+    Copyright:   Copyright (c) 2014 Stefan C. Mueller
+    Author:      Stefan C. Mueller
+    URL:         https://pypi.org/project/ifaddr/
+    Licence:     MIT
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/MIT.txt
+    Notes:       needed by zeroconf
+
+[C-10] numpy 2.5.4
+    Copyright:   Copyright (c) 2005-2025, NumPy Developers. Bundled: OpenBLAS Copyright (c) 2011-2014,
+                 The OpenBLAS Project (BSD-3-Clause); LAPACK (BSD-3-Clause-Open-MPI); GCC runtime
+                 library (GPL-3.0-or-later WITH GCC-exception-3.1)
+    Author:      NumPy Developers
+    URL:         https://numpy.org/
+    Licence:     BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 AND BSD-3-Clause-Open-MPI AND
+                 GPL-3.0-or-later WITH GCC-exception-3.1
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/BSD-3-Clause.txt, licenze/0BSD.txt, licenze/MIT.txt, licenze/Zlib.txt,
+                 licenze/CC0-1.0.txt, licenze/BSD-3-Clause-Open-MPI.txt, licenze/GCC-exception-3.1.txt
+                 (GPL text: LICENSE)
+    Notes:       the GCC runtime part is GPL-3 with the runtime exception: compatible with SCN; its
+                 source is on gcc.gnu.org
+
+[C-11] omegaconf 2.4.0
+    Copyright:   Copyright (c) 2018, Omry Yadan; bundled ANTLR4 runtime: Copyright (c) 2012-2022 The
+                 ANTLR Project. All rights reserved.
+    Author:      Omry Yadan
+    URL:         https://github.com/hydra-ecosystem/omegaconf
+    Licence:     BSD-3-Clause
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/BSD-3-Clause.txt
+    Notes:       needed by rapidocr
+
+[C-12] onnxruntime 1.31.1
+    Copyright:   Copyright (c) Microsoft Corporation
+    Author:      Microsoft
+    URL:         https://onnxruntime.ai/
+    Licence:     MIT
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/MIT.txt
+    Notes:       runs the ONNX models; wheel ships ThirdPartyNotices.txt, to be kept
+
+[C-13] opencv-python-headless 5.0.0.93
+    Copyright:   Packaging: Copyright (c) Olli-Pekka Heinisuo (MIT). OpenCV library: Apache-2.0, see the
+                 wheel (cv2/LICENSE-3RD-PARTY.txt). Includes FFmpeg as a separate DLL
+                 (opencv_videoio_ffmpeg*.dll, LGPL-2.1-or-later) and libjpeg-turbo, libpng, zlib,
+                 libwebp, OpenJPEG
+    Author:      Olli-Pekka Heinisuo (packaging) and the OpenCV team (library)
+    URL:         https://github.com/opencv/opencv-python
+    Licence:     Apache-2.0 AND MIT AND LGPL-2.1-or-later
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/Apache-2.0.txt, licenze/MIT.txt, licenze/LGPL-2.1-or-later.txt
+    Notes:       FFmpeg DLL is dynamically loaded and replaceable (LGPL condition); source:
+                 https://github.com/opencv/opencv-python
+
+[C-14] packaging 26.3
+    Copyright:   Copyright (c) Donald Stufft and individual contributors.
+    Author:      Donald Stufft and individual contributors
+    URL:         https://pypi.org/project/packaging/
+    Licence:     Apache-2.0 OR BSD-2-Clause
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/Apache-2.0.txt, licenze/BSD-2-Clause.txt
+    Notes:       dual licence; either may be used
+
+[C-15] pillow 13.0.0
+    Copyright:   The Python Imaging Library (PIL) is Copyright (c) 1997-2011 by Secret Labs AB;
+                 Copyright (c) 1995-2011 by Fredrik Lundh and contributors. Pillow is Copyright (c) 2010
+                 by Jeffrey 'Alex' Clark and contributors. Wheel also bundles libpng, zlib, libjpeg-
+                 turbo, freetype, lcms2 and others with their own notices.
+    Author:      Jeffrey A. Clark (Alex) and contributors; originally Fredrik Lundh / Secret Labs AB
+    URL:         https://python-pillow.org/
+    Licence:     MIT-CMU
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/MIT-CMU.txt
+    Notes:       keep the LICENSE file of the wheel: it lists the bundled libraries
+
+[C-16] pip 26.2.2
+    Copyright:   Copyright (c) 2008-present The pip developers (see AUTHORS.txt file); vendored
+                 libraries keep their own licences inside pip\_vendor
+    Author:      The pip developers (PyPA)
+    URL:         https://pip.pypa.io/
+    Licence:     MIT
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/MIT.txt
+    Notes:       used to install the optional pieces
+
+[C-17] protobuf 7.36.2
+    Copyright:   Copyright 2008 Google Inc.  All rights reserved.
+    Author:      Google
+    URL:         https://developers.google.com/protocol-buffers/
+    Licence:     BSD-3-Clause
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/BSD-3-Clause.txt
+    Notes:       needed by onnxruntime / rapidocr
+
+[C-18] proxy_tools 0.1.0
+    Copyright:   NOT VERIFIED: the sdist has no licence file and no copyright line; PyPI/classifier say
+                 MIT
+    Author:      Jonathan Tushman
+    URL:         https://github.com/jtushman/proxy_tools
+    Licence:     MIT
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/MIT.txt
+    Notes:       needed by pywebview; one small file
+
+[C-19] pyclipper 1.4.0
+    Copyright:   Copyright (c) 2015 Gregor Ratajc, Lukas Treyer, Maxime Chalton
+    Author:      Gregor Ratajc, Lukas Treyer, Maxime Chalton (wrapper); Clipper library by Angus Johnson
+    URL:         https://github.com/fonttools/pyclipper
+    Licence:     MIT
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/MIT.txt
+    Notes:       needed by rapidocr; the bundled Clipper C++ library by Angus Johnson is not covered by
+                 the wheel LICENSE text: NOT VERIFIED (upstream states Boost Software License)
+
+[C-20] pycparser 3.12
+    Copyright:   Copyright (c) 2008-2027, Eli Bendersky
+    Author:      Eli Bendersky
+    URL:         https://github.com/eliben/pycparser
+    Licence:     BSD-3-Clause
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/BSD-3-Clause.txt
+    Notes:       needed by cffi
+
+[C-21] pythonnet 3.2.1
+    Copyright:   Copyright (c) 2006-2021 the contributors of the Python.NET project
+    Author:      The Contributors of the Python.NET Project
+    URL:         https://pythonnet.github.io/
+    Licence:     MIT
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/MIT.txt
+    Notes:       lets pywebview talk to WebView2 on Windows
+
+[C-22] pytwain 2.3.0
+    Copyright:   (COPYING.txt of the sdist: "Copyright Notice - This software is distributed under the
+                 GNU General Public Licence, Version 2"; no holder names, no "or later")
+    Author:      Mikhail Denisenko (maintainer)
+    URL:         https://github.com/denisenkom/pytwain
+    Licence:     GPL-2.0-only
+    Use in SCN:  NOT in the 64-bit Python of the package. Shipped only inside py32\ (module "twain"), where it
+                 is loaded by the separate 32-bit TWAIN helper (twain_bridge.py, its own process, standard
+                 library + twain only). See section D3.
+    Text:        licenze/GPL-2.0-only.txt
+    Notes:       GPL version 2 ONLY. The helper twain_bridge.py is licensed
+                 "GPL-2.0-only OR GPL-3.0-or-later" so that it can be used with it. The optional direct TWAIN
+                 driver in the main program is installed by the user from PyPI with the button in SCN.
+
+[C-23] pywebview 6.2.1
+    Copyright:   Copyright (c) 2014-2017, Roman Sirokov. Includes the Microsoft WebView2 SDK DLLs
+                 (webview\lib\Microsoft.Web.WebView2.*.dll, WebView2Loader.dll): Copyright (C) Microsoft
+                 Corporation (BSD-3-Clause, https://www.nuget.org/packages/Microsoft.Web.WebView2)
+    Author:      Roman Sirokov
+    URL:         https://pywebview.flowrl.com/
+    Licence:     BSD-3-Clause
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/BSD-3-Clause.txt
+    Notes:       native app window. The WebView2 Runtime itself (Microsoft Edge engine) is part of
+                 Windows 10/11 or installed by Microsoft; SCN does not ship it
+
+[C-24] pywin32 312
+    Copyright:   Copyright (c) 1994-2008, Mark Hammond (and others, see the wheel notices); includes
+                 Scintilla and other parts with their own licence files
+    Author:      Mark Hammond and contributors
+    URL:         https://github.com/mhammond/pywin32
+    Licence:     PSF-2.0
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/PSF-2.0.txt
+    Notes:       declared as "PSF" (Python Software Foundation licence); the wheel LICENSE files must be
+                 kept
+
+[C-25] PyYAML 6.0.3
+    Copyright:   Copyright (c) 2006-2016 Kirill Simonov; Copyright (c) 2017-2021 Ingy döt Net
+    Author:      Kirill Simonov, Ingy dot Net
+    URL:         https://pyyaml.org/
+    Licence:     MIT
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/MIT.txt
+    Notes:       needed by rapidocr
+
+[C-26] rapidocr 3.10.0
+    Copyright:   Copyright (c) 2021 RapidAI. Copyright (c) 2021 RapidOCR Authors. All rights reserved.
+    Author:      RapidAI / RapidOCR Authors (SWHL)
+    URL:         https://github.com/RapidAI/RapidOCR
+    Licence:     Apache-2.0
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/Apache-2.0.txt
+    Notes:       OCR of photo backs. The wheel contains the models PP-OCRv6 det/rec (small) and a text-
+                 line classifier, see C5
+
+[C-27] rawpy 0.28.0
+    Copyright:   Copyright (c) 2014 Maik Riechert. Bundles LibRaw (raw_r.dll) by LibRaw LLC, licensed
+                 under LGPL-2.1 or CDDL-1.0 (the wheel ships the LGPL-2.1 text as LICENSE.LibRaw) and
+                 vcomp140.dll (Microsoft).
+    Author:      Maik Riechert
+    URL:         https://github.com/letmaik/rawpy
+    Licence:     MIT AND LGPL-2.1-only
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/MIT.txt, licenze/LGPL-2.1-only.txt
+    Notes:       camera raw files. LibRaw used under the LGPL-2.1 option, as a separate DLL
+
+[C-28] requests 2.34.2
+    Copyright:   Copyright 2019 Kenneth Reitz
+    Author:      Kenneth Reitz
+    URL:         https://github.com/psf/requests
+    Licence:     Apache-2.0
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/Apache-2.0.txt
+    Notes:       the wheel NOTICE file must be kept
+
+[C-29] shapely 2.2.0
+    Copyright:   Copyright (c) 2007, Sean C. Gillies. 2019, Casper van der Wel. 2007-2022, Shapely
+                 Contributors. Bundles GEOS (LGPL-2.1, https://libgeos.org) and msvcp140.dll (Microsoft)
+    Author:      Sean Gillies and Shapely contributors
+    URL:         https://github.com/shapely/shapely
+    Licence:     BSD-3-Clause AND LGPL-2.1-only
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/BSD-3-Clause.txt, licenze/LGPL-2.1-only.txt
+    Notes:       GEOS is a separate DLL
+
+[C-30] six 1.17.0
+    Copyright:   Copyright (c) 2010-2024 Benjamin Peterson
+    Author:      Benjamin Peterson
+    URL:         https://github.com/benjaminp/six
+    Licence:     MIT
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/MIT.txt
+    Notes:       needed by rapidocr
+
+[C-31] tqdm 4.70.1
+    Copyright:   Copyright (c) 2013 Noam Yorav-Raphael (original author); MPL-2.0 files 2015-2026 (c)
+                 Casper da Costa-Luis; part 2016 (c) on behalf of Google Inc.
+    Author:      Casper da Costa-Luis, Noam Yorav-Raphael and tqdm developers
+    URL:         https://github.com/tqdm/tqdm
+    Licence:     MPL-2.0 AND MIT
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/MPL-2.0.txt, licenze/MIT.txt
+    Notes:       needed by rapidocr; MPL: source of tqdm is public at the URL
+
+[C-32] typing_extensions 4.16.0
+    Copyright:   Copyright (c) 2001 Python Software Foundation (see the licence text in the wheel)
+    Author:      Python Software Foundation and contributors
+    URL:         https://github.com/python/typing_extensions
+    Licence:     PSF-2.0
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/PSF-2.0.txt
+
+[C-33] urllib3 2.8.0
+    Copyright:   Copyright (c) 2008-2020 Andrey Petrov and contributors.
+    Author:      Andrey Petrov and contributors
+    URL:         https://urllib3.readthedocs.io/
+    Licence:     MIT
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/MIT.txt
+    Notes:       needed by requests
+
+[C-34] zeroconf 0.154.0
+    Copyright:   Copyright 2003 Paul Scott-Murphy; Copyright 2014 William McBrine; Copyright 2014-2021
+                 Jakub Stasiak; Copyright 2020-2026 J. Nick Koston
+    Author:      Paul Scott-Murphy, William McBrine, Jakub Stasiak, J. Nick Koston and contributors
+    URL:         https://github.com/python-zeroconf/python-zeroconf
+    Licence:     LGPL-2.1-or-later
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/LGPL-2.1-or-later.txt
+    Notes:       network scanner discovery; used as an unmodified library: LGPL-2.1+ can be combined
+                 with GPL-3.0 (section 3 of the LGPL)
+
+[C-35] zstandard 0.25.0
+    Copyright:   Copyright (c) 2016, Gregory Szorc
+    Author:      Gregory Szorc
+    URL:         https://github.com/indygreg/python-zstandard
+    Licence:     BSD-3-Clause
+    Use in SCN:  bundled in the Windows package
+    Text:        licenze/BSD-3-Clause.txt
+
+[C4] macOS package (SCN.app): Python 3.13 runtime for Apple Silicon and Intel plus libraries, built by strumenti/prepara_mac_runtime.py
+    Author:      Python Software Foundation; built by Astral (python-build-standalone, release 20261026, CPython 3.13.18)
+    URL:         https://github.com/astral-sh/python-build-standalone
+    Licence:     Python-2.0.1
+    Use in SCN:  bundled in the macOS zip, one copy for Apple Silicon and one for Intel.
+    Text:        licenze/Python-2.0.1.txt
+    Notes:       Package list read from the .dist-info folders of the built macOS zip (SCN 5.02). The
+                 packages are the same projects as in the table above, with the same licences, plus the
+                 macOS-only ones listed below ([C4-1] to [C4-5]).
+
+[C4-1] pyobjc-core and pyobjc-framework-Cocoa, -Quartz, -WebKit, -Security, -UniformTypeIdentifiers, -ImageCaptureCore 13.1
+    Author:      Ronald Oussoren and the PyObjC contributors
+    URL:         https://github.com/ronaldoussoren/pyobjc
+    Licence:     MIT
+    Use in SCN:  bundled in the macOS package only (window and scanners seen by macOS)
+    Text:        licenze/MIT.txt
+
+[C4-2] coloredlogs 15.0.1
+    Copyright:   Copyright (c) 2020 Peter Odding
+    Author:      Peter Odding
+    URL:         https://pypi.org/project/coloredlogs/
+    Licence:     MIT
+    Use in SCN:  bundled in the macOS package, Intel copy only
+    Text:        licenze/MIT.txt
+    Notes:       needed by the onnxruntime build for Intel Macs
+
+[C4-3] humanfriendly 10.0
+    Copyright:   Copyright (c) 2021 Peter Odding
+    Author:      Peter Odding
+    URL:         https://pypi.org/project/humanfriendly/
+    Licence:     MIT
+    Use in SCN:  bundled in the macOS package, Intel copy only
+    Text:        licenze/MIT.txt
+    Notes:       needed by coloredlogs
+
+[C4-4] mpmath 1.3.0
+    Copyright:   Copyright (c) 2005-2021 Fredrik Johansson and mpmath contributors
+    Author:      Fredrik Johansson
+    URL:         https://mpmath.org/
+    Licence:     BSD-3-Clause
+    Use in SCN:  bundled in the macOS package, Intel copy only
+    Text:        licenze/BSD-3-Clause.txt
+    Notes:       needed by sympy
+
+[C4-5] sympy 1.14.0
+    Copyright:   Copyright (c) 2006-2023 SymPy Development Team
+    Author:      SymPy development team
+    URL:         https://www.sympy.org/
+    Licence:     BSD-3-Clause
+    Use in SCN:  bundled in the macOS package, Intel copy only
+    Text:        licenze/BSD-3-Clause.txt
+    Notes:       needed by the onnxruntime build for Intel Macs
+
+[C5] Bundled models in the packages
+    Use in SCN:  bundled
+    Notes:       modelli/yunet.onnx - YuNet face detector. opencv_zoo version: Copyright (c) 2020 Shiqi
+                 Yu <shiqi.yu@gmail.com>, MIT
+                 (https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet). The
+                 origin of the exact file in modelli/ is not recorded in the source: NOT VERIFIED (the
+                 upstream training repo ShiqiYu/libfacedetection.train is BSD-3-Clause, Copyright (c)
+                 2022-2026 Shiqi Yu; both are free). Licence text: licenze/MIT.txt and
+                 licenze/BSD-3-Clause.txt.
+                 modelli/resnet50_imagenet.onnx - PP-ResNet50 (PaddlePaddle) as ported in OpenCV Zoo.
+                 Copyright (c) 2021 PaddlePaddle Authors. All Rights Reserved. Apache-2.0
+                 (https://github.com/opencv/opencv_zoo/tree/main/models/image_classification_ppresnet).
+                 Bundled in Windows and macOS zips; downloaded in the Linux zip. Licence text:
+                 licenze/Apache-2.0.txt.
+                 rapidocr/models/PP-OCRv6_det_small.onnx, PP-OCRv6_rec_small.onnx,
+                 ch_ppocr_mobile_v2.0_cls_mobile.onnx - PaddleOCR models (PaddlePaddle Authors) shipped
+                 inside the rapidocr wheel; Apache-2.0 (rapidocr wheel is Apache-2.0 and PaddleOCR is
+                 Apache-2.0). Licence text: licenze/Apache-2.0.txt.
+
+[C6] SANE for Windows (folder "sane": scanimage.exe, SANE backends and the DLLs they need, built by the MSYS2 project, package mingw-w64-ucrt-x86_64-sane 1.4.0)
+    Copyright:   Copyright (C) 1996-2026 David Mosberger-Tang, Andreas Beck and the SANE contributors
+                 (each backend file carries its own copyright line)
+    Author:      SANE Project; packaged by MSYS2
+    URL:         https://www.sane-project.org/  (source: https://gitlab.com/sane-project/backends, tag
+                 1.4.0; MSYS2 recipe: https://github.com/msys2/MINGW-
+                 packages/tree/master/mingw-w64-sane)
+    Licence:     GPL-2.0-or-later WITH LicenseRef-SANE-exception
+    Use in SCN:  bundled in the Windows package, run by SCN as a separate process (scanimage.exe)
+    Text:        licenze/GPL-2.0-or-later.txt, licenze/SANE-exception.txt
+    Notes:       Most backends are GPL-2.0-or-later with the SANE exception (permission to link); not
+                 every backend applies the exception and a few have additional terms (see the head of
+                 each backend file).
+                 The MSYS2 dependencies in the same folder (libusb LGPL-2.1+, libjpeg-turbo, libpng,
+                 libtiff, libxml2, curl, libieee1284, mingw runtime ...) have their own licences: the
+                 folder sane\licenze (copied from MSYS2 share/licenses by sane.py) and the file
+                 sane\SANE_LICENSE.txt must stay in the package.
+                 Source code: the MSYS2 source packages of the exact versions shipped (upstream source,
+                 MSYS2 patches and build recipe) are published next to each SCN release, in the file
+                 SCN_sorgenti_SANE_1.4.0.zip (folder "msys2").
+
+[C7] SANE extra drivers for Windows (folder "sane_extra": drivers MSYS2 does not distribute - Canon PIXMA, Avision, SnapScan, Plustek, UMAX, Mustek and others), compiled for SCN from the official SANE 1.4.0 sources with the patch scn_patch_sane-1.4.0.diff
+    Copyright:   Copyright (C) the SANE authors (per file); the patch scn_patch_sane-1.4.0.diff is
+                 Copyright (C) 2026 Critical Hit Club, under the same licence as the files it changes
+    Author:      SANE Project; patch by Critical Hit Club
+    URL:         https://gitlab.com/sane-project/backends (tag 1.4.0)
+    Licence:     GPL-2.0-or-later WITH LicenseRef-SANE-exception
+    Use in SCN:  bundled in the Windows package, run as a separate process; experimental
+    Text:        licenze/GPL-2.0-or-later.txt, licenze/SANE-exception.txt
+    Notes:       A modified, compiled GPL work. The patch ships in the package (sane_extra\licenze) and
+                 the complete corresponding source (unmodified sane-backends 1.4.0 archive, patch, added
+                 headers and build steps) is published next to each SCN release, in the file
+                 SCN_sorgenti_SANE_1.4.0.zip (folder "sane_extra").
+
+====================================================================================================
+D. INSTALLED OR DOWNLOADED AT RUN TIME (not inside the release zip unless stated)
+====================================================================================================
+
+[D1] Python packages installed by pip on macOS and Linux when SCN.sh first runs (and optionally on Windows)
+    Licence:     BSD-3-Clause AND MIT AND Apache-2.0 AND MIT-CMU
+    Use in SCN:  downloaded from PyPI on first start: numpy, opencv-python-headless, Pillow (always);
+                 pyusb (BSD-3-Clause, Copyright 2009-2017 Wander Lairson Costa, Copyright 2009-2021
+                 PyUSB contributors, https://pyusb.github.io/pyusb); pyobjc-framework-ImageCaptureCore
+                 on macOS (MIT, Ronald Oussoren and the PyObjC contributors,
+                 https://github.com/ronaldoussoren/pyobjc); rawpy, onnxruntime, rapidocr (and their
+                 dependencies) when the feature is used
+    Text:        licenze/BSD-3-Clause.txt, licenze/MIT.txt, licenze/Apache-2.0.txt, licenze/MIT-CMU.txt;
+                 licences of the others as in section C
+    Notes:       pyusb needs the system library libusb (LGPL-2.1-or-later), not shipped by SCN. Nothing
+                 is redistributed by SCN here: pip fetches the packages and their own licence files from
+                 PyPI.
+
+[D2] python-build-standalone portable Python (Linux/macOS via SCN.sh, version and checksums fixed in the script)
+    Author:      Astral and the Python Software Foundation
+    URL:         https://github.com/astral-sh/python-build-standalone
+    Licence:     Python-2.0.1
+    Use in SCN:  downloaded on first start by SCN.sh (SHA-256 checked)
+    Text:        licenze/Python-2.0.1.txt
+    Notes:       The build bundles libraries of its own (OpenSSL, SQLite, zlib ...); their notices are
+                 inside the downloaded Python.
+
+[D3] pytwain (module "twain") 2.3.0
+    Copyright:   COPYING.txt of the sdist: "This software is distributed under the GNU General Public
+                 Licence, Version 2." (no holder names)
+    Author:      Mikhail Denisenko
+    URL:         https://github.com/denisenkom/pytwain
+    Licence:     GPL-2.0-only
+    Use in SCN:  downloaded from PyPI on first TWAIN use (core.py ensure_py32 -> py32\twain; scanners.py
+                 ensure_twain). Imported by twain_bridge.py (separate 32-bit helper process, talks to
+                 SCN through its command line and one JSON line) and by diagnosi.py
+    Text:        licenze/GPL-2.0-only.txt
+    Notes:       GPL version 2 ONLY: the licence says "Version 2", with no "or any later version". It
+                 cannot be combined into one work with GPL-3.0-or-later code; see REPORT_LICENZE.md and
+                 the licence header advice for twain_bridge.py.
+
+[D4] OpenCV Zoo - PP-ResNet50 orientation model (resnet50_imagenet.onnx)
+    Copyright:   Copyright (c) 2021 PaddlePaddle Authors. All Rights Reserved.
+    URL:         https://github.com/opencv/opencv_zoo/tree/main/models/image_classification_ppresnet
+    Licence:     Apache-2.0
+    Use in SCN:  downloaded (~100 MB) by engine.py ensure_orient_model when not in the package (Linux
+                 zip, or a Windows/macOS install without it)
+    Text:        licenze/Apache-2.0.txt
+
+[D5] YuNet face detector (face_detection_yunet_2023mar.onnx) - People feature
+    Copyright:   Copyright (c) 2020 Shiqi Yu <shiqi.yu@gmail.com>
+    Author:      Shiqi Yu; conversion by OpenCV Zoo
+    URL:         https://huggingface.co/opencv/face_detection_yunet and
+                 https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet
+    Licence:     MIT
+    Use in SCN:  downloaded on first use by volti.py (232 589 bytes)
+    Text:        licenze/MIT.txt
+
+[D6] SFace face recognition (face_recognition_sface_2021dec.onnx) - People feature
+    Copyright:   SFace: Sigmoid-Constrained Hypersphere Loss for Robust Face Recognition, Yaoyao Zhong
+                 et al.; ONNX conversion by Chengrui Wang; hosted by OpenCV Zoo (no holder line in its
+                 LICENSE file)
+    URL:         https://huggingface.co/opencv/face_recognition_sface and
+                 https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface
+    Licence:     Apache-2.0
+    Use in SCN:  downloaded on first use by volti.py (38.7 MB)
+    Text:        licenze/Apache-2.0.txt
+    Notes:       OpenCV Zoo README: "All files in this directory are licensed under Apache 2.0 License".
+                 The training data of the face models is not a licence matter of SCN, but faces are
+                 personal data: SCN processes them only on the user's computer.
+
+[D7] PP-OCR models and rapidocr for macOS/Linux
+    Author:      PaddlePaddle Authors; RapidAI
+    URL:         https://github.com/RapidAI/RapidOCR
+    Licence:     Apache-2.0
+    Use in SCN:  downloaded: ocr.py installs rapidocr + onnxruntime with pip when needed; models come
+                 inside the rapidocr wheel (see C-rapidocr)
+    Text:        licenze/Apache-2.0.txt
+
+[D8] llama.cpp (llama-server and its libraries; release builds b11669 and b12110)
+    Copyright:   Copyright (c) 2023-2026 The ggml authors
+    Author:      ggml-org / Georgi Gerganov and contributors
+    URL:         https://github.com/ggml-org/llama.cpp
+    Licence:     MIT
+    Use in SCN:  optional, downloaded on request when the user turns on "Deep reading" (deep.py):
+                 official binary release zips from GitHub; runs as a separate local server
+    Text:        licenze/MIT.txt
+    Notes:       The official zip also contains the Vulkan/CPU runtime libraries it needs; their notices
+                 are in the zip.
+
+[D9] Qwen3.5 9B (GGUF quantisation by Unsloth: unsloth/Qwen3.5-9B-GGUF, quant UD-Q4_K_XL; model: Qwen/Qwen3.5-9B)
+    Copyright:   Copyright Alibaba Cloud / Qwen team (model); Unsloth (GGUF)
+    Author:      Qwen Team; Unsloth
+    URL:         https://huggingface.co/unsloth/Qwen3.5-9B-GGUF and
+                 https://huggingface.co/Qwen/Qwen3.5-9B
+    Licence:     Apache-2.0
+    Use in SCN:  optional, downloaded on request (~6.5 GB) by deep.py; the model card says apache-2.0
+    Text:        licenze/Apache-2.0.txt
+
+[D10] ITA-OCR (ueuegio/ITA-OCR, GGUF, fine-tune of GLM-OCR for Italian handwriting)
+    Author:      ueuegio (GioOtto); base model GLM-OCR by Z.ai (zai-org)
+    URL:         https://huggingface.co/ueuegio/ITA-OCR
+    Licence:     MIT
+    Use in SCN:  optional, downloaded on request (~1.1 GB) by deep.py
+    Text:        licenze/MIT.txt
+    Notes:       Model card: licence MIT, base model zai-org/GLM-OCR (MIT). It is the work of a private
+                 person; the training pages are not published. Used as-is, not redistributed by SCN.
+
+[D11] olmOCR 2 7B (lmstudio-community/olmOCR-2-7B-1025-GGUF, from allenai/olmOCR-2-7B-1025, fine-tuned from Qwen2.5-VL-7B-Instruct)
+    Author:      Allen Institute for AI (Ai2); LM Studio community quantisation; base Qwen team
+    URL:         https://huggingface.co/allenai/olmOCR-2-7B-1025
+    Licence:     Apache-2.0
+    Use in SCN:  optional, downloaded on request (~6 GB) by deep.py
+    Text:        licenze/Apache-2.0.txt
+    Notes:       Model cards of the GGUF, of olmOCR and of Qwen2.5-VL-7B-Instruct all say apache-2.0.
+
+[D12] LightOnOCR-3-1B Historic German Handwriting (b-straub/LightOnOCR-3-1B-Historic-German-Handwriting, GGUF)
+    Author:      b-straub; base model LightOnOCR-3-1B by LightOn (Apache-2.0)
+    URL:         https://huggingface.co/b-straub/LightOnOCR-3-1B-Historic-German-Handwriting
+    Licence:     CC-BY-SA-4.0
+    Use in SCN:  optional, downloaded on request (~1.5 GB) by deep.py; never inside the SCN zip
+    Text:        licenze/CC-BY-SA-4.0.txt
+    Notes:       Model weights under CC BY-SA 4.0 (attribution + share-alike on the weights if they are
+                 redistributed or adapted). SCN only downloads them to the user's computer from the
+                 author's page and does not redistribute or change them, so no obligation falls on the
+                 SCN package. The card also lists the training sources and their credits.
+                 This is the only licence in SCN with a share-alike condition on a data file; it is not
+                 a non-commercial one.
+
+[D13] PaddleOCR-VL 1.6 (PaddlePaddle/PaddleOCR-VL-1.6-GGUF)
+    Copyright:   PaddlePaddle Authors (Baidu)
+    Author:      PaddlePaddle
+    URL:         https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.6-GGUF
+    Licence:     Apache-2.0
+    Use in SCN:  optional, downloaded on request (~2 GB) by deep.py
+    Text:        licenze/Apache-2.0.txt
+
+[D14] 32-bit Python for TWAIN: see C3
+    Licence:     Python-2.0.1
+    Use in SCN:  downloaded on first TWAIN use
+    Text:        licenze/Python-2.0.1.txt
+
+[D15] SANE backends from MSYS2 (Windows, when the sane folder is missing)
+    URL:         https://mirror.msys2.org/mingw/ucrt64/
+    Licence:     GPL-2.0-or-later WITH LicenseRef-SANE-exception
+    Use in SCN:  downloaded on request by sane.py ensure() from the official MSYS2 repository (same
+                 content as C6)
+    Text:        licenze/GPL-2.0-or-later.txt, licenze/SANE-exception.txt
+
+[D16] SANE on macOS/Linux (scanimage from sane-backends / sane-utils)
+    Licence:     GPL-2.0-or-later WITH LicenseRef-SANE-exception
+    Use in SCN:  NOT shipped: SCN calls the scanimage the user installed (apt, brew)
+    Text:        licenze/GPL-2.0-or-later.txt, licenze/SANE-exception.txt
+
+[D17] Microsoft Edge WebView2 Runtime (Windows window engine)
+    Author:      Microsoft
+    URL:         https://developer.microsoft.com/microsoft-edge/webview2/
+    Licence:     LicenseRef-Microsoft-WebView2-Runtime
+    Use in SCN:  NOT shipped: already part of Windows 10/11 or installed by Microsoft; free of charge.
+                 If missing, SCN opens the classic Edge window
+    Text:        no text: Microsoft terms at the URL
+
+End of list.

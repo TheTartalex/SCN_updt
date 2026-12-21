@@ -1,0 +1,81 @@
+SCN - CREDITS / CREDITI
+
+SCN is free software: you can redistribute it and modify it under the terms of the GNU General Public License
+as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later
+version (see the file LICENSE).
+Copyright (C) 2026 Critical Hit Club.
+
+SCN is free of charge. Everything it uses is free software or free of charge; the full list, with licences and
+copyright lines, is in THIRD_PARTY_LICENSES.txt, and the licence texts are in the folder "licenze".
+
+ENGLISH
+
+Thank you to the people whose work SCN stands on:
+
+  - filmscan by TheTartalex, MIT licence (details below): the roll colour and infrared dust cleaning ideas.
+  - scanengine (scanengine_lite.py and scandrivers_pubblici.py), MIT licence: scanner acquisition (WIA, TWAIN,
+    eSCL/AirScan, WSD).
+  - The SANE project and MSYS2: the scanner drivers for Windows (GPL, with the SANE exception).
+  - Python and its community; NumPy, OpenCV, Pillow, ONNX Runtime, RapidOCR / PaddleOCR (PP-OCR), rawpy / LibRaw,
+    pywebview, zeroconf and the other packages in THIRD_PARTY_LICENSES.txt.
+  - OpenCV Zoo: YuNet (Shiqi Yu), SFace and PP-ResNet50 (PaddlePaddle) models.
+  - Optional readers, downloaded on request: llama.cpp (ggml), Qwen3.5, ITA-OCR, olmOCR 2, LightOnOCR (Historic
+    German Handwriting) and PaddleOCR-VL.
+  - Fonts: Inter, by The Inter Project Authors (SIL Open Font License 1.1); Yellowtail, by Astigmatic
+    (Apache License 2.0), used for the READ icon.
+  - pytwain (GPL version 2), used only by the separate TWAIN helper program.
+
+Film: roll colour and infrared dust cleaning
+  Ideas and thresholds from filmscan by TheTartalex, https://github.com/TheTartalex/gretag_masterflex
+  (software for the Kodak/Gretag Masterflex minilab film scanner), MIT licence:
+  - frames that are under- or overexposed, fogged or flat do not set the light and colour of the roll;
+  - a frame much warmer than the rest of the roll (tungsten light) is corrected more;
+  - the infrared channel is aligned to the red channel before cleaning, and grain is put back where opaque dust
+    was rebuilt.
+  The code in SCN is written for SCN; the idea of the roll classes comes from Kodak Digital EyeTech, the infrared
+  cleaning from Digital ICE as described by openICE and nkscan.
+
+ITALIANO
+
+SCN e' software libero: lo puoi ridistribuire e modificare secondo i termini della GNU General Public License
+pubblicata dalla Free Software Foundation, versione 3 della licenza o (a tua scelta) una versione successiva
+(vedi il file LICENSE). Copyright (C) 2026 Critical Hit Club.
+
+SCN e' gratuito. Tutto quello che usa e' software libero o gratuito: l'elenco completo, con licenze e righe di
+copyright, e' in THIRD_PARTY_LICENSES.txt (in inglese); i testi delle licenze sono nella cartella "licenze".
+
+Grazie a chi ha scritto il lavoro su cui SCN poggia: filmscan di TheTartalex (MIT); scanengine (MIT); il progetto
+SANE e MSYS2 per i driver degli scanner su Windows; Python e le sue librerie (NumPy, OpenCV, Pillow, ONNX Runtime,
+RapidOCR / PaddleOCR, rawpy / LibRaw, pywebview, zeroconf e le altre); i modelli di OpenCV Zoo (YuNet, SFace,
+PP-ResNet50); i lettori facoltativi che si scaricano su richiesta (llama.cpp, Qwen3.5, ITA-OCR, olmOCR 2,
+LightOnOCR, PaddleOCR-VL); i font Inter (SIL Open Font License 1.1) e Yellowtail (Apache License 2.0);
+pytwain (GPL versione 2), usato solo dal programma di appoggio TWAIN, che e' un programma a parte.
+
+  Pellicola: colore del rullino e pulizia della polvere con l'infrarosso
+  Idee e soglie da filmscan di TheTartalex (link sopra), licenza MIT. Il codice in SCN e' scritto per SCN.
+
+-----------------------------------------------------------------------------------------------------------
+filmscan - MIT licence text / testo della licenza MIT
+-----------------------------------------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2026 TheTartalex
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

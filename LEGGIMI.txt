@@ -1,0 +1,1954 @@
+SCN - scansione automatica di stampe, negativi e diapositive, con qualsiasi scanner
+(la versione e' scritta nella finestra dell'app; qui sotto le novita', dalla piu' recente. In English: README.txt)
+
+PRIMA VOLTA (pacchetto autonomo per Windows 10/11 a 64 bit)
+  1. Scompatta TUTTO lo zip in una cartella a piacere (es. Desktop\SCN). Non serve installare nulla:
+     Python e tutti i componenti sono gia' dentro (cartella "python").
+  2. Doppio clic su SCN.bat. Se Windows dice "PC protetto da Windows": Ulteriori informazioni -> Esegui comunque.
+  3. Accendi lo scanner collegato via USB e premi SCAN ALL. Fine.
+  Serve internet SOLO per: la prima scansione TWAIN (scarica il modulo twain, 1 MB) e i lettori di READING
+  la prima volta che li scegli. Tutto il resto lavora offline.
+  Problemi? In SCN: LOG > "report a problem" e manda lo zip che crea. Se SCN non si apre: DIAGNOSI.bat.
+  Mac e Linux, e come fare il beta test: BETA.txt.
+
+NOVITA' 5.30 · I REPORT ARRIVANO
+  - Il tasto REPORT spedisce davvero: il report (log, sistema, scanner, impostazioni, niente foto) va al postino dei
+    report e arriva per mail al team di SCN. Senza internet resta in coda e parte al prossimo avvio. L'indirizzo
+    della mail non e' dentro SCN: nel pacchetto c'e' solo report.json con l'indirizzo del postino.
+  - README: al primo avvio SCN e' in inglese (prima diceva "nella lingua del computer", non era vero).
+
+NOVITA' 5.29 · AVVISO DELLE VERSIONI NUOVE
+  - All'avvio SCN chiede una volta a GitHub qual e' l'ultima versione di SCN. Se ce n'e' una piu' nuova compare un
+    riquadro in alto a destra: DOWNLOAD scarica nel browser lo zip giusto per questo computer, WHAT'S NEW apre la
+    pagina della versione (cosa cambia e come aggiornare), LATER lo nasconde fino al prossimo avvio. Niente si
+    installa da solo e non si manda niente su di te o sulle foto.
+  - Si spegne nella finestra SCANNER > updates > OFF.
+
+NOVITA' 5.28 · SCHERMI PICCOLI
+  - Sugli schermi bassi (portatili 1366x768, dove i tasti si mettono in fila) SCAN ALL e PREVIEW ONLY mostrano solo
+    il nome: la riga sopra non ci stava e finiva coi puntini.
+  - Sugli schermi stretti le frasette grigie dentro i tasti DUST e RESTORE ("and scratches", "by infrared",
+    "faded colours") vanno via invece di finire coi puntini: la spiegazione resta nel suggerimento.
+
+NOVITA' 5.27 · LABORATORIO DI SCONTORNO
+  - Gli slider di 02 bordo (dettaglio, margine, rilevamento) sono squadrati come il resto dell'app: barra piatta,
+    cursore rettangolare, la parte fatta in rosso.
+  - 03 lati: i quattro lati stanno su una riga sola (nome sopra, mm al centro, "find edge" sotto).
+  - La riga sotto il mouse non diventa piu' gialla: nel tema scuro il testo non si leggeva.
+
+NOVITA' 5.26 · SCRITTE DEI TASTI SU UNA RIGA
+  - La riga sopra SCAN ALL e PREVIEW ONLY e' piu' corta e non va mai a capo, in nessuna lingua: se non ci sta si
+    rimpicciolisce un poco (es. "inbox empty → detect → crop", "preview → frames → 3200 dpi").
+
+NOVITA' 5.25 · TASTI E TEMA
+  - SCAN ALL e PREVIEW ONLY ridisegnati: niente icone, il nome grande in basso e sopra la riga che dice cosa faranno.
+  - All'apertura SCN segue sempre il computer: scuro se il sistema e' scuro, chiaro se e' chiaro. Il logo e la luna
+    cambiano l'aspetto solo finche' l'app resta aperta.
+
+NOVITA' 5.24 · PELLICOLA RIFATTA · TEMA CHIARO LEGGIBILE
+  - Pannello della pellicola (a sinistra) rifatto e leggibile in chiaro e in scuro: i tre passi (formato, preview only,
+    controlla e scan all), FORMAT 35 mm e 120, CROP (bordo e specchio, spostati qui), VIEW e FRAMES. Le parti che servono
+    solo dopo l'anteprima restano leggibili, con la scritta "after the preview".
+  - FORMAT CUSTOM: per le macchine che la lista non conosce (dorsi 120 lunghi, panoramiche), si scrive la lunghezza del
+    fotogramma lungo la pellicola in mm (da 12 a 250) e SCN cerca i fotogrammi con quella misura.
+  - Colonna centrale in pellicola: TONE (per frame / whole roll), CLEAN (dust) e ALSO SAVE (raw negative) come interruttori,
+    e al posto delle manopole i cursori come nel restauro: exposure, contrast, temp, tint (nuovo: magenta / verde),
+    sharpen. Doppio clic sul cursore = valore di partenza, "reset" li azzera tutti. In bianco e nero temp e tint sono spenti.
+  - Tema chiaro: niente piu' scritte bianche su bianco; tasti spenti leggibili (rescan, stop, make pdf...), "last 10"
+    dell'archivio leggibile quando e' acceso, scritte deboli un filo piu' scure. Controllato con una misura del contrasto
+    su tutte le finestre, in chiaro e in scuro.
+
+NOVITA' 5.23 · PRIMA / DOPO
+  - I tasti Before / After / Compare tornano sul lato sinistro della foto: tre tastini piccoli uno sotto l'altro.
+
+NOVITA' 5.22 · PANNELLO DEL RESTAURO
+  - Prima / dopo: il pannello dei parametri a destra (istogramma, polvere, restauro automatico, luce, colore,
+    modifiche) segue il tema scuro/chiaro come le impostazioni: tasti piatti, filo sottile, titoli con la maiuscola.
+  - Le etichette ORIGINAL / RESTORED sulla foto sono piu' sottili.
+
+NOVITA' 5.21 · STRISCIA IN ALTO E FINESTRE NUOVE
+  - Striscia in alto: menu solo testo con l'iniziale maiuscola (Folder, Log, People, Scanner, Reading, Inbox); con la
+    finestra stretta restano le icone, ridisegnate tutte uguali e allineate al testo. Report e' l'ultimo, in un riquadro con
+    il punto esclamativo rosso. Chiaro/scuro e' un tasto con sole e luna, largo come lingua e volume. Le schede sono a tutta
+    altezza e il loro testo sta sulla stessa linea del menu. Spie: App, Scanner, Lamp, PC awake.
+  - Tutte le finestre (Log, People, Scanner, Reading, Report, Recut, Prima/dopo, Cut lab, Fronte/retro) hanno lo stile
+    delle impostazioni: fondo del pannello, filo sottile, titolo semplice, tasti a filo con la scelta piena, l'azione
+    principale rossa, niente bordi spessi ne' ombre a blocco. Nel Grafite e nel Chiaro spariscono i bordoni bianchi.
+  - Prima/dopo: i tre tasti stanno in una barra in basso al centro come in Lightroom, con l'icona (la foto, la foto
+    lavorata, la foto divisa) e il nome sotto.
+
+NOVITA' 5.20 · PALETTE UNIFORME
+  - Scuro e Chiaro usano la stessa palette semplice: tre grigi, un bianco spento e il rosso del logo.
+    Scuro: #1B1B1A striscia/schermo/vetro, #2B2B29 fondo, #3D3C39 tasti e linee, #E9E7E1 scritte e scelta accesa.
+    Chiaro: #1B1B1A scritte/scelta accesa/striscia/schermo/vetro, #E4E2DD fondo, #CDCAC3 linee, #F5F4F0 tasti.
+    Le scritte spente sono le scritte attenuate sul fondo, non un colore in piu'.
+  - Anche le schede delle foto finite e la barra sotto prendono il grigio scuro della palette.
+
+NOVITA' 5.19 · CHIARO / SCURO
+  - Nuovo tema CHIARO, la versione chiara del Grafite: carta grigio caldo con la grana, scritte grafite, tasti quasi bianchi
+    con un filo grigio, scelta accesa grafite. Striscia in alto, schermo di stato e vetro restano scuri.
+  - Tasto LIGHT / DARK nella striscia in alto: un clic e passi dal chiaro allo scuro. La scelta resta.
+  - SYSTEM (il tema di partenza) ora usa il Chiaro quando il computer e' in modalita' chiara.
+  - Corretto: nella 5.18 con le foto la colonna centrale era 27 px troppo alta e i numeri sotto il cursore dei dpi restavano
+    coperti; ora lo spazio tra i gruppi e' un po' piu' stretto e tutto sta nello schermo.
+
+NOVITA' 5.18 · GRIGLIA E TEMA DI SISTEMA
+  - Impostazioni su una griglia unica a due colonne (meno SOURCE, che ha 5 tasti): colour, 1x, on e outline svg partono
+    tutti dallo stesso punto; tutti i riquadri hanno la stessa altezza e lo stesso spazio tra un gruppo e l'altro.
+  - FILE: png / tiff / jpeg nella colonna di sinistra, outline svg in quella di destra.
+  - CLEAN: dust e restore sono un riquadro unico, come gli altri.
+  - Torna la luce leggera sul vetro (la grana smerigliata con la luce in alto a sinistra).
+  - Tema SYSTEM, la nuova scelta di partenza: segue il chiaro/scuro del computer (scuro = Grafite, chiaro = Classico) e
+    cambia da solo quando cambia il sistema. Un clic sul logo passa agli altri temi come prima.
+
+NOVITA' 5.17
+  - Tolto il trattino rosso davanti ai nomi dei gruppi (SOURCE, SIDE, FILE...).
+  - Il grigio dei tasti e' un po' piu' chiaro dello sfondo (prima era piu' scuro).
+  - La barra della pellicola a sinistra (view, formati 35 mm e 120, frames) ha lo stesso stile piatto della colonna
+    centrale: filo sottile, scelta in bianco sbiadito, nomi chiari.
+
+NOVITA' 5.16
+  - Titoli dei pannelli senza numero e con l'iniziale maiuscola: Glass, Resolution, Output. Tolto il titolo sopra le
+    impostazioni: lo spazio va al margine e ai tasti, un po' piu' alti.
+  - Nomi dei gruppi (SOURCE, SIDE, FILE...) piu' chiari e piu' aria tra le due colonne.
+
+NOVITA' 5.15
+  - Tolta la linea rossa sotto la scelta accesa; la scelta accesa e' un bianco sbiadito, piu' verso il grigio.
+  - AUTO, OUTLINE SVG e TORN PIECES tornano tasti normali, senza il rosso.
+
+NOVITA' 5.14 · BRUTALISMO PIATTO
+  - Niente piu' sfumature sui tasti: colori pieni, filo da 1 px, un solo accento (il rosso del logo).
+  - 02 SETTINGS: tasti piu' alti e quadrati, che crescono o si stringono con l'altezza dello schermo; lo spazio che
+    prima restava vuoto sotto il cursore dei dpi ora va ai tasti.
+  - I nomi dei gruppi (SOURCE, SIDE, FILE...) sono piu' grandi e chiari, con un trattino rosso e piu' aria sopra:
+    ogni nome sta attaccato ai suoi tasti.
+  - La scelta accesa e' piena chiara con una linea rossa sotto.
+  - AUTO, OUTLINE SVG e TORN PIECES sono tasti speciali, in rosso scuro (pieni di rosso quando sono accesi).
+  - La cornice intorno al vetro e' una carta satinata, un tono piu' chiara e calda, per distinguerla dal resto.
+  - Il vetro tiene solo la grana, senza la luce sfumata.
+
+NOVITA' 5.13 · IL CURSORE DEI DPI DI NUOVO INTERO · VETRO SMERIGLIATO
+  - Con i nomi sopra i comandi la colonna centrale era diventata piu' alta e i tasti di scansione coprivano il cursore dei dpi.
+    Ora sta di nuovo tutta nello schermo: tasti un po' piu' bassi, PULIZIA e RITAGLIO sulla stessa riga, numero dei dpi piu'
+    piccolo. Sugli schermi bassi (sotto gli 800 px) i nomi tornano a sinistra dei comandi.
+  - Pellicola: anche i suoi comandi (profondita', passaggi, rullino, bordo, specchio, tono, immagine) hanno il filo sottile.
+  - Il vetro ha una grana morbida e una luce leggera in alto a sinistra, come una lastra smerigliata.
+
+NOVITA' 5.12 · COMANDI SOTTILI
+  - 02 SETTINGS: il nome di ogni comando sta piccolo sopra il comando (non piu' a sinistra), cosi' i tasti hanno piu' spazio.
+  - Tasti con un filo sottile al posto dei bordi spessi, attaccati tra loro, su un grigio appena piu' scuro del pannello;
+    la scelta accesa resta piena.
+  - FILE: png, tiff, jpeg e outline svg sono quattro tasti uguali sulla stessa linea.
+  - Stesso filo sottile, senza ombre, per preview/rescan/stop, gli strumenti delle testate, il bordo del vetro e la barra
+    sotto le schede (il tasto del ritaglio non e' piu' bianco).
+
+NOVITA' 5.11 · GRAFITE CON IL COLORE DEL LOGO
+  - Tema GRAFITE: l'accento e' lo stesso colore del logo e dell'icona di SCN (#e6332a), ovunque: SCAN ALL, i quadratini
+    dei titoli, i segni sul vetro, la tacca dei dpi, gli strumenti accesi.
+
+NOVITA' 5.10 · DUE TEMI SCURI (GRAFITE, ARDESIA) · TESTATE DEI PANNELLI IN ORDINE
+  - Due temi nuovi, low key, da provare (clic sul logo SCN in alto a sinistra per passare da uno all'altro):
+    GRAFITE: grigio scuro con una grana leggera, scritte bianche, le scelte accese in bianco, l'arancione per SCAN ALL
+    e i segni; ARDESIA: grigio un po' piu' chiaro e morbido, le scelte accese in arancione. Le linee tra i pannelli
+    sono un grigio quieto, i comandi restano netti.
+  - Testate dei pannelli in ordine: il titolo, una riga di dati spenta accanto, gli strumenti a destra tutti uguali.
+    LOUPE e' uno strumento della testata di 01 GLASS (con la sua lettera, L); in 04 OUTPUT la grandezza delle
+    anteprime e SHOW ALL stanno nella testata e non scorrono piu' via con l'elenco. Tolta la linea nera sopra
+    l'archivio: resta solo una scritta leggera quando sopra ci sono foto di questa sessione.
+
+NOVITA' 5.09 · TAGLIO: IL TIPO SCELTO A MANO SI FA SEMPRE · POLYGON PER LE FORME STRANE
+  - Nuovo tipo di taglio POLYGON (laboratorio del taglio e RECUT): il contorno vero dell'oggetto, trovato dal colore
+    (il coperchio e' bianco e neutro, l'oggetto se ne stacca), fatto di lati dritti con gli angoli vivi. Per buste con la
+    patta aperta, biglietti, cartoncini tagliati, francobolli: la punta della patta resta una punta (CS_0728). Il taglio
+    sta a meta' strada tra il coperchio e l'oggetto, cioe' sul bordo vero; le macchioline del coperchio e l'ombra
+    grigia restano fuori.
+  - Il tipo scelto a mano non diventa piu' AUTO. Se la sua ricetta non trova il proprio bordo (niente denti, niente
+    cornice, niente lati dritti, bordo bianco non trovato), si taglia con la stessa idea sul contorno vero dell'oggetto:
+    lati dritti per STRAIGHT, WHITE BORDER, INSTANT e CARD MOUNT, contorno fitto per DECKLED. Il laboratorio lo dice.
+
+NOVITA' 5.08 · RESTORE PIU' DELICATO · CURSORI VELOCI · BEFORE / AFTER / COMPARE
+  - Restauro automatico piu' delicato. Buste, lettere, cartoline e altri oggetti di carta (quasi tutto e' la stessa
+    carta) hanno solo un ritocco leggero: carta un po' piu' chiara, segni un po' piu' scuri, il colore resta tutto.
+    Gli oggetti a colori non rettangolari (sottobicchieri, scatole, pezzi ritagliati) hanno solo un po' di luce e
+    tengono i loro colori.
+  - Corretto un difetto: quando il contrasto da recuperare era tanto, il restauro scuriva tutta la foto (una busta
+    bianca diventava quasi nera). Ora i toni si allargano attorno al loro centro e la carta resta chiara.
+  - Guadagni massimi piu' bassi: bianco e nero x1,5 (era x1,8), colore x2 (era x2,6, ora con il bianco neutro),
+    saturazione x1,2 (era x1,3).
+  - Pannello del restauro: la polvere e il restauro si calcolano una volta sola; muovendo "amount" e le regolazioni
+    la foto cambia subito (prima ogni movimento rifaceva tutto, secondi ogni volta).
+  - Finestra BEFORE / AFTER: tre tasti a sinistra della foto, before (solo l'originale), after (solo la restaurata) e
+    compare (le due divise dalla linea). Anche con i tasti 1, 2, 3.
+
+NOVITA' 5.07 · ICONA NUOVA ANCHE SU WINDOWS · VIDEO DI INSTALLAZIONE NEL PACCHETTO MAC
+  - Windows: l'icona nuova di SCN (quadrato bianco, segno rosso) anche su SCN.exe, nella finestra, nella barra delle
+    applicazioni e nel collegamento sul desktop. La prima volta che parte la 5.07 SCN chiede a Windows di rifare la cache
+    delle icone, cosi' quella vecchia non resta nel collegamento.
+  - Pacchetto per Mac: accanto a "Install SCN" ci sono il video "How to install SCN" (tutti i passaggi, con i dati
+    personali mascherati) e un README in inglese. "Install SCN" resta identico a quello provato.
+
+NOVITA' 5.06 · SCRITTE PIU' CHIARE, COMANDI SEMPRE IN INGLESE
+  - Lingua: al primo avvio SCN e' sempre in inglese (prima seguiva la lingua del sistema). Si cambia con la bandierina.
+  - Nelle altre lingue i NOMI DEI COMANDI restano in inglese (SCAN ALL, DUST, RESTORE, i tasti, le scelte, i titoli
+    delle sezioni e delle finestre): si traducono le spiegazioni, i messaggi e i suggerimenti che compaiono passando
+    col mouse. Dentro le frasi tradotte i comandi sono scritti come sul tasto ("premi SCAN ALL").
+  - Niente nomi di altri programmi nelle scritte di SCN: le spiegazioni dicono cosa fa SCN, con parole semplici.
+  - Riscritte le spiegazioni piu' dense: DUST, RESTORE, formato del file, 24/48 bit, PASSES, spazio colore, FOLDER.
+  - Il suggerimento dentro il riquadro della segnalazione ora si traduce (prima restava in inglese).
+
+NOVITA' 5.05 · MAC: UN FILE SOLO, CARTELLA DELLE SCANSIONI A SCELTA, ICONA NUOVA
+  - Pacchetto per Mac: nello zip c'e' una cosa sola, "Install SCN" (con l'icona di SCN), che ha SCN.app dentro.
+    Doppio clic, macOS lo ferma, Privacy e sicurezza > "Apri comunque": lui installa SCN in Applicazioni e la apre.
+    E' lo schema provato su un Mac il 17.12.2026, e l'installazione resta IDENTICA a quella provata: lo script
+    "Install SCN" e l'avvio dell'app (avvio.sh) sono gli stessi byte per byte. Da qui in poi tutti i pacchetti Mac sono
+    cosi' (crea_pacchetto.py --mac).
+  - Primo avvio sul Mac: SCN chiede dove vuoi le scansioni (Scrivania, Documenti, Immagini, Download o un'altra
+    cartella) e li' crea la cartella SCANS. Prima finivano sempre in ~/SCN, nascoste nella cartella Inizio.
+    La domanda la fa l'app quando e' gia' partita (window.py), non l'avvio: se qualcosa non va SCN parte come sempre.
+    Non lo chiede se nella cartella SCN ci sono gia' foto scansionate. Si cambia da SCANNER > CHOOSE FOLDER.
+  - Icona nuova di SCN su Mac (app, Dock e "Install SCN").
+  - (La 5.04 cambiava l'avvio dell'app per fare la domanda: e' stata ritirata.)
+
+NOVITA' 5.03 · ARCHIVI NUOVI IN INGLESE · CONTORNO SVG A SCELTA · LENTE QUADRATA
+  - Un archivio nuovo si chiama SCANS e ha poche cartelle, con i nomi in inglese: cut (le foto finite, fronti e retri),
+    uncut (ogni scansione com'e' uscita dallo scanner: senza correzione del colore, senza pulizia della polvere, non
+    scontornata), documents (i documenti), inbox (le scansioni fatte con altri programmi), export (compare solo quando
+    esporti copie o PDF). Nella cartella SCANS ci sono anche log.csv e catalog.csv.
+  - I file: CS_0468_back (il retro), CS_0468_back_TO_CHECK (retro da controllare), back_no_front_... (retro senza fronte),
+    CS_0468_raw (la scansione grezza).
+  - Tutto il resto (miniature, volti e nomi di PEOPLE, impostazioni dei tagli, la copia non restaurata del prima/dopo)
+    sta nella cartella nascosta .scn dentro SCANS: non cancellarla e, se copi o sposti l'archivio, copia SCANS intera.
+  - Gli archivi fatti con le versioni di prima (cartella SCANSIONI con pronte, grezze, originali, arrivo, registro.csv...)
+    NON vengono rinominati: restano con i loro nomi e funzionano come prima. SCN mostra i nomi dell'archivio aperto.
+  - CONTORNO SVG A SCELTA: il file vettoriale del contorno (prima salvato sempre accanto a ogni foto scontornata) ora
+    si salva solo se accendi "outline svg", accanto al formato del file. Di partenza e' spento. I file gia' salvati
+    restano dove sono.
+  - LENTE QUADRATA: la lente d'ingrandimento e' un quadrato (stesso lato del cerchio di prima); vicino ai bordi della
+    finestra il numero dello zoom resta sempre visibile.
+  - DOCUMENTI: in italiano, francese, spagnolo e tedesco le opzioni di pulizia non sono piu' tagliate (vanno su due righe).
+  - SCONTORNO: attorno a un cartoncino spesso o scuro il coperchio fa un'ombra grigia; in qualche caso il taglio la
+    prendeva per un bordo bianco di carta e lasciava un alone chiaro tutto intorno. Ora l'ombra viene riconosciuta
+    (schiarisce andando verso fuori, senza un bordo netto) e il taglio resta sul bordo vero. Le stampe con un vero bordo
+    bianco non cambiano: su 136 scansioni di prova rifatte, 135 escono uguali al pixel e 1 esce giusta (aveva l'alone).
+  - CERCA ANCHE TWAIN: se sul computer manca il gestore TWAIN a 64 bit, la finestra SCANNER ora lo dice (prima la
+    ricerca finiva senza spiegazioni); la nota va anche in log.txt.
+  - Licenze: l'elenco dei componenti del pacchetto Mac e' stato controllato sullo zip vero (aggiunti pyobjc,
+    coloredlogs, humanfriendly, mpmath, sympy).
+
+NOVITA' 5.02 · ETICHETTE IN INGLESE NEI FILE E NEL CATALOGO
+  - Le etichette che SCN scrive nella descrizione dentro le foto e nel catalogo sono in inglese (Place, Date, People,
+    Apparent ages, Written on the photo, "1950s", "maybe Venezia"...). Quello che e' stato LETTO dalla foto (scritte,
+    nomi, luoghi) resta nella lingua in cui e' scritto.
+  - Le foto gia' fatte non vengono riscritte apposta: prendono le etichette nuove quando SCN le riscrive per altri motivi
+    (solo i pezzi di testo del file, mai l'immagine). Il catalogo e i nomi in pronte_con_nomi si rifanno subito.
+  - Le copie esportate che cambiano solo nome si rinominano (prima venivano rifatte da capo).
+  - Pagina LOG: l'etichetta del tipo di pellicola non e' piu' tagliata (DIAPOSITIVA) e la colonna dei dpi e' piu' larga.
+  - Prima / dopo: chiudendo con modifiche non applicate compare la domanda di SCN (applica / scarta / continua), non piu'
+    la finestrella del browser.
+
+NOVITA' 5.01 · NIENTE PIU' ITALIANO FUORI POSTO
+  - Messaggi di errore e note che uscivano in italiano con qualsiasi lingua (scansione non riuscita, ponte TWAIN,
+    grezza non trovata, dettaglio del tipo di foto, formato della pellicola...) ora sono in inglese nel programma e
+    quindi tradotti nella lingua scelta, come tutto il resto.
+  - Archivi gia' fatti: le note vecchie in italiano del registro e delle schede si mostrano nella lingua scelta
+    (i file non vengono toccati).
+  - Pagina LOG: le righe erano schiacciate su due colonne dalla 4.88; ora sono di nuovo righe intere. La data del
+    giorno e' nella lingua scelta.
+  - Laboratorio: tradotte anche la cronologia (1. erase, 2. add...) e le righe informative.
+  - Catalogo: i valori di "come" (scritto sul retro, confermato...) ora sono in inglese come le intestazioni.
+  - I sorgenti dei driver SANE del pacchetto Windows sono pubblicati accanto a ogni versione
+    (SCN_sorgenti_SANE_1.4.0.zip): lo chiede la loro licenza.
+
+NOVITA' 5.0 · LA VERSIONE PER TUTTI
+  PIU' SVELTO (stesso risultato al pixel, provato su scansioni vere prima e dopo)
+  - Rifare lo scontorno e salvare dal laboratorio: 2-4 secondi in meno a foto. I testi (lettura del retro, descrizione)
+    si aggiungono al file senza ricomprimere la foto.
+  - Lo scontorno vero e proprio: circa l'8% piu' svelto.
+  - Archivio con i retri: l'elenco e le letture dei testi si aprono subito (prima ogni retro veniva riaperto per intero).
+  - Il prima / dopo riaperto compare all'istante.
+  IL TASTO E' SEMPRE "SCAN ALL"
+  - Non cambia piu' nome (scan the backs, scan page, convert film...). Cosa fara' e' scritto nella riga piccola sotto.
+  INTERFACCIA
+  - ESC chiude solo la finestra in cima (prima ne chiudeva due insieme).
+  - Finestra SCANNER: testi in minuscolo, leggibili; con la cartella di arrivo non dice piu' "no scanner found".
+  - PEOPLE: le miniature mostrano un riquadro tratteggiato mentre arrivano, una croce se mancano.
+  - L'avviso "SCN closed unexpectedly" compare subito all'avvio; se stai gia' lavorando e' una riga in basso che non blocca.
+  - 120 testi che restavano in inglese nelle altre lingue ora sono tradotti.
+  REPORT
+  - Se in questa copia di SCN non c'e' un indirizzo per i report, il report NON resta in coda: viene salvato come file
+    SCN_report_<data>.zip accanto all'archivio, la cartella si apre e SCN dice di mandarlo a chi ti ha dato SCN.
+  - Nel riassunto del sistema la cartella dell'utente diventa ~ (il nome dell'account non parte).
+  SICUREZZA
+  - SCN risponde solo alla sua finestra: una pagina web aperta nel browser non puo' piu' mandargli comandi.
+  LICENZA
+  - SCN e' software libero, GNU GPL versione 3 o successiva: file LICENSE, CREDITS.txt, THIRD_PARTY_LICENSES.txt e
+    cartella licenze (tutti i componenti, con autore e licenza). Niente e' a pagamento.
+  - Il modulo TWAIN (pytwain, GPL 2) si usa solo in programmi a parte; nel Python principale del pacchetto non c'e'.
+  ALTRO
+  - Rifare lo scontorno di scansioni oltre 2400 dpi: APPLY usa gli stessi dpi dell'anteprima.
+  - README in inglese riscritto; BETA in inglese e italiano; messaggi di SCN.bat, DIAGNOSI e Mac in inglese e italiano.
+
+NOVITA' 4.99 · PICCOLE CORREZIONI PRIMA DELLA 5
+  - ESC chiude anche le finestre SCANNER e REPORT.
+  - La riga di stato non dice piu' "cartella arrivo" in italiano con la lingua inglese.
+  - Tornando dalla pellicola alle stampe sparisce il messaggio "FILM: togli il foglio bianco...".
+
+NOVITA' 4.98 · RICONOSCIMENTO SUL VETRO, RIQUADRI DA ALLARGARE
+  - Una busta o una carta da lettere arancione sul coperchio bianco veniva presa per un CARTONCINO COLORATO di sfondo:
+    sul vetro non si trovava piu' niente (nemmeno la cartolina accanto), il clic su una foto non funzionava e un
+    riquadro disegnato a mano veniva salvato con tutto il bianco del coperchio. Ora uno sfondo colorato o scuro vale
+    solo se arriva fino ai bordi del vetro (come un cartoncino messo sotto). Su 101 anteprime dell'archivio cambiano
+    solo 4: le due di oggi (ora trovano cartolina e busta), un portafoglio scuro preso intero invece delle sue due
+    finestre, e un portapellicola senza foglio bianco.
+  - VETRO: ogni riquadro delle stampe ha le maniglie agli angoli e sui lati: si trascinano per allargarlo o
+    stringerlo (anche ruotato). Trascinare dentro lo sposta, come prima.
+  - In alto, lingua e suono sono solo icone; l'inglese ha la bandiera meta' Regno Unito, meta' Stati Uniti.
+
+NOVITA' 4.97 · BANDIERE
+  - Il tasto lingua mostra la bandiera della lingua scelta, e ogni lingua del menu ha la sua (Regno Unito, Italia,
+    Francia, Spagna, Germania), disegnate dall'app.
+
+NOVITA' 4.96 · LINGUE, CARTELLA DELL'ARCHIVIO, LIVELLA
+  - LINGUA: tutta l'app in inglese, italiano, francese, spagnolo o tedesco (tasto col globo in alto, accanto al suono).
+    Al primo avvio sceglie da sola la lingua del computer; la scelta resta. Si traducono anche i suggerimenti e i
+    messaggi che arrivano durante il lavoro. I dizionari sono in programma\lingue (it.json, fr.json, es.json, de.json:
+    chiave = la frase inglese). I nomi delle cartelle (SCANSIONI\pronte...) restano quelli veri.
+  - CARTELLA DELL'ARCHIVIO: SCANNER -> archive -> CHOOSE FOLDER: si sceglie dove SCN salva le foto (dentro ci fa la sua
+    SCANSIONI). Vale dal prossimo avvio; la scelta sta in cartella_archivio.txt accanto a SCN. STANDARD torna alla
+    SCANSIONI accanto a SCN. Se la cartella scelta non c'e' (disco staccato) SCN usa quella standard e lo segna in rosso.
+  - LABORATORIO, LIVELLA (A): si tira una linea lungo qualcosa che deve stare dritto (un bordo, l'orizzonte, un muro) e
+    la foto gira finche' quella linea e' orizzontale o verticale. Il valore della rotazione (05) si puo' anche scrivere
+    cliccandoci sopra.
+
+NOVITA' 4.95 · PRIMA / DOPO SEMPRE NEL VERSO GIUSTO
+  - Girando una foto e aprendo subito il confronto prima/dopo, l'ORIGINALE poteva comparire ancora nel verso vecchio
+    (la sua copia si gira in sottofondo un attimo dopo). Ora il confronto aspetta che la copia sia girata: le due
+    meta' sono sempre nello stesso verso, quello dell'ultima rotazione.
+
+NOVITA' 4.94 · CORREZIONE COLORE: ANCHE SU STAMPATI E SOTTOBICCHIERI
+  - Il limite della 4.93 era troppo largo: ora un canale si scosta dagli altri al massimo di 15 livelli sul nero (nelle
+    foto sbiadite vere sono 5-12). Sottobicchieri, carte da gioco, scatole di fiammiferi e stampati restano del loro
+    colore (CS_0711 non diventa piu' giallo, CS_0720 non diventa blu notte). Le foto: identiche al pixel.
+
+NOVITA' 4.93 · CORREZIONE COLORE CHE NON STRAVOLGE
+  - Il restauro dei colori tirava ogni canale fino al nero. Su un oggetto davvero di un colore (carte da gioco rosse,
+    CS_0719: il rosso non scende mai sotto 196) lo prendeva per una dominante e lo ribaltava in azzurro. Ora un
+    canale puo' scostarsi dagli altri solo quanto succede nelle foto sbiadite vere (fino a 30 livelli sul nero) e
+    nessun canale viene spinto piu' di 1,6 volte gli altri: il colore vero resta. Su 25 foto dell'archivio il
+    risultato e' identico al pixel; cambia solo dove la correzione stravolgeva.
+
+NOVITA' 4.92 · FORME TONDE E OVALI
+  - Un sottobicchiere tondo (CS_0711) veniva tagliato a quadrato DENTRO il cerchio: l'anteprima lo vedeva allungato
+    dall'ombra su un lato e SCN non si fidava del contorno vero. Ora, se la carta e' un cerchio o un ovale pulito,
+    vale la sua forma vera, in FOLLOW EDGE e in AUTO. Quello che sporge dal cerchio (il fianco chiaro di un cartoncino
+    spesso, un pezzo d'ombra) si toglie; tacche e morsi veri restano. Le foto rettangolari non cambiano.
+
+NOVITA' 4.91 · PENNELLO GRANDE VELOCE
+  - Laboratorio: il pennello AGGIUNGI/CANCELLA che segue la carta, con una punta grande (oltre ~10 mm), si bloccava
+    su "recutting..." anche per minuti: il calcolo di fin dove arriva il tocco cresceva col quadrato della punta. Ora
+    e' lineare: punta da 30 mm in ~2-3 s invece di minuti, 8 mm in meno di 1 s. Punte piccole: risultato identico.
+  - PREVIEW ONLY: nuovo occhio con la linea di scansione rossa.
+
+NOVITA' 4.90 · ICONE NUOVE
+  - SCAN ALL, RESCAN, PREVIEW ONLY, LOUPE e CLICK A PHOTO hanno icone disegnate per SCN, come le altre: barra di
+    scansione con il play, giro con il quadrato, occhio a mandorla, lente quadrata, manina che clicca.
+
+NOVITA' 4.89 · CORREZIONI
+  - Un retro abbinato a mano, o diventato foto con THIS IS NOT A BACK, perdeva le regolazioni del laboratorio (tocchi
+    di pennello, lati, angoli) e il tipo di taglio: restavano col nome vecchio, e il recut dopo li ignorava. Ora seguono
+    il nome nuovo, insieme alla copia restaurata e al master a 16 bit. Sistemato anche CS_0699 (60 tocchi ritrovati).
+  - Laboratorio: il contagocce leggeva i colori della foto aperta prima; strumenti LATO e ANGOLO su un taglio senza
+    quattro lati dritti ora lo dicono invece di non fare niente.
+
+NOVITA' 4.88 · LABORATORIO RIFATTO, PIU' CONTROLLO · DUE CARTE SOVRAPPOSTE
+  - Laboratorio di scontorno ripensato: barra degli strumenti a sinistra (con le lettere da tastiera), opzioni dello
+    strumento in alto, pannelli numerati a destra, forme come riquadri disegnati.
+  - Strumenti nuovi:
+      V frame      il riquadro sulla grezza (come prima);
+      L side       clic vicino a un lato: SCN mostra le rette dritte vere che vede li' (la foto, la carta sotto,
+                   l'immagine dentro) con quanto sono continue; clic su una e il lato va esattamente li';
+      C corner     ogni angolo per conto suo: come sulla carta, vivo, o tondo col suo raggio;
+      B add / E erase   aggiungi / togli. La gomma di serie ora e' ESATTA: toglie quello che dipingi, sempre (prima
+                   a volte non cancellava: decideva l'algoritmo attorno al tratto). Bordo intelligente a scelta;
+      M snap       calamita: dipingi lungo un tratto sbagliato e il bordo si riattacca al cambio vero carta/coperchio;
+      R zone       un riquadro attorno a una zona difficile e cosa c'e' (ombra, bordo sollevato, bordo bianco, bordo
+                   scuro): SCN la rianalizza coi colori di quella zona;
+      I samples    contagocce: carta, coperchio, ombra di QUESTA foto (li usano zona e calamita; il coperchio puo'
+                   diventare il fondo del motore);
+      S smooth     liscia il bordo come prima.
+  - Mappa dell'affidabilita' del bordo (verde sicuro, giallo da guardare, rosso debole), percentuale per lato in basso
+    e "next weak spot" che porta sul prossimo tratto dubbio.
+  - Lati in mm uno per uno, cronologia di tutte le azioni del pennello (ognuna si spegne o si toglie), annulla/ripeti
+    su tutto (Ctrl+Z, Ctrl+Shift+Z), sensibilita', margine e fondo di nuovo regolabili.
+  - Motore: DUE CARTE SOVRAPPOSTE o un lembo che sporge (CS_0691): il bordo bianco veniva scartato e si tagliava
+    sull'immagine dentro. Ora si cercano i lati dritti della stampa davanti (gli angoli devono chiudersi) e si taglia
+    li'. In automatico: se il taglio e' molto piu' piccolo della carta vista, si prova il bordo bianco e vale se torna.
+    CS_0691: da 76x115 mm (solo l'immagine) a 89x121 mm (la stampa intera col bordo).
+
+NOVITA' 4.87 · MOTORE: SI RIFA' SOLO QUELLO CHE CAMBIA (RISULTATO IDENTICO)
+  - Laboratorio: la parte lunga del motore (ricerca della carta, i due scontorni, arbitro, bordo finale: 15-25 s sulle
+    carte col bordo irregolare) dipende solo dalla grezza e da tre regolazioni (sensibilita', bordo finale, istantanea).
+    Ora si fa una volta e si riprende: cambiare forma (auto, forma, rettangolo, cartoncino), lisciatura o le fasi dopo
+    rifa' solo i passi che cambiano. Prova su CS_0689: da 20-25 s a 1-3 s per ogni cambio. Anche il contorno vettoriale
+    (2-5 s) si riprende se i suoi ingressi sono gli stessi. Controllato riga per riga quali regolazioni leggono quei
+    passi, e confrontato pixel per pixel e dato per dato su 8 regolazioni di 2 foto: identico.
+  - Pennello: ogni tocco nuovo si applica partendo dal taglio lasciato dai tocchi gia' fatti, non piu' rifacendoli
+    tutti da capo (16 tocchi: da 1,3 s a 0,2 s per clic, e non cresce piu' coi tocchi). Anche il passo indietro e'
+    immediato. Identico al giro completo, controllato tocco per tocco.
+  - Un aiutante tutto per i tagli pieni del laboratorio (sempre lo stesso processo, cosi' quello che ha gia' fatto
+    resta li'); si spegne alla chiusura del laboratorio e libera la memoria.
+  - Lavoro in parallelo dentro il motore, con risultato identico garantito: i due scontorni sul coperchio bianco
+    insieme, i tasselli del bordo finale insieme, e la materia che l'arbitro potrebbe chiedere cominciata prima (solo
+    con almeno 4 processori e memoria libera a sufficienza). Ogni pezzo staccato lavora su una copia dei dati del
+    taglio; se ha letto qualcosa che in fila sarebbe stato diverso, si butta e si rifa' in fila. Confrontato su 8
+    scansioni vere: stessa foto, stessa trasparenza, stessi dati del taglio, nello stesso ordine.
+  - Stima della primo-piano un po' piu' svelta (stessi numeri).
+  - In scansione il motore non era piu' svelto che nel laboratorio: e' lo stesso (CS_0687: 28,1 s in scansione, 27,7 s
+    nel laboratorio). In scansione non si vede perche' lavora mentre lo scanner passa alla foto dopo.
+
+NOVITA' 4.86 · ROTAZIONE E LABORATORIO PIU' SVELTI
+  - Girare una foto: la miniatura gira subito al clic; il file in pronte si gira in mezzo secondo invece di 3-4
+    (lettura con OpenCV, salvataggio con compressione veloce: file ~7% piu' grande, stessi pixel). Il master a 16 bit e
+    le copie originale/restaurata girano dopo, in coda e nell'ordine dei clic; chi deve usarle aspetta che siano a posto.
+    Prima la rotazione di una foto grande con master e originale durava 6-10 s.
+  - Il profilo colore del file ora resta anche dopo la rotazione (prima si perdeva).
+  - Laboratorio di scontorno: il taglio a piena risoluzione della scansione appena fatta e quelli gia' calcolati nel
+    laboratorio restano in memoria (fino a ~450 MB). Aprire il laboratorio su una foto appena scansionata, o riaprirlo
+    dopo averlo chiuso, mostra subito il taglio vero invece di rifare il motore (15-35 s sulle carte col bordo irregolare).
+  - Motore: una piccola parte un po' piu' svelta (stesso identico risultato, controllato su 5 scansioni vere).
+
+NOVITA' 4.85 · CARICAMENTO SULLA SCHEDA MENTRE SI RITAGLIA
+  · Dopo APPLY nel laboratorio la scheda della foto si spegne e mostra un quadrato che gira con "CUTTING…"
+    ("WAITING TO CUT" se e' in coda), finche' il taglio nuovo non e' pronto.
+
+NOVITA' 4.84 · "THIS IS NOT A BACK", CURSORI ANCHE PER POLVERE E QUANTITA'
+  · Abbinamento a mano: nuovo tasto THIS IS NOT A BACK. Se SCN ha preso per un retro una foto o un documento a se',
+    diventa una foto con il suo numero CS nuovo (file, grezza, originale, miniatura e registro); il restauro si rifa'
+    come per una foto. Il numero viene dopo quelli gia' riservati da una scansione in corso.
+  · Pannello R: strength (polvere), amount (restauro automatico) e speck size sono cursori come gli altri
+    (doppio clic = valore di partenza, nome da trascinare, numero da scrivere, rotella).
+
+NOVITA' 4.83 · LABORATORIO ANCHE MENTRE SCANSIONA, PANNELLO R COME LIGHTROOM
+  · Il laboratorio di scontorno si apre e salva anche mentre SCN sta scansionando: prima si apriva solo a scanner fermo
+    e APPLY aspettava la fine della scansione.
+  · Pannello R scuro come Lightroom, istogramma in cima con gli avvisi di nero e bianco bruciati (triangoli negli angoli).
+    Le regolazioni sono in due pannelli, LIGHT (exposure, contrast, highlights, shadows, whites, blacks) e COLOUR
+    (temperature, tint, vibrance, saturation); le tracce dei cursori mostrano cosa fanno (blu-giallo, verde-magenta...).
+  · Come Lightroom/Photoshop: doppio clic sul cursore o sul nome = 0; trascinare il nome = scrub; clic sul numero per
+    scriverlo, frecce su/giu' (Shift x10); rotella; doppio clic sul titolo LIGHT o COLOUR = tutto il gruppo a 0.
+  · I pannelli si chiudono con un clic sul titolo (si ricorda). Nell'elenco "changed" un clic su una voce la toglie.
+    Tasto \ (o spazio) = prima / dopo.
+
+NOVITA' 4.82 · UN NUMERO SOLO PER L'ARCHIVIO
+  · In alto e sopra le schede dell'archivio lo stesso conteggio: le FOTO (fronte e retro insieme contano come una foto)
+    e, a parte, quanti retro ci sono. Prima in alto c'erano le foto e sotto tutti i file (fronti + retro).
+
+NOVITA' 4.81 · MAPPA DEI CAMBI LEGGIBILE
+  · "where it changed" si misura sulla foto stessa (prima diventava tutta gialla appena si cambiava qualcosa) e
+    sotto si vede la foto in grigio, per orientarsi.
+
+NOVITA' 4.80 · PANNELLO R TIPO LIGHTROOM, BORDO VETTORIALE, PENNELLO CHE SMUSSA
+  · Pannello R: si vede cosa ha fatto il restauro automatico, valore per valore (punto del nero e del bianco, contrasto,
+    livelli per canale R G B, saturazione, quanto giallo della carta e' stato tolto).
+  · Istogramma R G B della foto, e "where it changed": a destra la mappa di dove il restauro ha cambiato la foto
+    (scuro = intatto, chiaro = cambiato molto).
+  · Regolazioni a mano come il pannello Base di Lightroom, sopra il restauro automatico: exposure, contrast,
+    highlights, shadows, whites, blacks, temperature, tint, vibrance, saturation. Cursore, rotella, doppio clic sul
+    nome = 0. Finiscono nell'elenco "changed" e APPLY le salva.
+  · Laboratorio: dove passa il pennello il bordo del taglio viene ridisegnato come una curva vettoriale (niente
+    scalini di pixel), sempre netto. Il bordo trovato dal motore altrove non si tocca.
+  · Nuovo pennello "~ smooth" (tasto S): passato lungo il bordo lo rende liscio come una curva, senza aggiungere o
+    togliere carta. L'intensita' dice quanto.
+
+NOVITA' 4.79 · LE SCANSIONI APPENA FATTE SEMPRE IN CIMA
+  · Nella colonna OUTPUT le scansioni della sessione stanno sempre in cima, nell'ordine in cui le hai fatte, anche i
+    retro da verificare (segnati con il bordo rosso). Con la 4.76 i retro da verificare finivano in fondo, sotto
+    l'archivio, e sembrava che le ultime scansioni non fossero arrivate.
+  · Il blocco rosso "BACKS TO MATCH" in fondo tiene solo i retro rimasti da abbinare dalle sessioni di prima.
+
+NOVITA' 4.78 · FORME DEL LABORATORIO RIORDINATE, NUOVA "WHITE BORDER"
+  · Controllo di tutte le forme su 10 scansioni vere: card mount e instant quasi sempre non trovavano niente e
+    tagliavano come AUTO senza dirlo; rectangle e' gia' l'opzione 03 corners (square, full rectangle).
+  · Ora le forme sono 6 + il riquadro a mano: auto, straight, deckled, WHITE BORDER (nuova), follow edge, torn pieces, by hand.
+  · WHITE BORDER: tutta la carta col suo bordo bianco, anche se e' bianco come il coperchio, lati dritti sul bordo vero,
+    angoli come sono. Prima su CS_0614 e CS_0634 ogni forma buttava via il bordo e teneva solo la foto dentro.
+  · Se una forma chiesta non trova quello che cerca, il laboratorio lo scrive in rosso ("... not found on this photo:
+    cut as AUTO"): prima tagliava in automatico in silenzio.
+  · AUTO non cambia: stesse misure e stesso tipo su tutte le foto provate.
+
+NOVITA' 4.77 · PENNELLO SENZA CERCHIO ESTERNO
+  · Il cursore del pennello e' solo il cerchio del pennello: tolto il cerchio tratteggiato attorno (non c'e' sfumatura).
+
+NOVITA' 4.76 · TASTI DELL'ARCHIVIO DI NUOVO A POSTO, LENTE PER LE ANTEPRIME, RETRO DA ABBINARE IN FONDO
+  · Le schede dell'archivio nella colonna OUTPUT (le ultime 10): girare la foto e Abc (rileggi) ora si vedono subito.
+    Prima il file cambiava ma la scheda no: sembrava che i tasti non funzionassero.
+  · Sotto le schede dell'archivio c'e' anche la lettura gia' fatta (luogo, data, scena; per i retro il testo).
+  · Grandezza delle anteprime: la lente in alto apre un cursore, la grandezza e' libera (anche con la rotella). Si ricorda.
+  · Ordine della colonna: foto della sessione, le ultime 10 dell'archivio e, per ultimo, i retro ancora da abbinare,
+    sotto una riga rossa "BACKS TO MATCH".
+  · Scritte in inglese anche dove erano rimaste in italiano: righe di lettura sulle schede (maybe, area, age, 1950s),
+    pannello del restauro, confronto dei contorni, errori dello scanner WIA.
+
+NOVITA' 4.75 · ICONE BIANCHE SUL ROSSO, TUTTE DELLA STESSA GRANDEZZA
+  · Tasto R e READ mentre legge: l'icona e' bianca sul rosso, cosi' si legge.
+  · Le frecce per ruotare sono piu' grandi: ora le icone della scheda hanno tutte la stessa altezza.
+
+NOVITA' 4.73 · ICONE NUOVE SULLA SCHEDA
+  · READ ora e' "Abc" scritto a mano (font Yellowtail, licenza Apache 2.0, disegnato dentro l'app: uguale su ogni sistema).
+    Mentre legge il tasto diventa rosso, come prima; premuto diventa nero.
+  · Ruota a sinistra / a destra: frecce disegnate apposta, che fanno quasi tutto il giro.
+  · Laboratorio di scontorno: forbici con gli anelli quadrati (al posto del taglierino).
+  · Tasto R: angoli di un riquadro con una stellina, sempre sul rosso dell'app.
+
+NOVITA' 4.72 · TAGLIERINO RIDISEGNATO
+  · L'icona del laboratorio: taglierino inclinato con la lama centrata sul manico e la punta in basso a sinistra.
+
+NOVITA' 4.70 · ICONE NUOVE SULLE SCHEDE
+  · Il tasto del laboratorio di scontorno (prima le forbici) ora e' un taglierino.
+  · Il tasto R ora e' un'icona prima/dopo: la foto divisa a meta', a sinistra la polvere, a destra pulita.
+    Fa la stessa cosa di prima: apre il confronto con il pannello del restauro.
+
+NOVITA' 4.69 · SCONTORNO SEMPRE NETTO, STRUMENTI DEL LABORATORIO, PANNELLO DEL RESTAURO
+  · Lo scontorno e' SEMPRE netto: niente piu' bordi sfumati o semi-trasparenti dal pennello (la sfumatura e' tolta).
+    L'intensita' del pennello che segue la carta ora cambia solo quanto lontano arriva: bassa = tocchi piccoli e prudenti.
+    Una foto rovinata dalla 4.68 (bordo sfocato): riapri il laboratorio e premi APPLY, oppure RECUT.
+  · Laboratorio: barra degli strumenti come Photoshop. Due strumenti con icona, RIQUADRO (F) e PENNELLO (B), e la barra
+    delle opzioni cambia con lo strumento. I numeri (diametro in mm, intensita') si scrivono, si trascinano sulla scritta,
+    si cambiano con la rotella o con le frecce (Shift = x10). X scambia aggiungi/togli, [ ] il diametro.
+  · Tasto R (prima/dopo del restauro): pannello a destra. Polvere on/off e forza; puntini rimossi in rosso: con
+    "keep as it was" clicchi un puntino che era un dettaglio o grana e resta com'era; con "remove speck" clicchi un
+    puntino rimasto e lo toglie. Restauro dei colori on/off e quanto (0-100%). L'elenco "changed" dice cosa hai cambiato.
+    Rotella = zoom. APPLY salva la foto in pronte (quella di prima va in scontorno_prima; l'originale non si tocca mai).
+  · Colonna OUTPUT: le foto "to check: pick the right front" vanno in fondo alla sessione, sotto una riga di separazione.
+    S / M / L / XL in alto cambiano la grandezza delle anteprime (resta ricordata).
+
+NOVITA' 4.68 · PENNELLO COME PHOTOSHOP, ARCHIVIO NELLA COLONNA OUTPUT
+  · Pennello del laboratorio: oltre al diametro, FLOW (intensita', 5-100%: quanto toglie o aggiunge, come l'opacita')
+    e SOFT (sfumatura del bordo, 0-100%; Shift + [ ]). Il cerchio del pennello mostra la parte piena, tratteggiata.
+    Funziona con 'exact' (pennello morbido sulla linea) e con il pennello che segue la carta (bordo sfumato).
+    Con flow 100% e soft 0% il tocco e' quello di prima.
+  · Shift + clic: linea dritta dall'ultimo punto della pennellata di prima (si vede tratteggiata tenendo Shift).
+  · Il pennello che segue la carta da' sempre lo stesso risultato per lo stesso tocco (prima cambiava di qualche pixel).
+  · Colonna OUTPUT: sotto le foto della sessione ci sono sempre le ultime 10 pronte dell'archivio (anche dopo aver chiuso
+    SCN), con il tasto SHOW ALL per vederle tutte e LAST 10 per tornare indietro. Le miniature si caricano mentre scorri.
+
+NOVITA' 4.67 · ANTEPRIMA: FOTO ATTACCATE SEPARATE, RIQUADRI SENZA CODE
+  · Due stampe a dentelli quasi a contatto (2 mm) diventavano una zona sola, riempita al 71%: scartata, nessuna delle
+    due veniva presa (anteprima delle 19:08: faro e grotta). Ora una zona che non e' un rettangolo pieno si apre (via
+    ponti e code sottili), poi si guarda con una soglia piu' alta solo li' dentro (l'ombra tra due stampe passa sotto,
+    la carta no), e solo alla fine si stringe finche' si divide. I pezzi devono coprire la zona: una stampa con il
+    passe-partout bianco resta intera (non diventa la sola immagine scura).
+  · Un'ombra o una striscia attaccata a una stampa non allarga piu' il suo riquadro (la foto 8 di quella anteprima).
+  · Provato sulle 63 anteprime vere della cartella: 51 identiche a prima, 12 diverse e tutte meglio (19:08 da 8 a 10
+    foto, 18:30 da 2 a 4, 19:02 due foto non piu' fuse, riquadri senza coperchio in piu' sotto o di lato).
+
+NOVITA' 4.66 · LABORATORIO: IL RIQUADRO DI SELEZIONE, LIBERO
+  · Al posto dei quattro lati spostati di qualche mm (02 sides) c'e' un RIQUADRO sulla grezza: si sposta, si allarga e
+    si stringe da lati e angoli, si gira con la maniglia tonda, come si vuole. Finche' non lo si tocca e' tratteggiato,
+    attorno al taglio di adesso.
+  · Dentro il riquadro SCN taglia la carta sul suo bordo vero (denti compresi) anche quando carta e coperchio sono quasi
+    dello stesso colore: retro crema su coperchio bianco, dove il motore normale sbagliava (CS_0593_retro: prima un
+    rettangolo col coperchio dentro e il bordo in basso mangiato, ora la stampa intera dentellata, raddrizzata 4.6 gradi).
+    Come: GrabCut, prima in piccolo su tutto il riquadro, poi a piena risoluzione solo nella striscia del bordo; fuori
+    dal riquadro tutto e' fondo, cosi' dove il riquadro taglia dentro la carta il taglio passa li', netto.
+  · Provato con riquadri larghi, stretti, su tutta la grezza, girati, dentro la foto, che tagliano un lato: sempre la
+    stampa giusta o il pezzo chiesto. Bozza ~0.7 s, piena risoluzione ~5 s. Lo stesso riquadro da' lo stesso taglio.
+  · Il riquadro si ricalcola quando lo si lascia (non mentre si trascina). Pennello, bordo (edge), angoli e rotazione
+    funzionano sopra come prima. Scegliere una forma (auto, deckled...) toglie il riquadro; reset in 02 frame pure.
+  · Senza riquadro il motore e' identico a prima.
+  · Pacchetti: il giudice del verso torna quello con le correzioni (solo numeri, nessuna foto); l'archivio di base resta fuori.
+
+NOVITA' 4.65 · PACCHETTI SENZA LA MEMORIA DELLE FOTO DI CHI LI PREPARA
+  · Nei pacchetti ci sono tutte le funzioni, lettura dei retri e PEOPLE comprese (la 4.64 le toglieva: annullato).
+  · Il giudice del verso delle foto nel pacchetto e' quello di base: senza le correzioni fatte sul PC di chi prepara
+    il pacchetto. Fuori anche l'archivio di base del verso (le caratteristiche delle foto con cui e' nato). Le
+    correzioni di chi usa SCN si salvano lo stesso; senza l'archivio di base il giudice non si riaddestra (provato:
+    riaddestrato solo su poche correzioni peggiorava, dal 100% al 25% sulle foto di base).
+  · Come prima restano fuori scansioni, catalogo, volti trovati, tipi e tagli imparati, log e stato dello scanner.
+  · crea_pacchetto.py --pubblico fa la versione senza lettura dei retri e PEOPLE, se un giorno servira'.
+
+NOVITA' 4.63 · STAMPANTI DA UFFICIO IN RETE (Kyocera e simili): LA SCANSIONE PARTE
+  · Il caso: un tester con una Kyocera TASKalfa MA3500ci in rete. SCN la trovava (WSD) ma ogni scansione diceva
+    "scanner occupato", riprovava 5 volte e passava alla modalita' cartella. Le Kyocera (e altre multifunzione) col WSD
+    accettano la scansione dal computer solo dopo averla avviata dal pannello: INVIA > SCANSIONE WSD > DA COMPUTER
+    (lo dice anche sane-airscan). Riavviare i servizi di Windows non serve a niente.
+  · Ora, se uno scanner WSD non accetta la scansione, SCN cerca da solo l'AirScan / eSCL dello stesso apparecchio
+    (porte 80, 443, 9095, 9096, 8080, 8443: Kyocera usa 9095/9096). Se risponde lo usa subito e resta scelto: con l'eSCL
+    non si tocca il pannello. Se non risponde, SCN dice esattamente cosa premere sul pannello (niente piu' 5 tentativi e
+    modalita' cartella).
+  · Nell'elenco SCANNER, accanto a una stampante trovata col WSD compare anche la sua versione NETWORK (eSCL), prima.
+  · Indirizzo IP scritto a mano (ADD NETWORK SCANNER): prova anche le porte delle multifunzione.
+  · Il registro scrive il motivo vero dell'"occupato" (es. "ServerErrorNotAcceptingJobs"), non solo "occupato".
+  · FINESTRA: scompattando lo zip con Esplora file, Windows segnava le librerie della finestra come "arrivate da
+    internet" e .NET le rifiutava (log: "Failed to resolve Python.Runtime.Loader.Initialize"): SCN si apriva nella
+    finestra di Edge. Ora all'avvio toglie quel segno solo a quei file e si apre nella sua finestra.
+  · Provato con uno scanner eSCL finto e con la catena WSD occupato -> eSCL; con la Kyocera vera va provato dal tester.
+
+NOVITA' 4.62 · PELLICOLA: COLORE DEL RULLINO PIU' SOLIDO, POLVERE CON L'INFRAROSSO MIGLIORE, NEGATIVO GREZZO
+  · Idee e soglie da filmscan di TheTartalex (github.com/TheTartalex/gretag_masterflex, licenza MIT: CREDITS.txt),
+    il programma che ha rimesso in funzione lo scanner di un minilab Kodak/Gretag. Il codice in SCN e' scritto per SCN.
+  · RULLINO: le foto sbagliate (sottoesposte, sovraesposte, velate, piatte) non decidono piu' nero, bianco e colore di
+    tutto il rullino. Si giudicano solo rispetto alle altre foto dello stesso rullino (le densita' cambiano da scanner a
+    scanner). Con meno di 3 foto, o se le "normali" sono poche, si usano tutte come prima.
+    Prova: 2 foto sbagliate aggiunte a un rullino b/n vero (R0005) spostavano le 6 buone in media di 1,7 (Lab);
+    ora 0. Su un rullino a colori di prova: da 7,2 a 0. I rullini veri senza foto sbagliate escono identici (0,0).
+  · LUCE AL TUNGSTENO (solo negativi a colori): una foto normale molto piu' calda delle altre (rosso contro blu, oltre
+    il 14% dell'escursione del rullino) e' una lampadina: si corregge al 70% dello scarto e non entra nel colore del
+    rullino. Le altre foto restano uguali. Su 8 stampe vere convertite in negativo: nessun falso allarme.
+  · DUST CON L'INFRAROSSO: l'infrarosso si sovrappone al rosso prima del confronto (si legge dopo e va a fuoco un po'
+    diverso: anche 1-2 pixel di scarto lasciano aloni). Dove la polvere era opaca e si ricostruisce, si rimette meta'
+    della grana misurata attorno (prima restava una macchia liscia). Prova su negativi con polvere nota e IR spostato di
+    2 px: errore sulla polvere da 0,048 a 0,032 D, difetti grossi da 7,1% a 4,4%, niente toccato fuori dalla polvere;
+    con l'IR gia' allineato: uguale a prima. Serve uno scanner che dia l'infrarosso a SCN (sul V600 col driver Epson
+    TWAIN ancora no). Corretto anche un errore con IR e immagine di misure diverse.
+  · RAW NEG (pellicola, riga "tone"): oltre alla foto, il negativo di ogni fotogramma com'e' uscito dallo scanner,
+    ritagliato e dritto, 16 bit lineari, senza profilo: NOME_linear.tif accanto alla foto. Per Lightroom con Negative
+    Lab Pro. Spento di partenza; solo a 48 bit.
+  · Il registro (log.txt) e il catalogo dicono per ogni foto la classe nel rullino e se c'era la luce al tungsteno.
+  · MAC: se lo zip arriva da WhatsApp, Telegram, AirDrop o Messaggi, macOS dice che "Install SCN" e' danneggiato e non
+    mostra "Apri comunque" (provato su un Mac vero). "Help - Aiuto" e il LEGGIMI ora lo spiegano: scaricarlo dal link con
+    Safari o Chrome, oppure "xattr -cr " nel Terminale sulla cartella. Il programma non cambia.
+
+NOVITA' 4.61 · MAC: UN FILE SOLO DA APRIRE, "Install SCN"
+  · Nella cartella "SCN per Mac" ora c'e' una cosa sola da aprire: "Install SCN". Doppio clic, macOS lo ferma (Fine),
+    Impostazioni di Sistema > Privacy e sicurezza > "Apri comunque" > password del Mac. Da li' fa tutto lui: copia SCN
+    in Applicazioni (se c'e' gia' una SCN piu' vecchia la sostituisce; scansioni e impostazioni non si toccano),
+    toglie la quarantena del download solo da quell'app, la firma sul Mac con lo strumento di Apple e la apre.
+    Niente INVIO, niente password nel Terminale, nessuna impostazione di sicurezza cambiata.
+  · Se su un Mac l'app non parte, prova da solo un secondo avvio e poi un terzo, e dice cosa mandare.
+    Quello che fa lo scrive in SCN/install.log (va anche nel report).
+  · "Help - Aiuto": i tre passi in una pagina, con un tasto che apre Privacy e sicurezza.
+  · L'app e' in "Manual install" (per chi la trascina a mano). "Open SCN first time" non c'e' piu': lo sostituisce
+    "Install SCN".
+  · Per non avere nessun avviso di macOS serve la firma di uno sviluppatore Apple con la notarizzazione.
+
+NOVITA' 4.60 · DRITTE COL BORDO BIANCO: IL BORDO NON SI PERDE PIU'
+  · CS_0581 e CS_0583 (bordo crema largo): il nuovo taglio le scartava perche' misurava la carta sul riquadro
+    dell'anteprima, che puo' essere largo di qualche mm; il giro di sempre poi tagliava via una parte del bordo.
+    Ora la carta si misura sul contorno trovato, e nessuna zona si da' per carta a priori: conta solo il colore.
+  · Tre controlli prima di fidarsi del contorno, se no il giro di sempre: il bordo dev'essere vero tutto intorno
+    (dentro e fuori di colore diverso), fuori ci dev'essere solo coperchio per 6 mm (se c'e' un altro bordo, quello
+    trovato e' dentro la stampa: bordo bianco freddo), i fili e i capelli sul vetro non sono carta.
+  · Sulle 120 grezze di prova: 41 stampe dritte col taglio nuovo, nessun bordo perso.
+
+NOVITA' 4.59 · STAMPE DRITTE SUL BORDO VERO (4.58 + il filo grigio sopra e sotto la stampa sempre fuori)
+  · Nuovo taglio per le stampe dritte (come fanno gli scanner seri): SCN prende il contorno della carta pixel per pixel
+    (carta calda, coperchio bianco neutro, ombra grigia o fredda fuori), tira 4 lati dritti robusti sui punti dei lati,
+    li mette dove finisce davvero la carta (profilo medio di tutto il lato, al mezzo pixel) e tiene gli angoli come sono:
+    tondi, smussati o rotti. Niente fuori dai lati (ombre, granelli, angoli inventati); dentro, il bordo vero dove la
+    carta manca davvero. In 0,2-0,7 secondi invece di 5-20.
+  · Se la carta non si separa bene dal coperchio (bordo bianco freddo, foto senza bordo) resta il taglio di sempre.
+  · L'ombra che lo scanner fa sempre in basso nella grezza resta fuori: e' li' che c'erano quasi tutti i ritocchi a
+    pennello fatti nel laboratorio. Vale anche per le dentellate (niente piu' lingue d'ombra tra i denti).
+
+NOVITA' 4.57 · SCAN ALL SEMPRE DA CAPO, TASTO RESCAN
+  · SCAN ALL guarda sempre il vetro di nuovo: preview, trova le foto, scansiona. Prima, dopo aver scansionato dei
+    riquadri fatti a mano, SCAN ALL a volte riscansionava le stesse foto invece di quelle nuove messe sul vetro.
+  · Se hai controllato o disegnato dei riquadri che non sono ancora stati scansionati, il tasto dice "SCAN 5 PHOTOS"
+    e scansiona quelli, come prima.
+  · Nuovo tasto RESCAN (le due frecce in cerchio, accanto a SCAN): scansiona di nuovo le stesse foto, con i riquadri
+    come sono adesso, senza preview. Si accende dopo una scansione.
+
+NOVITA' 4.56 · FOTO VICINE MAI PIU' PRESE COME UNA SOLA
+  · Il riconoscimento guarda anche il CONTORNO delle stampe: ogni foto ha tutto intorno un bordo netto. Se una zona
+    trovata ha dentro 2 o piu' rettangoli chiusi da un bordo vero, e la zona stessa non ha un bordo vero (passa sul
+    coperchio), si divide nelle foto vere. Caso: 5 retri di cartoline beige presi come un'unica foto di 27x17 cm.
+  · Provato su tutte le anteprime degli ultimi giorni: sistemati 2 vetri sbagliati (anche due foto col bordo bianco
+    attaccate, prese come una), tutti gli altri identici a prima.
+
+NOVITA' 4.55 · IL LABORATORIO NON FA PIU' PARTIRE LA SCANSIONE
+  · Con il laboratorio (o un'altra finestra di SCN) aperto, SPAZIO e INVIO non avviano piu' la scansione, ESC non la
+    ferma, frecce e CANC non spostano o cancellano i riquadri sul vetro. Prima tenere premuto SPAZIO per spostarsi
+    nella foto ingrandita faceva ripartire la scansione.
+
+NOVITA' 4.54 · SCONTORNO SOLO CON PNG E TIFF
+  · Con FILE su JPEG (o JPEG XL) la riga CUT e' spenta e non si accende: ogni foto si salva come il riquadro sul vetro,
+    niente scontorno (un JPEG non ha la trasparenza, sarebbe lavoro inutile). Torni su PNG o TIFF e CUT torna com'era.
+
+NOVITA' 4.53 · CUT ON / OFF E PEZZI STRAPPATI
+  · Nelle impostazioni (02 settings) c'e' la riga CUT:
+    on = come sempre, SCN raddrizza e scontorna ogni foto;
+    off = ogni foto si salva esattamente come il riquadro sul vetro, niente tagliato, niente raddrizzato;
+    torn pieces = foto o ritaglio strappato in pezzi: metti i pezzi sul vetro uno accanto all'altro, un riquadro
+    attorno a tutti. Ogni pezzo si scontorna sul suo bordo strappato vero e resta dove l'hai messo, tutti in un file,
+    trasparente intorno. Alla riapertura SCN torna su ON.
+  · Nel laboratorio, tipo "torn pieces": lo stesso su una foto gia' scansionata (si vedono i contorni di tutti i pezzi).
+
+NOVITA' 4.52 · DENTELLATE RICONOSCIUTE MEGLIO, IL LABORATORIO SALVA SEMPRE
+  · Stampe col bordo dentellato: SCN guarda quanto fanno i denti E ogni quanto si ripetono (2,4-2,7 mm). Cosi' le
+    dentellate si riconoscono tutte (anche quelle col bordo bianco freddo o molto stretto) e i cartoncini o i bordi
+    solo consumati non si scambiano piu' per dentellate.
+  · L'ombra grigia sopra il bordo alto non entra piu' nel taglio: conta come carta solo cio' che ha il colore della carta.
+  · Le dentellate si tagliano in meno di un secondo (prima 15-20 s): il contorno vero della carta e' gia' il taglio.
+  · Laboratorio: "apply" salva SEMPRE. Se SCN sta scansionando o lavorando, la modifica va in coda e si salva appena si
+    libera; la foto nuova prende il posto di quella in SCANSIONI\pronte (la vecchia va in scontorno_prima) e la
+    miniatura si aggiorna. Un avviso dice "in coda", "salvo" e "salvata".
+  · Chiudere il laboratorio (X, Esc, clic fuori) con modifiche non salvate chiede prima: salva / scarta / annulla.
+    Lo stesso se chiudi la finestra di SCN: prima la domanda, poi si chiude. Un salvataggio in corso finisce sempre
+    prima che SCN si spenga.
+
+NOVITA' 4.51 · LABORATORIO: TRACKPAD E MOUSE PER MUOVERSI NELLA FOTO
+  · Trackpad: due dita = ti sposti nella foto zoomata; pizzico (o Ctrl + due dita) = zoom dove sono le dita.
+  · Mouse: rotella = zoom dove c'e' il puntatore; Shift + rotella = destra/sinistra.
+  · Afferrare e muoversi: spazio + trascina, tasto destro o centrale + trascina, oppure (da zoomato, senza pennello)
+    trascina col sinistro su un punto vuoto: il puntatore diventa la manina.
+  · Schermo touch: due dita spostano e zoomano. La foto non scappa mai fuori dalla vista.
+
+NOVITA' 4.50 · LABORATORIO: PENNELLO IN VISTA, ZOOM FORTE, FUORI COLORATO
+  · Barra degli strumenti sopra la grezza: il pennello (lati, + aggiungi, - togli, esatto), la sua misura, annulla e
+    pulisci sono sempre in vista, non piu' in fondo alla colonna dei comandi.
+  · Zoom fino a 60x: rotella sulla grezza (zooma dove c'e' il puntatore), + / - / fit nella barra, tasti + - 0.
+    Spostarsi: tasto centrale, tasto destro o spazio + trascina. Da vicino arriva la grezza a piena risoluzione.
+  · "outside": il colore di quello che resta fuori dal taglio: scuro, magenta, verde, ciano, nero. Il taglio si stacca
+    dal fondo; la linea rossa ha un filo bianco sotto e si vede su ogni colore. La scelta resta.
+
+NOVITA' 4.49 · DENTELLATE: CARTA SEPARATA DAL COPERCHIO PIXEL PER PIXEL
+  · CS_0522-0524 (4.48): denti a bozzi, strisce d'ombra grigio-verde dentro il taglio, tacche finte nel bordo.
+  · Ora la carta si separa dal coperchio pixel per pixel, dal colore: la carta (anche il bordino giallo-bruno dei
+    denti e gli angoli sollevati) e' piu' rossiccia o piu' gialla del coperchio bianco neutro; l'ombra sotto il bordo e'
+    verdina e resta fuori. Via i granelli e le lingue d'ombra piu' sottili di mezzo millimetro; contorno lisciato appena
+    (2,5 px): i denti restano tondi e netti come sulla carta.
+  · Riconosciute dentellate anche CS_0344 e il retro di CS_0316. Le stampe lisce (anche col bordo bianco) restano come
+    prima: scarto dei denti 0,01-0,02 mm, soglia 0,05.
+
+NOVITA' 4.48 · BORDO DENTELLATO SEMPRE RICONOSCIUTO · TUTTI I TIPI NEL LABORATORIO
+  · CS_0519/0520: stampe col bordo dentellato (deckled) e un bordo bianco sottile, tagliate dritte e DENTRO la foto
+    (il bordo bianco, quasi del colore del coperchio, si perdeva). Solo CS_0521 era riconosciuta.
+  · Ora, su ogni stampa con un bordo di carta chiaro, SCN misura il colore della carta del bordo e cerca il contorno
+    vero tutto il giro (un raggio ogni 2 px). Se il bordo fa i denti (scarto oltre 0,10 mm dal bordo lisciato), la
+    stampa e' DENTELLATA: il taglio segue ogni dente e tiene il bordo bianco intero.
+  · Laboratorio, 01 forma: tutti i tipi: auto, dritta, dentellata, cartoncino, segue il bordo, istantanea,
+    rettangolo, a mano. Anche nel menu del tipo della scansione (RECUT).
+  · Nuovo comando "edge" sotto la forma: quanto il taglio segue il bordo vero, da "ogni dente e ogni granello" a
+    "morbido". auto = SCN sceglie (denti tenuti sulle dentellate, liscio sui cartoncini).
+  · Provato su 69 scansioni: cambiano solo le dentellate (anche CS_0308, CS_0330, il retro di CS_0316) e i cartoncini.
+
+NOVITA' 4.47 · CARTONCINO: BORDO LISCIO, SENZA DENTATURA
+  · CS_0516: il contorno vero seguiva il bordo ma con una dentatura di 2-4 px (bozzi verso il coperchio).
+  · Sui lati, lontano dagli angoli: tolti i bozzi verso fuori oltre 0,12 mm, mediana su 21 raggi (42 px) e
+    lisciatura di 10 px. Il bordo resta quello vero (curve, pance, lati storti) ma liscio.
+  · Vicino agli angoli lisciatura leggera (mediana su 5, 2,5 px): l'angolo resta com'e', vivo o tondo.
+  · Cambia solo il taglio delle stampe su cartoncino.
+
+NOVITA' 4.46 · CARTONCINO: IL BORDO SI RICONOSCE DAL COLORE DELLA CARTA
+  · CS_0512/0513 (4.45): sotto restava la striscia d'ombra grigio-azzurra, in alto bozzi e onde; CS_0512 non passava
+    nemmeno dal taglio del cartoncino.
+  · Il bordo ora e' dove finisce la CARTA, riconosciuta dal colore: la carta (anche il suo spessore bruno, gli angoli
+    sporchi o sollevati, la fascetta bianca del bordo alto) e' calda; l'ombra sul coperchio e il coperchio sono freddi,
+    azzurrini o verdini. Dopo lo spessore scuro, quello che torna chiaro e' coperchio.
+  · Ogni stampa su cartoncino passa dal contorno vero, anche quando il taglio normale l'aveva gia' presa (prima solo
+    se i lati non venivano dritti).
+  · Tacche finte verso dentro tolte (mediana su ~5 mm); smerlature di 2-4 px lisciate sui lati; agli angoli niente
+    lisciatura: un angolo vivo resta vivo, uno tondo resta tondo (CS_0351).
+  · Provato su 62 scansioni: cambiano solo le stampe su cartoncino.
+
+NOVITA' 4.45 · CARTONCINO: IL CONTORNO VERO, NON UN RETTANGOLO
+  · CS_0510: il cartoncino veniva tagliato come un rettangolo a lati dritti; gli angoli tondi e i lati un po' storti
+    del cartoncino vero non si vedevano.
+  · Ora, trovato il cartoncino, il bordo si misura tutto il giro (un raggio ogni 2 px, a ventaglio sugli angoli) e il
+    taglio segue quello: angoli tondi, consumati, sollevati o vivi come sono, lati che pancia o ondeggiano.
+  · Il bordo scuro giallino del cartoncino (il suo spessore, gli angoli sollevati) resta dentro; l'ombra grigia sul
+    coperchio resta fuori. Lisciato solo il tremolio di 1-2 px, niente scalini.
+  · Se il giro non si legge bene (meno dell'80% dei raggi), si torna ai lati misurati della 4.44.
+  · Provato su 59 scansioni: cambiano solo i cartoncini spessi.
+
+NOVITA' 4.44 · CARTONCINO: IL FILO VERO ANCHE QUANDO IL TAGLIO LO PRENDE GIA'
+  · CS_0503 (stesso tipo di cartoncino spesso): il taglio prendeva il cartoncino, ma il lato alto seguiva l'ombra con
+    bozzi di coperchio e onde.
+  · Ora, se il taglio ha preso il cartoncino ma non tutti i lati sono venuti dritti, si misura il filo della carta su
+    tutti e quattro i lati; se e' netto dappertutto, da' la stessa stampa e gli angoli sono di carta, si taglia li'.
+  · Il filo si trova dal coperchio verso dentro, sul lato interno della riga d'ombra del bordo: lo smusso giallino e le
+    pieghe vicino al bordo non lo ingannano piu'. Un lato misurato a tratti diventa una retta, senza gradini.
+  · Angoli tondi, consumati o strappati (CS_0352): niente spigoli inventati, resta il taglio che li segue.
+  · Provato su 55 scansioni: cambiano solo i cartoncini spessi (CS_0502, CS_0503, CS_0504).
+
+NOVITA' 4.43 · CARTONCINO CON CORNICE SPESSA
+  · CS_0502 (foto incollata su un cartoncino chiaro con bordo spesso): il taglio prendeva solo la foto dentro, anche
+    con "istantanea" nel laboratorio.
+  · Ora, se il taglio trovato e' molto piu' piccolo della stampa sul vetro, si cerca il filo vero del cartoncino lato
+    per lato (colore della carta contro ombra e coperchio) e si taglia li': il contorno segue i punti misurati, senza
+    angoli arrotondati e senza la striscia d'ombra del bordo. Se il filo non si trova bene, resta il taglio di prima.
+  · Provato su 52 scansioni: cambia solo CS_0502.
+
+NOVITA' 4.42 · IL QUARTO LATO
+  · CS_0493 (stampa dritta, carta chiara come il coperchio): tre lati rifatti dritti, il quarto no, perche' li' il
+    contorno ballava sull'ombra del bordo; restava il contorno grezzo, con bolle di coperchio e gradini.
+  · Ora, se tre lati di una stampa sono dritti, anche il quarto si rifa': retta robusta sul filo della carta, senza
+    onde inventate e senza tacche. Provato su 46 scansioni: cambia solo CS_0493, le altre escono identiche.
+
+NOVITA' 4.41 · NEMMENO SCALINI DA 1 PIXEL
+  · Restavano gradini di 1-3 px dove il lato incontra l'angolo e dopo le regolazioni del laboratorio (CS_0487).
+  · Ora ogni salto isolato del bordo, anche di un pixel, si spalma su una rampa lunga (almeno 1 mm): il lato resta
+    dove era, ma senza gradini, fin dentro gli angoli. Vale anche nel laboratorio, prima del pennello. Strappi e tacche
+    vere (salti oltre ~0,4 mm) e gli archi degli angoli restano come sono.
+
+NOVITA' 4.40 · MAI SCALINI SUI LATI
+  · Su CS_0484 il lato sinistro aveva tre gradini netti da 4-8 px (pezzi del contorno di prima rimessi accanto a pezzi
+    rifatti). Una carta, dritta o ondulata o anche strappata, non fa mai gradini cosi'.
+  · Ultimo controllo su ogni stampa dritta: il bordo si misura riga per riga; se fa un salto, quel lato diventa la sua
+    retta piu' le onde lente vere, senza gradini. Gli strappi e le tacche vere (oltre ~0,6 mm) restano com'erano, gli
+    angoli pure. Le stampe senza salti non cambiano (provato su 41 scansioni: cambiano solo CS_0458 e CS_0484).
+  · Le tacche sul bordo restano solo se la carta li' accanto si distingue davvero dal coperchio (cielo e vestiti
+    bianchi sul bordo non sono coperchio) e, quando restano, entrano ed escono in pendenza, mai a gradino.
+
+NOVITA' 4.39 · ANGOLI VERI, MAI INVENTATI
+  · Una stampa con il cielo molto chiaro veniva presa per un'istantanea (il cielo sembrava la cornice bianca) e le
+    si arrotondavano gli angoli di 1,4 mm, anche se sulla carta erano vivi (CS_0482).
+  · Ora gli angoli restano vivi, come la carta e' nella scansione: nessuna forma inventata, nessun pezzo di foto
+    tolto. Se l'angolo vero e' tondo (polaroid), nello spigolo resta il coperchio com'e' scansionato.
+
+NOVITA' 4.38 · MAC: SCN.app FIRMATA (AD HOC), "APRI COMUNQUE" SULL'APP
+  · Sul Mac usciva ancora "Impossibile aprire l'applicazione SCN" con il solo OK. Il motivo: SCN.app partiva da uno
+    script e non aveva nessuna firma, e macOS la rifiutava prima ancora dell'avviso di Gatekeeper.
+  · Ora SCN.app parte da un vero programma per Mac (Apple Silicon e Intel) e tutta l'app e' firmata "ad hoc" e
+    sigillata, come fa codesign. La prima volta macOS dice "Apple non puo' verificare..." (Fine), poi Impostazioni di
+    Sistema > Privacy e sicurezza > "Apri comunque". Da li' in poi doppio clic, come le altre app.
+  · "Open SCN first time" resta nella cartella come piano B.
+  · Per non avere nessun avviso serve la firma di uno sviluppatore Apple (Developer ID) con la notarizzazione.
+
+NOVITA' 4.37 · PELLICOLA: TONO AUTO E POLVERE VERA
+  - TONE AUTO (nuovo, acceso di serie): ogni fotogramma la sua luce e il suo contrasto, come uno stampatore che
+    sceglie tempo e gradazione della carta foto per foto. Nero quasi pieno, bianco quasi pieno, toni medi giusti;
+    in controluce contano le persone, non il cielo. LIGHT e CONTRAST restano come ritocco sopra. MANUAL = come prima.
+  - DUST sulla pellicola senza infrarosso (bianco e nero, V600): prima toglieva pochissimo (6 puntini su un
+    fotogramma che ne aveva centinaia). Ora cerca i granelli e i peli netti sulla grana del fotogramma e li copre
+    rimettendo la grana: su un 35 mm di prova da 1 a 200 puntini. I peli molto deboli restano (meglio lasciare un
+    pelo che cancellare un filo della foto). Nel log.txt, per ogni fotogramma: quanti puntini e peli ha tolto.
+
+NOVITA' 4.36 · PELLICOLA SUL VETRO SENZA PORTA-PELLICOLA
+  · Le strisce appoggiate direttamente sul vetro (senza porta-pellicola) adesso si trovano: prima SCN cercava solo le
+    finestre chiare dentro la plastica nera e non vedeva niente. Fotogrammi e formato si riconoscono da soli (35 mm
+    24x36, mezzo formato, panoramica, 120) e quelli di una striscia restano in fila tra loro.
+  · POS e' sempre un positivo vero: anche se nessun fotogramma e' stato trovato, la conversione si calcola sulla
+    striscia intera (prima si vedeva il negativo con un'altra esposizione).
+
+NOVITA' 4.35 · PELLICOLA SUL VETRO LIBERO (8 MM, SCANNER VUOTO): NIENTE PIU' RUMORE COLORATO
+  · Con il vetro libero (scanner vuoto, o pellicola appoggiata senza porta-pellicola) la scansione e' quasi tutta
+    chiara: SCN la scambiava per "gia' invertita dal driver", la ribaltava in nero e mostrava rumore verde e rosso con
+    fotogrammi finti. Quella regola e' spenta: la scansione resta com'e'.
+  · Quando il driver non riesce a calibrare la luce della pellicola, SCN si ferma in 25 secondi (prima anche 10
+    minuti) e dice le tre cause: striscia in alto vicino alla cerniera coperta, coperchio non chiuso, pannello bianco.
+
+NOVITA' 4.34 · PELLICOLA: SE LA LUCE DEL COPERCHIO NON SI ACCENDE, SCN LO DICE
+  · Se la lampada per la pellicola (nel coperchio) non si accende, la scansione e' buio: prima SCN la invertiva e
+    mostrava rumore colorato con fotogrammi finti. Adesso si ferma e dice di controllare il cavetto del coperchio.
+
+NOVITA' 4.33 · LA X CHIUDE SCN DAVVERO
+  · Chiudendo la finestra SCN si spegne del tutto in pochi secondi: ferma il lavoro in corso, chiede allo scanner di
+    chiudere la passata, poi spegne motore, aiutanti e ponte dello scanner. Prima, durante una scansione (o con uno
+    scanner bloccato) restava acceso in sottofondo e la finestra riaperta si riattaccava alla copia vecchia.
+
+NOVITA' 4.32 · PELLICOLA: SE LO SCANNER CHIEDE UN INTERVENTO, SCN SI FERMA E TE LO DICE
+  · Se si scansiona pellicola con il pannello bianco ancora attaccato dentro il coperchio, il driver Epson avvisa
+    ("rimuovere il coprilampada per i documenti opachi") e lo scanner va in errore (luce arancione). SCN chiudeva
+    quell'avviso e riprovava 4 volte, riavviava i servizi Epson e restava "bloccato" senza dire perche'.
+  · Adesso si ferma subito e scrive cosa fare: togliere il pannello bianco dal coperchio, spegnere e riaccendere lo
+    scanner se la luce e' arancione, poi PREVIEW. Lo stesso per scanner bloccato per il trasporto o coperchio aperto.
+
+NOVITA' 4.31 · REPORT DENTRO L'APP
+  · Tasto "Report" nella barra in alto (e "report a problem" nel registro): scrivi cosa e' successo, se vuoi il tuo
+    nome o la mail per avere risposta, e "send report". Arriva una mail al team di SCN con il commento e lo zip del log
+    tecnico (sistema, scanner, impostazioni). Niente foto e niente testi letti dalle foto.
+  · Senza internet il report resta in coda e parte da solo all'avvio successivo.
+  · Se l'ultima volta SCN si e' chiuso all'improvviso (crash, blocco, spento a forza), all'apertura propone da solo
+    di mandare il report.
+
+NOVITA' 4.30 · MAC: LA PRIMA APERTURA PASSA DA "Open SCN first time"
+  · Sul Mac, scaricata da internet e non ancora firmata da Apple, SCN dava "Impossibile aprire l'applicazione SCN" con
+    il solo OK (senza "Apri comunque" in Privacy e sicurezza): macOS rifiutava l'avvio prima che partisse.
+  · Nella cartella "SCN per Mac" adesso c'e' "Open SCN first time": la prima volta si apre quello. macOS lo ferma
+    (Fine), poi Impostazioni di Sistema > Privacy e sicurezza > "Apri comunque" > password. Nel Terminale premi INVIO:
+    toglie la quarantena del download SOLO da SCN.app e apre SCN. Non cambia nient'altro del Mac. Una volta sola.
+  · Se SCN non parte lo stesso, lo avvia dal Terminale e mostra le ultime righe di avvio.log: basta una foto.
+
+NOVITA' 4.29 · DIAMETRO DEL PENNELLO COME IN PHOTOSHOP
+  · Nel laboratorio, con il pennello acceso: tieni premuti Alt e il tasto destro sulla scansione e trascina a destra
+    (piu' grande) o a sinistra (piu' piccolo). Si vede il cerchio e il diametro in mm. Restano anche [ e ] e i tasti - +.
+
+NOVITA' 4.28 · PENNELLO NEL LABORATORIO (COME LA SELEZIONE RAPIDA)
+  · Sezione 05 brush: "+ add" e dipingi su un pezzo di carta rimasto fuori, "- remove" e dipingi su un pezzo di fondo
+    rimasto dentro. SCN non prende la forma del pennello: parte dalla pennellata e si allarga fin dove cambia la materia
+    (GrabCut), cioe' segue da solo il bordo. "exact": il taglio segue la pennellata cosi' com'e'.
+  · Alt mentre dipingi: il pennello opposto. [ e ]: pennello piu' piccolo / piu' grande. Ctrl+Z: togli l'ultima
+    pennellata. "clear": via tutte. I buchi tolti in mezzo alla foto si vedono sulla scansione.
+  · Le pennellate restano con la foto (in millimetri sulla scansione): rifare lo scontorno non le perde.
+
+NOVITA' 4.27 · LABORATORIO DEL TAGLIO SEMPLICE, BOLLA DAL LATO LUNGO
+  · Laboratorio: restano solo forma (auto, dritta, segue il bordo, istantanea, a mano), i lati da trascinare sulla
+    scansione, gli angoli e la nuova ROTAZIONE fine (-1, -0,1, +0,1, +1 grado: la foto gira e il taglio gira con lei).
+    Tolti margine, prima rilevazione, sfondo e le fasi del motore. Una regolazione nascosta rimasta salvata su una foto
+    (per esempio prima rilevazione 71, che dava il taglio a triangolo) all'apertura torna normale.
+  · Bolla: l'angolo per mettere dritta la stampa si prende dai due LATI LUNGHI (piu' lunghi = angolo piu' preciso; la
+    foto e' stampata dritta rispetto a loro). I lati corti contano solo se i lunghi non si leggono.
+  · Verso automatico: oltre a volti e scena, il lato lungo. Conta come sono girate (verticali o orizzontali) le foto gia'
+    messe dritte nel tuo archivio, e decide solo quando volti e scena sono quasi pari.
+
+NOVITA' 4.26 · LATI DRITTI SENZA SCALINI
+  · Sulle stampe dritte i lati avevano piccoli scalini di 1-3 px (si vedevano come bordo "pixelato" e a pezzi, CS_0467-0469):
+    li facevano due passaggi del motore che rifiniscono il lato (le sue onde passavano da un filtro che tiene i salti netti,
+    e la "forma vera" della carta si attaccava al lato con un raccordo di pochi pixel). Adesso le onde vere restano, i salti
+    diventano rampe lunghe ~2,5 mm, invisibili. Le stampe a 400 dpi e i bordi dentellati non cambiano.
+
+NOVITA' 4.25 · LABORATORIO DEL TAGLIO: ANTEPRIMA IMMEDIATA, COMANDI ESSENZIALI
+  · Anteprima viva: mentre muovi un comando il contorno si aggiorna subito (bozza: lo stesso motore sulla scansione
+    rimpicciolita, linea tratteggiata); quando ti fermi arriva il taglio a piena risoluzione (linea piena), che e'
+    quello che "apply to this photo" scrive. Margine, lati e angoli seguono il mouse.
+  · Mentre SCN riscontorna, su tutta l'immagine scorre una riga rossa con la scritta "recutting...".
+  · Comandi in vista solo quelli che servono: forma (auto, dritta, segue il bordo, a mano), margine, un lato solo
+    (si trascinano i quadrati rossi sulla scansione, oppure - e +), angoli (come trovati / squadrati). Il resto sta
+    sotto "advanced": fondo, sensibilita' della prima ricerca, forme speciali, fasi del motore. Accanto a ogni
+    comando cambiato compare "reset".
+  · "apply" non rifa' il motore: usa il taglio gia' fatto per l'anteprima (un attimo invece di molti secondi).
+  · Corretto: piu' modifiche di fila non si mettono piu' in coda una dietro l'altra (era il motivo della lentezza);
+    l'anteprima rispetta il tipo scelto a mano col RECUT di prima; allargando un lato il taglio si ferma al bordo
+    della scansione; "angoli squadrati" funziona anche su una foto con un angolo strappato; in "result" i lati si
+    chiamano come si vedono; RECUT lascia stare i file arrivati gia' ritagliati (si rifilano a mano nel laboratorio);
+    niente piu' errori nel log quando si chiude la finestra durante un calcolo.
+
+NOVITA' 4.24 · LABORATORIO DEL TAGLIO E FILE TRASCINATI
+  · Scontorno sbagliato? Il tasto ✂ sulla foto apre il laboratorio del taglio: si vede la scansione con il contorno
+    sopra e il risultato in anteprima dal vivo. Si sceglie il tipo di foto (dritta, forma, istantanea, rettangolo,
+    a mano con maniglie), il colore del fondo (anche col contagocce), la sensibilita', le fasi del motore una per una,
+    il margine, lo spostamento di ogni lato al decimo di millimetro e il rettangolo pieno. "apply to this photo"
+    riscontorna solo quella foto; le regolazioni restano salvate per lei e non toccano le altre.
+  · Trascinare file nella colonna di destra (output): scansioni intere del vetro, foto gia' ritagliate, PDF e TIFF
+    da multifunzione. SCN le scontorna, raddrizza, legge il retro e le archivia come le sue. Lo scanner non serve.
+  · Pacchetto ordinato: nella cartella SCN ci sono solo SCN (con l'icona di SCN), il LEGGIMI e la cartella
+    "programma". Le scansioni vanno in SCANSIONI accanto a SCN. Su Linux: SCN.sh, il LEGGIMI e "programma".
+
+NOVITA' 4.23 · JPEG SENZA ANGOLI E STRISCE BIANCHE
+  · Il JPEG non ha la trasparenza: dove la stampa non era un rettangolo perfetto (angoli arrotondati, un filo di carta o
+    di fondo lungo un lato) usciva bianco, e sulle foto senza bordo si vedevano quattro spicchi e righe bianche.
+    Ora le stampe rettangolari si esportano tagliate sul rettangolo pieno dentro la foto. Le forme vere (ovali,
+    dentellate, sagomate) restano col bianco dietro; il bordo bianco delle stampe che ce l'hanno resta.
+
+NOVITA' 4.22 · MAC: IL NUMERO DEI DPI SI VEDE INTERO
+  · Su Mac della risoluzione si vedeva solo la prima cifra (6 invece di 600): ora il riquadro si allarga sempre
+    quanto il numero.
+
+NOVITA' 4.21 · MAC: SCN.APP COMPLETA, SI APRE SUBITO
+  · SCN.app ha dentro tutto quello che serve (Python e librerie, per Apple Silicon e per Intel): al primo avvio non
+    installa piu' niente e non serve internet. Prima la prima apertura installava per minuti e il Dock mostrava
+    "l'applicazione non risponde": chi la chiudeva interrompeva l'installazione e SCN non partiva piu'.
+  · Serve macOS 14 (Sonoma) o piu' recente: sui Mac piu' vecchi SCN lo dice con un messaggio chiaro.
+  · avvio.log nella cartella SCN (dentro la tua Inizio) registra sempre ogni avvio: se qualcosa non va, si manda quello.
+  · Lo zip ora si chiama "SCN per Mac" dentro: non si confonde piu' con la cartella SCN delle scansioni.
+
+NOVITA' 4.20 · SCONTORNO: NIENTE PIU' CARTA PERSA, NIENTE COPERCHIO SULLE FOTO CHIARE
+  · Il contorno rifatto dei lati dritti non butta piu' via pezzi di carta vera: la punta di uno strappo o un lembo
+    girato restano dentro come prima.
+  · Foto molto chiare su carta spessa: se lungo un lato il taglio prendeva una fascia del coperchio con la riga
+    d'ombra del bordo, ora il lato va subito dopo l'ombra.
+  · Provato su tutto l'archivio (599 scansioni): cambiano solo le foto con questi due casi, le altre restano identiche.
+
+NOVITA' 4.19 · LETTURA SPENTA DI PARTENZA · PACCHETTO MAC LEGGERO
+  · Nuova installazione: la lettura dei retro parte spenta (prima scaricava da sola ITA-OCR, piu' di 1 GB).
+    Chi la vuole la sceglie in READING e si installa in quel momento. Chi l'aveva gia' accesa la ritrova accesa.
+  · Pacchetti Mac e Linux: la rete del verso delle foto (100 MB) non e' piu' nello zip, la scarica SCN al primo avvio.
+    Lo zip Mac scende da 100 MB a pochi MB.
+
+NOVITA' 4.18 · MAC: SCN NELLA SUA FINESTRA, COME SU WINDOWS
+  · SCN.app non apre piu' il browser: apre la finestra di SCN (la stessa di Windows, con il motore di Safari al posto di
+    Edge), con nome SCN e icona SCN nel Dock e barra del titolo scura. La finestra si adatta allo schermo del Mac.
+  · Chiusa la finestra si chiude tutto (il motore finisce la scansione in corso prima di spegnersi, come su Windows).
+  · Il primo avvio installa anche pywebview (la finestra); se non riesce, SCN si apre nel browser come prima.
+  · Windows: nessun cambiamento. SCONTORNO: nessun cambiamento.
+
+NOVITA' 4.17 · STABILITA' PER IL BETA TEST · "REPORT A PROBLEM" · MAC E LINUX PIU' SOLIDI
+  · LOG > "report a problem": crea SCN_report_<data>.zip nella cartella di SCN e la apre. Dentro: log, sistema,
+    scanner, impostazioni (niente foto). E' il file da farsi mandare dai tester.
+  · Cartelle con lettere accentate (es. C:\Users\José\...): prima su Windows le anteprime, le sagome e i volti
+    non si leggevano/scrivevano. Ora passano dalla memoria (upath.py); con un percorso normale non cambia niente.
+  · File aperti in Excel o da un visualizzatore (catalogo.csv, PNG, XMP): prima di arrendersi SCN riprova per 3 s;
+    se il catalogo resta aperto lo aggiorna la volta dopo, con una riga chiara nel log invece dell'errore.
+  · stato.json: due salvataggi insieme si rubavano il file temporaneo (errore nel log). Ora uno alla volta, e un
+    salvataggio non riuscito non ferma mai il lavoro.
+  · ALWAYS ON: il programma Epson che chiede i permessi di amministratore non dava piu' errore (WinError 740): ora
+    Windows mostra la sua richiesta. I messaggi indicano SCANNER > connection > ALWAYS ON (il tasto non e' piu' in alto).
+  · Richieste storte al motore: rispondono "bad request" invece di chiudere la connessione o dare errore 500.
+  · log.txt oltre 4 MB passa in log_vecchio.txt all'avvio.
+  · Mac/Linux: ALWAYS ON e TWAIN nascosti (sono di Windows), percorsi scritti con / nei messaggi e nei suggerimenti,
+    l'aiutante dello scontorno si chiude se SCN viene chiuso di colpo, il primo avvio che si interrompe a meta'
+    riparte da capo invece di aprirsi rotto, rawpy facoltativo.
+  · MAC: SCN.app, con l'icona di SCN. Doppio clic e parte: la prima volta scarica da solo un Python suo (3.13,
+    controllato con la sua impronta) e le librerie, poi copia il programma in ~/SCN, dove vanno anche le scansioni.
+    Niente da installare a mano, niente Terminale. Senza firma Apple, la prima volta va sbloccato in Impostazioni di
+    Sistema > Privacy e sicurezza > Apri comunque. Pacchetti: crea_pacchetto.py --mac (SCN_x_mac.zip) e --unix
+    (SCN_x_linux.zip, anche li' Python si scarica da solo se manca).
+  · BETA.txt (italiano e inglese): installazione, cosa provare, come segnalare.
+  · Controlli fatti: clic su ogni tasto in foto, pellicola (colore, b/n, diapo), documenti e in tutte le finestre,
+    5 misure di schermo e 2 temi, 37 comandi del motore con dati sbagliati, prima installazione pulita su Linux,
+    import da cartella fino alle foto finite.
+  · SCONTORNO: nessun cambiamento (collaudo: 43 identiche, 0 cambiate, 2 senza grezza).
+
+NOVITA' 4.16 · LA SCHERMATA DI CARICAMENTO COMPARE SUBITO
+  · SCN.bat non controlla piu' i componenti prima di aprire la finestra (quel controllo da solo teneva qualche secondo
+    di schermo vuoto): la finestra con la schermata di caricamento parte subito.
+  · Il motore parte per primo, mentre la finestra si prepara.
+  · La schermata resta almeno 1,6 secondi (prima a volte era un lampo), poi passa all'app.
+  · Se il motore non parte (un componente del pacchetto non si carica) lo dice la schermata stessa: DIAGNOSI.bat.
+
+NOVITA' 4.15 · COMPATIBILITA': MAC E LINUX, SCANNER CON PROTOCOLLI PUBBLICI SEMPRE IN ELENCO
+  · SCANNER: gli scanner con protocolli pubblici (WSD e IPP in rete, eSCL sul cavo USB, quelli che vede il Mac) ora
+    compaiono sempre nell'elenco. Prima uscivano solo premendo "ALSO SEARCH TWAIN".
+  · READING su Mac e Linux: i lettori (ITA-OCR, German HW, PaddleOCR-VL, olmOCR, 9B) scaricano la llama.cpp del sistema
+    (Mac Apple Silicon con Metal, Mac Intel, Linux con Vulkan o solo CPU). Prima c'era solo quella di Windows.
+  · Mac e Linux: il PC non va in sospensione durante il lavoro (caffeinate / systemd-inhibit), come su Windows.
+  · SCN.sh / SCN.command installano una volta, se possono, pyusb (eSCL via USB) e, sul Mac, ImageCaptureCore.
+  · Provato su Linux da zero: installazione con SCN.sh, avvio, elenco scanner (SANE di sistema), anteprima con lo
+    scanner di prova di SANE, e la modalita' cartella con una scansione vera (CS_0436): foto ritagliata e salvata.
+    Il Mac non l'ho potuto provare: va provato da qualcuno con un Mac.
+
+NOVITA' 4.14 · DUST PIU' ATTENTO, CHE RISPETTA LA GRANA · LO STESSO TASTO ANCHE PER LA PELLICOLA
+  · DUST (stampe e retro): dove toglie un puntino rimette la grana della foto presa li' accanto (prima la toppa era
+    liscia, "di plastica", sulle carte granulose). Lascia stare: i MOTIVI (pois di un vestito, stoffe: tanti puntini
+    uguali a distanza regolare), i puntini SFUMATI come la foto (la polvere ha il bordo netto), i SEGNI COLORATI
+    (penna blu, matita) e i PEZZI di cose piu' grandi (la punta chiara di un palo).
+    Provato su 12 stampe vere: su CS_0320 prima toglieva 243 punti, tra cui i pois del vestito; ora 37, solo polvere.
+    Qualche puntino vero resta: meglio un puntino in piu' che un pezzo di foto in meno.
+  · PELLICOLA: la riga "clean" ha lo stesso tasto DUST delle stampe, con la frasetta grigia: "by infrared" per colore
+    e diapositive (infrarosso, come Digital ICE), "keeps grain" per il bianco e nero e quando l'infrarosso non c'e'
+    (Kodachrome, driver senza IR, file da un altro programma): li' SCN pulisce in software rispettando la grana.
+    Il fotogramma si guarda come ingrandito a ~30 cm, cosi' la grana non viene scambiata per polvere.
+    Provato su fotogrammi veri (R0008 b/n, R0019-R0021 diapositive): ~3 s per fotogramma 35 mm a 4000 dpi.
+  · SCONTORNO: nessun cambiamento, e' quello della 4.5.
+
+NOVITA' 4.13 · ISTOGRAMMA SULLE SCHEDE
+  · Sotto ogni foto in 04 OUTPUT una striscia sottile con l'istogramma della luminosita' (il fondo trasparente non conta).
+    E' tenue; passandoci sopra si accende. Un segno rosso a sinistra = neri bruciati, a destra = bianchi bruciati
+    (oltre lo 0,5% della foto). Il valore esatto e' nel suggerimento. Calcolato dalla miniatura: indicativo.
+  · Grezzo della pellicola: c'era gia' (SCANSIONI\grezze\pellicola\*_grezzo.tif, la passata a 16 bit dello scanner).
+  · Piu' esposizioni: il V600 via TWAIN non lascia cambiare l'esposizione (ICAP_EXPOSURETIME, SHADOW, HIGHLIGHT
+    rifiutati; BRIGHTNESS e' solo un ritocco digitale del driver): non si puo' fare in modo pulito. Restano le passate
+    2x / 4x, che tolgono rumore nelle ombre.
+
+NOVITA' 4.12 · SCRITTA "INSTALLING" CORRETTA
+  · Scegliendo un lettore gia' installato al centro compare "already installed" (prima diceva sempre "Installing...").
+  · Quando un download finisce la scritta diventa "... installed: ready on this PC". Con OFF: "Reading OFF".
+
+NOVITA' 4.11 · CORREZIONE
+  · Tolti i rettangolini neri sulle etichette delle impostazioni (source, side, file, depth, clean, output, passes):
+    le bandiere della 4.10 usavano lo stesso nome di stile delle etichette.
+
+NOVITA' 4.10 · LETTORI OCR CON LE BANDIERE · TEDESCO A MANO · PADDLEOCR-VL · VIA PDF E RECUT DALLA TESTATA
+  · READING > "transcription · handwriting": ogni lettore OCR e' una piastrella con le bandiere delle sue lingue,
+    il peso, e se e' gia' installato ("installed") o si scarica quando lo scegli (con la percentuale mentre scarica).
+      ITA-OCR        italiano (lettore principale)
+      GERMAN HW      tedesco a mano, Kurrent e scrittura latina 1790-meta' '900 (b-straub/LightOnOCR-3-1B-Historic-
+                     German-Handwriting, pesi CC BY-SA 4.0). Addestrato su pagine intere: sui retro corti e' da provare.
+                     Usa una build di llama.cpp piu' nuova (b12110), scaricata una volta in modelli\llama\vulkan-b12110.
+      BY LANGUAGE    ITA-OCR per tutti; tedesco -> German HW; inglese, francese, spagnolo, ceco -> olmOCR
+      PADDLEOCR-VL   109 lingue, leggero (PaddlePaddle/PaddleOCR-VL-1.6, Apache 2.0)
+      OLMOCR 2       multilingua, 6 GB
+    I due nuovi si scaricano file per file in modelli\gguf\direct, con MB e percentuale veri.
+  · Nella testata di 04 OUTPUT non ci sono piu' PDF e RECUT. Il riscontorno resta sulla singola foto (forbici).
+  · Mai provati con i modelli veri prima di questa versione: la prima prova e' sul PC.
+  · SCONTORNO: nessun cambiamento, e' quello della 4.5.
+
+NOVITA' 4.9 · MENU RIFATTO · READING SEPARATO DA SCANNER · LOG IN UNA PAGINA
+  · In alto: folder · log · people · scanner · reading · suono. Via recut, pdf, check e always on dalla barra.
+  · SCANNER: solo lo scanner (scelta, connessione, colore e calibrazione IT8). In "connection": stato dello scanner,
+    CHECK NOW e ALWAYS ON (impostazione una volta sola, Windows chiede una volta). Un clic sulla spia "scanner" in alto
+    controlla lo scanner.
+  · READING (nuovo): i lettori OCR dei retro, l'AI dei fronti, quando leggere, stato e installazione. La rotellina
+    d'installazione accanto ai tasti apre questa finestra.
+  · PDF e RECUT stanno nella testata di 04 OUTPUT: lavorano sulle foto finite.
+  · LOG: il registro si apre dentro SCN come pagina: giorni, miniature, lato, dpi, misura in mm, secondi, note,
+    ricerca e filtro fronti / retro / pellicola. Un clic apre la foto. Le foto spostate (es. i doppioni) restano nel
+    registro ma sono in grigio. "open the csv" apre ancora registro.csv per chi vuole Excel.
+  · SCONTORNO: nessun cambiamento, e' quello della 4.5.
+
+NOVITA' 4.8 · ITA-OCR LETTORE PRINCIPALE · OCR PER LINGUA · AVANZAMENTO DELL'INSTALLAZIONE
+  · In SCANNER, "backs · reading the writing" ha due righe separate:
+      HANDWRITING · OCR   off / ITA-OCR / BY LANGUAGE / OLMOCR   (lettori: trascrivono soltanto i retro)
+      AI ON THIS PC       9B · describes fronts                  (Qwen: legge i retro E descrive i fronti)
+    Scegliere il 9B sostituisce il lettore OCR; per tornare indietro si sceglie un lettore OCR.
+  · ITA-OCR e' il lettore principale: una nuova installazione parte con ITA-OCR.
+  · BY LANGUAGE: ITA-OCR legge ogni retro; se la scritta e' chiaramente in un'altra lingua (tedesco, inglese, francese,
+    spagnolo, ceco) quel retro lo rilegge olmOCR. La lingua si riconosce dalle parole (niente modelli); con poche parole
+    (nomi, date, numeri) resta la lettura di ITA-OCR. olmOCR (6 GB) si scarica la prima volta che serve.
+  · Installazione di un lettore: rotellina e barra con MB e percentuale nelle impostazioni, rotellina anche sul tasto
+    scelto e un riquadro accanto a SCANNER con nome e percentuale (un clic apre le impostazioni). L'avanzamento si
+    misura da quanto cresce la cartella modelli\gguf, non piu' solo dal log di llama.cpp.
+  · Il tasto sulle schede delle foto si chiama READ con i lettori OCR, AI con il 9B. Con un lettore OCR un fronte non si
+    descrive: SCN lo dice invece di "no answer from the model".
+  · SCONTORNO: nessun cambiamento, e' quello della 4.5.
+
+NOVITA' 4.7 · PEOPLE: RICERCA VOLTI MIGLIORATA (SENZA AI NUOVE) · DOPPIONI TOLTI DALL'ARCHIVIO
+  · Il volto si prende dal file a piena risoluzione (non dalla copia ridotta) e si guarda anche allo specchio:
+    impronta piu' stabile, soprattutto per i volti piccoli.
+  · I gruppi si fanno sulla somiglianza MEDIA fra tutte le facce, non piu' sul centroide: un gruppo grande non
+    "si mangia" piu' un'altra persona che gli somiglia.
+  · SCN impara dalle correzioni: una faccia tolta da un gruppo (≠ o trascinata altrove) non ci torna da sola;
+    sulla proposta "maybe the same" c'e' il tasto "not the same" e quella coppia non si ripropone.
+  · Riguardando una foto le facce gia' trovate restano con il loro gruppo e il loro nome (prima si rifacevano).
+  · Al primo PEOPLE dopo l'aggiornamento SCN riguarda tutte le foto (circa 2 minuti): i gruppi con un nome e le facce
+    sistemate a mano restano come sono, il resto si rimette in gruppo con la regola nuova.
+  · Provato sulle 149 foto del libro (stampe e negativi, 406 volti) contro il test di ottobre: coppie di persone
+    diverse finite insieme da 120 a 19, volti messi nel gruppo giusto un po' di piu' (copertura 0,92 -> 0,93).
+  · ARCHIVIO: 76 doppioni spostati in _vecchi\doppioni_20261122 (con retro, grezze, miniature, copie), tenuta per
+    ogni gruppo la versione scontornata meglio; tenute le 3 stampe CS_0343-0345 e CS_0248/0255.
+  · SCONTORNO: nessun cambiamento, e' quello della 4.5.
+
+NOVITA' 4.6 · PEOPLE: L'ARCHIVIO IN MINIATURA MENTRE CERCA I VOLTI · BARRA DI AVANZAMENTO
+  · Mentre SCN cerca i volti si vede tutto l'archivio in miniature piccole: quelle ancora da guardare sono spente e in
+    grigio, quella che sta guardando e' segnata in rosso, quelle con volti hanno il numero dei volti. Sotto compaiono
+    i volti man mano che li trova; a ricerca finita volano nei loro gruppi.
+  · In fondo a sinistra una barra di avanzamento (rossa mentre lavora) accanto a "looking at the photos · 11 of 23".
+  · Da fermo l'archivio in miniatura resta sotto i gruppi; un clic su una miniatura apre la foto.
+  · Il server manda all'interfaccia ogni foto guardata (prima ogni 5) con i volti trovati.
+  · SCONTORNO: nessun cambiamento, e' quello della 4.5.
+  Provato nel browser su 23 foto vere dell'archivio (CS_0367-0379, CS_0440-0444): 16 volti, 2 gruppi.
+
+NOVITA' 4.5 · TOLTO QWEN 27B · SCONTORNO DI NUOVO GIUSTO SULLE FOTO SCURE DELL'ARCHIVIO
+  · LETTURA PROFONDA: tolto Qwen3.8 27B. Su 10 retro dell'archivio controllati a mano non leggeva meglio del 9B
+    (4 meglio il 9B, 2 meglio il 27B, 4 pari) e occupava 24 GB sul disco e quasi tutta la scheda video. Restano
+    off / 9b / ita-ocr / olmocr. Chi aveva scelto 27b passa da solo al 9b. Le letture gia' fatte dal 27B restano e non
+    vengono rifatte da sole. Tolto anche lo scaricamento automatico della sua versione a 3 bit.
+  · SCONTORNO RIFATTO DALLA GREZZA (recut): la grezza e' stretta attorno alla foto e una foto scura (o col bordo nero)
+    ne copre quasi tutto. La 4.4 prendeva LA FOTO per sfondo: CS_0251 e CS_0021 uscivano a pezzi (restavano solo le
+    parti chiare), CS_0027, CS_0038, CS_0067, CS_0068, CS_0080, CS_0245, CS_0278, CS_0294 tenevano una striscia del
+    cartoncino rosa. Ora lo sfondo si prende dalla cornice della grezza (la fascia attorno alla foto) quando e'
+    uniforme e diverso da quello che si era preso.
+  · Foto storta con la carta che tocca i bordi della grezza (CS_0407, CS_0419, dentellate su coperchio bianco): usciva
+    dritta solo a meta' (non raddrizzata, coperchio negli angoli). Ora l'inclinazione la danno le righe lunghe e dritte
+    (bordo bianco, bordo dell'immagine) se almeno due sono d'accordo.
+  · PROVA SU TUTTO L'ARCHIVIO (407 fronti rifatti dalla grezza e confrontati con quelli in pronte, senza toccarli):
+    i 12 casi gravi della 4.4 ora sono entro mezzo millimetro dal file in archivio; nessuna foto peggiora rispetto
+    alla 4.4. Restano piccole differenze gia' presenti prima (bordo un po' ondulato, fino a 0,6 mm, sulla serie
+    CS_0369-0379; una riga grigia in cima a CS_0367).
+  · COLLAUDO: 45 riferimenti (aggiunte CS_0251, CS_0021, CS_0027; CS_0407 registrata di nuovo, ora dritta). Gli altri
+    41 identici.
+
+NOVITA' 4.4 · PELLICOLA IN DUE PARTI: REGOLAZIONI NELLA COLONNA CENTRALE, FORMATO ACCANTO AL VETRO
+  Nella 4.3 scegliendo una pellicola comparivano due blocchi accanto al vetro e nella colonna centrale restava solo la
+  risoluzione. Ora:
+  · COLONNA CENTRALE (02 SETTINGS), al posto delle righe delle stampe: depth (48/24 bit) e passes, roll (new / continue)
+    ed edge (0, +1, +3 mm), mirror e dust (infrarosso; spento col bianco e nero), image (light, contr, temp, sharp).
+    Stesse righe e stessi tasti delle stampe.
+  · IMAGE non ha piu' le manopole: quattro caselle col valore e una barra sotto. Si usano come prima: trascina su/giu',
+    rotella, doppio clic per azzerare. Temp: + caldo, - freddo.
+  · ACCANTO AL VETRO resta una sola colonna, con cio' che riguarda il formato e i fotogrammi: view, format 35 mm,
+    format 120, frames. Non serve piu' la doppia colonna ne' lo scorrimento, e il vetro resta piu' grande.
+  · Sul vetro vuoto, con la pellicola: "put the film holder on the glass · press preview only".
+  NON FATTO: SCN non sa ancora se uno scanner ha la luce nel coperchio per la pellicola; le sorgenti col neg, b/w neg e
+  slide si vedono sempre. Le parti della pellicola compaiono solo quando se ne sceglie una.
+  Provato nel browser a 1280x720, 1366x768, 1440x900, 1707x960 (150%), 1920x1080: niente tagliato, niente fuori finestra.
+
+NOVITA' 4.3 · IL PANNELLO DELLA PELLICOLA COMPARE SUBITO · IL NUMERO DEI DPI NON E' PIU' TAGLIATO
+  Dalla prima prova vera della 4.2 sul PC:
+  · PELLICOLA. Scegliendo COL NEG, B/W NEG o SLIDE il pannello della pellicola (formati 35 mm e 120, 48 bit, passate,
+    polvere a infrarosso, bordo, rullino, specchio, luce/contrasto/temperatura/nitidezza) compare SUBITO accanto al
+    vetro. Prima compariva solo dopo un'anteprima, e fino a li' restava soltanto la risoluzione. Le due parti che
+    lavorano sull'anteprima (VIEW e FRAMES) restano spente finche' l'anteprima non c'e'.
+  · UNA sola funzione decide vetro e pannello insieme: il pannello e' alto quanto la colonna; sta su una colonna se ci
+    sta, su due se la finestra e' abbastanza larga, altrimenti su una con lo scorrimento. La colonna di uscita non
+    finisce piu' fuori dalla finestra (succedeva con la pellicola sulle finestre strette).
+  · NUMERO DEI DPI. La casella e' larga quanto il numero misurato col carattere vero: prima era una stima e sul PC
+    l'ultima cifra usciva tagliata (600, 4000).
+  · Con un messaggio di stato su due righe la colonna dei comandi non esce piu' di 16 px a 1440x900.
+  Provato nel browser a 1280x720, 1440x900, 1707x960 (schermo al 150%), 1920x1080: pannello presente, vetro con le
+  proporzioni giuste, niente fuori dalla finestra. Il controllo ora guarda dove finisce davvero la colonna di uscita:
+  quello di prima non vedeva l'uscita di lato.
+
+NOVITA' 4.2 · DUE LETTORI IN PIU' PER LE SCRITTE A MANO (SPERIMENTALI)
+  Nelle impostazioni, alla riga della lettura profonda, accanto a 9B e 27B ci sono ITA-OCR e OLMOCR.
+  · ITA-OCR (ueuegio/ITA-OCR, licenza MIT): un GLM-OCR da 0,9B riaddestrato sul corsivo italiano. 1,1 GB in tutto.
+    E' il lavoro di un privato, con dati di addestramento non pubblici: SCN lo usa cosi' com'e'. La sua scheda dichiara
+    l'errore sui caratteri sceso da 29,3 a 18,8 su cento nel suo banco di prova: aiuta, non e' la verita'.
+  · OLMOCR (olmOCR 2 di Allen AI, licenza Apache 2.0; file di lmstudio-community): 7B, circa 6 GB di scheda video, per
+    le altre lingue. E' nato per i documenti a stampa in inglese: sul corsivo italiano non c'e' nessuna misura.
+  · TUTTI E DUE TRASCRIVONO SOLTANTO: niente luoghi, niente nomi estratti, e con loro scelti i FRONTI NON VENGONO
+    DESCRITTI (le date si cercano nel testo con le regole di sempre). Scegliendoli l'archivio gia' letto non si rilegge
+    da solo: si confrontano col tasto AI su un retro.
+  · Come sono collegati: ITA-OCR riceve la pagina su una tela 960x1248 col solo prompt "Text Recognition:", prima senza
+    casualita' e, se non si ferma da solo, una seconda volta con le penalita' indicate dalla sua scheda. olmOCR riceve
+    l'immagine a 1288 di lato lungo col suo prompt ufficiale e risponde con lingua e verso in testa.
+  · CORRETTO UN GUASTO SERIO DELLE 3.83-4.1: la finestra SCANNER (scelta dello scanner, colore, calibrazione, lettura
+    profonda) NON SI APRIVA PIU'. Spostando i comandi dei documenti nella 3.83 era saltata la chiusura di un blocco e
+    la finestra era finita dentro quella di RECUT/PDF, invisibile. Nessuno l'aveva vista perche' quelle versioni non
+    sono mai state aperte. Ora il controllo dell'interfaccia verifica che ogni finestra stia al suo posto e si apra.
+  NON PROVATI CON I MODELLI VERI: qui non si possono avviare. Provato solo il giro delle domande e delle risposte con
+  risposte finte, su un retro vero (tela, tentativi, lettura dell'intestazione, file sul disco). La prima prova vera e'
+  sul PC: se qualcosa non parte, il motivo e' in lettura_profonda_log.txt.
+
+NOVITA' 4.1 · PEOPLE: LE STESSE FACCE NELLE FOTO DELL'ARCHIVIO
+  Tasto PEOPLE in alto (solo nella scheda PHOTOS · FILM). SCN cerca le facce nelle foto finite (SCANSIONI\pronte, i
+  retro no), di ognuna calcola un'impronta numerica e mette insieme quelle che si somigliano: un gruppo = con buona
+  probabilita' la stessa persona. Serve a ordinare l'archivio per persona.
+  · I GRUPPI SONO PROPOSTE. Il nome lo scrive chi usa SCN; due gruppi si uniscono ("merge into…" poi un clic sul gruppo
+    di arrivo, oppure il tasto rosso "maybe the same as…" quando SCN ha un sospetto); una faccia si tira fuori (≠) o si
+    trascina su un altro gruppo; ✕ = non e' una faccia. Le correzioni restano anche se le foto si riguardano.
+  · Due facce della stessa foto non finiscono mai nello stesso gruppo. Le facce piccole (sotto 44 px) per unirsi devono
+    somigliarsi di piu'. Le foto girate si provano nei quattro versi.
+  · TUTTO SUL PC. SCN non da' mai un nome a nessuno e non cerca nessuno fuori dall'archivio. La prima volta scarica due
+    modelli piccoli dai depositi ufficiali di OpenCV: YuNet (0,2 MB, licenza MIT) per trovare le facce, SFace (39 MB,
+    licenza Apache 2.0) per l'impronta. Girano dentro OpenCV, senza scheda video: circa mezzo secondo a foto.
+    NON e' un modello di linguaggio: per "e' la stessa faccia" un'impronta dedicata e' piu' precisa e mille volte piu'
+    leggera di un Qwen, e non inventa.
+  · File: SCANSIONI\_volti\indice.json (facce, gruppi, nomi) e SCANSIONI\_volti\facce\ (i ritagli 112x112).
+  PROVATO su 47 scansioni vere (44 dall'interfaccia): 26-30 s, 76-80 facce. Controllo oggettivo: la stessa stampa
+  scansionata piu' volte finisce sempre nello stesso gruppo (somiglianza 0,85-0,99), facce di foto diverse stanno in
+  mediana a 0,11. LIMITI: la stessa persona da bambina e da vecchia, i profili, le facce sfocate; un quadrante
+  d'orologio puo' essere preso per una faccia (si toglie con ✕). Quanto regge su TUTTO l'archivio non e' misurato.
+
+NOVITA' 4.0 · SCN 4
+  La quarta versione: lo scontorno rifatto (3.79), 2.073 modelli di scanner con nome e cognome piu' WSD, IPP e TWAIN a
+  64 bit (3.77-3.81), i documenti (3.82), l'interfaccia piatta (3.84). In questa:
+  · LA RISOLUZIONE SEGUE LO SCANNER. Quando il driver dichiara i suoi scatti (eSCL, WSD, SANE, molti WIA) la guida usa
+    QUELLI, non i nostri: niente valori che lo scanner non ha. Il massimo e' quello vero dello scanner, anche per i
+    documenti (fino a 600) e per la pellicola (mai piu' di quanto lo scanner dichiara; senza la misura TWAIN non si sale
+    oltre 6400, perche' il massimo di un driver puo' essere interpolato). In alto a destra di 03 RESOLUTION c'e' scritto
+    "this scanner: up to N dpi". Uno scanner nuovo si conosce dopo la prima anteprima: fino a li' la guida si ferma a 1200.
+  · LINUX E MAC: SANE DEL SISTEMA. Su Linux e macOS SCN usa lo scanimage del sistema (Linux: sudo apt install
+    sane-utils · macOS: brew install sane-backends): gli stessi 2.073 modelli, senza lo scambio del driver USB che serve
+    su Windows. I driver "aggiuntivi" di sane_extra restano solo per Windows.
+    PROVATO DAVVERO su Linux (Ubuntu 24.04): SCN.sh su una copia pulita prepara il suo Python, installa le librerie e
+    parte; con lo scanner di prova di SANE (test:0) la finestra SCANNER lo trova, l'anteprima passa, la guida prende i
+    suoi scatti (75-1200). NON provato: uno scanner vero su Linux, e niente su un Mac.
+    Sistemati per Linux/Mac: aprire cartelle e file (FOLDER, LOG, il PDF pronto), la pulizia dei programmi Epson e la
+    regolazione USB, che sono cose solo di Windows.
+  · LE SCRITTE. Etichette in minuscolo, peso medio, tre misure in tutto: l'esempio sono gli strumenti Teenage
+    Engineering. "b/n" e' diventato "b/w". La scritta sul tasto SCAN e' bianca.
+  · VETRO LARGO. Uno scanner col vetro quadrato o largo spingeva la colonna di uscita fuori dalla finestra: ora il vetro
+    si rimpicciolisce tenendo le proporzioni vere (visto con lo scanner di prova di SANE, 200x200 mm).
+  Niente e' cambiato nel taglio, nel restauro e nei documenti: le 42 stampe di riferimento escono identiche.
+
+NOVITA' 3.86 · IL NUMERO DEI DPI SENZA LA LINEA SOTTO
+  Il numero grande della risoluzione si scrive come prima (clic, valore, Invio), ma non ha piu' la linea nera sotto:
+  che si puo' toccare lo dicono il fondo che cambia sotto il mouse, il cursore di testo e la scritta in alto a destra.
+
+NOVITA' 3.85 · LA GUIDA DELLA RISOLUZIONE TORNA QUELLA DI PRIMA
+  Nell'interfaccia piatta la guida (lo slider) della risoluzione e' di nuovo quella che c'era: cappuccio da mixer con
+  la riga rossa, tacche, spie sopra ogni scatto, zone colorate sotto (il tratto rosso = il valore consigliato).
+  Resta il numero grande che si scrive. Nei documenti la stessa guida, con le zone sui suoi scatti (100-600).
+  Le sei caselle CLEAN-UP dei documenti stanno su due righe da tre, per far posto alla guida.
+
+NOVITA' 3.84 · INTERFACCIA PIATTA
+  Tutta l'interfaccia e' stata ridisegnata piatta: carta, inchiostro, un solo colore (il rosso) per cio' che conta.
+  Niente grana, niente ombre, niente rilievi, niente viti.
+  · IN ALTO, SOPRA TUTTO, LE SCHEDE: PHOTOS · FILM | DOCUMENTS, come i divisori di una cartella. La scheda scelta e'
+    attaccata al foglio di sotto, e tutto quello che c'e' sotto e' di quella scheda. (Su DOCUMENTS i tasti RECUT e PDF
+    delle foto non ci sono.) Tolti dalla striscia la targhetta dello scanner e il contatore a rulli: il nome dello
+    scanner e' nello schermo di stato, il numero dell'archivio in 04 OUTPUT. La versione e' accanto al logo.
+  · 02 SETTINGS: al posto delle manopole, una riga per scelta con TUTTE le voci in vista (SOURCE, SIDE, OUTPUT, FILE,
+    DEPTH, PASSES): quella scelta e' nera. DUST e RESTORE sono due caselle piatte: quadratino rosso = acceso.
+    Le manopole restano nel codice, spente (#rbank): per riaverle basta un tema che le riaccende.
+  · 03 RESOLUTION: un solo numero, quello grande, e si scrive: un clic sul numero, il valore, Invio (Esc annulla).
+    La casella piccola non c'e' piu'. La guida e' una barra piena fino al cursore; il valore consigliato ha un trattino
+    rosso sotto. La nota (a che cosa serve quel valore) sta accanto al numero, sempre in vista.
+  · DOCUMENTS: stesse righe piatte (SOURCE, COLOUR, CLEAN-UP, DOCUMENT) e la STESSA guida della risoluzione al posto
+    dei tre tasti 200/300/600: scatti a 100, 150, 200, 300, 400, 600, o il valore scritto a mano (75-600). La
+    risoluzione dei documenti e' sua, resta al riavvio e non tocca quella delle foto.
+  · TEMI: 'classico' e' il piatto chiaro, 'notte' lo stesso al buio (clic sul logo). Il tema 'logo' era del vecchio
+    aspetto ed e' stato tolto. I valori che un tema puo' cambiare sono in temi/classico.css.
+  Non e' cambiato niente di cio' che l'app fa: scansione, taglio, restauro, documenti sono quelli della 3.83.
+  Provata nel browser a 1280x720, 1366x768, 1440x900, 1920x1080 nelle due schede: niente esce dalla colonna, nessun
+  errore. Non provata con uno scanner collegato (anteprima sul vetro, riquadri, pannello pellicola: le regole di quei
+  pezzi non sono state toccate, a parte le ombre tolte).
+
+NOVITA' 3.83 · DOCUMENTI: UN INTERRUTTORE IN CIMA ALLA COLONNA DEI COMANDI
+  La finestra DOCUMENTS della 3.82 non c'e' piu', e nemmeno il tasto DOCS in alto. In cima alla colonna centrale c'e'
+  un interruttore: PHOTOS · FILM | DOCUMENTS. Su DOCUMENTS la colonna cambia contenuto: spariscono SOURCE, le manopole,
+  DUST, RESTORE e la risoluzione delle foto; compaiono i comandi dei documenti (da dove: GLASS o FEEDER, anche fronte
+  e retro · come: COLOUR, GREY, B/W · 200, 300, 600 dpi · la pulizia · il documento aperto con REMOVE LAST PAGE e NEW
+  DOCUMENT). I due tasti grandi diventano SCAN PAGE (SCAN NEXT PAGE, SCAN THE PAGES) e MAKE PDF.
+  L'interruttore sta sulla riga di 02 MODE, cosi' non toglie altezza a manopole e risoluzione (misurato a 1280x720,
+  1366x768, 1440x900, 1920x1080: niente esce dalla colonna). Il promemoria delle manopole e' nel loro suggerimento.
+  Anche la scritta sul vetro vuoto si adatta.
+  La scelta dell'interruttore resta al prossimo avvio. Quello che i documenti fanno e' quello della 3.82.
+
+NOVITA' 3.82 · DOCUMENTI: UNA MODALITA' A PARTE PER LA CARTA SCRITTA
+  Il tasto FEEDER in alto ora si chiama DOCS. Le fotografie non cambiano: stessa interfaccia, stesso scontorno.
+  Una pagina di documento non va scontornata, va resa leggibile. Nella finestra DOCUMENTS si sceglie:
+  - DA DOVE: GLASS (una pagina per volta sul vetro: si scansiona, si mette la successiva, si scansiona ancora; alla
+    fine MAKE PDF) oppure FEEDER (tutte le pagine dell'alimentatore, anche fronte/retro: il PDF esce subito).
+  - COME: COLOUR, GREY, B/W (bianco e nero puro, da fotocopia) · 200, 300 o 600 dpi.
+  - PULIZIA (ognuna si accende e si spegne): STRAIGHTEN raddrizza la pagina leggendo le righe di testo · CLEAN PAPER
+    il fondo ingiallito, le ombre e le pieghe diventano bianco, l'inchiostro resta · NO HOLES via i buchi dei
+    raccoglitori lungo i margini · SKIP BLANK salta le pagine vuote · CROP SMALL ritaglia un foglio piccolo
+    (scontrino, biglietto) sul suo contenuto · SEARCHABLE TEXT legge il testo e lo mette nel PDF, invisibile sotto
+    la pagina: il PDF si puo' cercare e il testo si copia (circa 10 secondi a pagina).
+  - IL DOCUMENTO: quante pagine ha, MAKE PDF, REMOVE LAST PAGE (il file non si cancella: va in _tolte), NEW DOCUMENT.
+  Le pagine restano anche come PNG in SCANSIONI\documenti\DOC_data_ora; il PDF va in SCANSIONI\esportate.
+  Una pagina messa di lato viene girata dritta; una pagina CAPOVOLTA no (il testo si legge lo stesso, la pagina resta
+  capovolta).
+  PROVATO su una pagina costruita apposta (testo, carta ingiallita con ombra, storta di 2,3 gradi, due buchi) e con
+  scansioni simulate: storta misurata 2,3 gradi, 2 buchi tolti, pagina vuota saltata, 23 righe lette, parole trovate
+  dentro il PDF. NON provato su un documento vero ne' con lo scanner.
+  NON C'E' ANCORA: riordinare le pagine, unire piu' scansioni di un foglio grande, colorare il bianco e nero,
+  raddoppiare la risoluzione, ritoccare a mano.
+
+NOVITA' 3.81 · SCANNER SENZA DRIVER: WSD, IPP SCAN, eSCL SUL CAVO USB, macOS
+  Dal file scandrivers_pubblici 1.0.0 (licenza MIT, ora nella cartella dell'app, non modificato). Parla con gli scanner
+  attraverso protocolli pubblici, senza driver del produttore. Non contiene tabelle di modelli.
+  - NET WSD: lo scanner di rete attraverso WSD-Scan (il servizio che usa anche Windows), senza passare da WIA.
+    Piano, alimentatore, fronte/retro.
+  - NET IPP: lo standard IPP Scan. Sperimentale: pochi apparecchi lo hanno.
+  - USB ESCL: lo stesso protocollo degli scanner di rete, ma sul cavo. Si attiva solo se nel Python dell'app c'e'
+    pyusb con libusb: nel pacchetto NON c'e' (e su Windows vorrebbe un driver USB generico: SCN non ne installa).
+  - MAC: su macOS, gli scanner che vede il sistema (Acquisizione Immagine). Serve pyobjc.
+  - L'eSCL di rete (AirScan) SCN lo aveva gia' col suo codice: resta quello.
+  Compaiono nella finestra SCANNER cercando anche i TWAIN (la ricerca in rete aggiunge 2 secondi).
+  PROVATO con gli scanner finti del file: WSD e IPP aprono, scansionano dal piano, leggono 3 fogli dall'alimentatore
+  e riconoscono l'alimentatore vuoto. NIENTE e' stato provato su uno scanner vero; MAC e USB nemmeno in simulazione qui.
+  PER CHI DISTRIBUISCE (lo dice il file stesso): la specifica eSCL e' di Mopria Alliance; conviene accettare a proprio
+  nome la loro licenza gratuita (mopria.org/spec-download) e non scrivere mai "certificato Mopria" ne' usarne il logo.
+
+NOVITA' 3.80 · PULIZIA, TEMI DELL'INTERFACCIA, AVVIO SU LINUX E MAC
+  PULIZIA DEL MOTORE (nessun taglio cambia: collaudo sulle 42 stampe di riferimento tutte identiche)
+  - Tolte dal motore dello scontorno le strade provate e spente: il "bordo punto per punto" della 3.78, il
+    "rettangolo" della 3.76, tre funzioni che nessuno chiamava piu'. engine.py: da 5370 a 4835 righe.
+  TEMI (l'aspetto si cambia in un posto solo)
+  - Nuova cartella temi\: ogni file .css e' un aspetto dell'app. Si cambia con un clic sul marchio SCN in alto a
+    sinistra, senza riavviare; la scelta resta su questo computer.
+  - temi\classico.css = l'aspetto di sempre, con l'elenco dei valori che un tema puo' cambiare (colori dei pannelli,
+    dei tasti, di cio' che e' acceso, delle scritte, il carattere, lo spessore delle linee). Per un tema nuovo: copia
+    quel file con un altro nome e cambia i valori.
+  - temi\logo.css = come il marchio: nero pieno su carta, manopole piatte (disco nero, lancetta di carta), spie tonde,
+    niente lamiera, niente grana. temi\notte.css = la stessa macchina al buio.
+  LINUX E MAC (preparato, NON provato su un Mac ne' con uno scanner)
+  - SCN.sh (Linux) e SCN.command (Mac, doppio clic): la prima volta preparano un Python con le librerie di
+    requirements.txt, poi aprono SCN nel browser. Il server parte anche su Linux (provato). Scanner: di rete
+    (eSCL/AirPrint) e cartella ARRIVO; WIA e TWAIN sono solo di Windows; i driver universali SANE qui sono ancora
+    quelli per Windows (su Linux e Mac andra' usato lo scanimage del sistema: da fare).
+
+NOVITA' 3.79 · STAMPE DRITTE: PRIMA SI GUARDA LA STAMPA INTERA, POI OGNI LATO · TWAIN A 64 BIT
+  SCONTORNO
+  IL DIFETTO (CS_0464, una 10x15 a colori): morsi profondi fino a 2 mm lungo tre lati, su una stampa dritta. Il
+  contorno andava punto per punto: dove la foto al bordo e' chiara quanto il coperchio (magliette bianche, schiuma)
+  li' carta e coperchio non si distinguono, e il contorno entrava fino al primo dettaglio scuro.
+  COSA FA ADESSO (un passo in piu', solo sulle stampe a lati dritti; il resto del taglio e' quello della 3.78)
+  1. LA STAMPA INTERA. Per ogni lato si legge la scansione attraverso il bordo lungo tutta la lunghezza, a tratti di
+     12 px mediati insieme: quello che sta in fila col bordo resta, la trama della foto si cancella. Si trova il salto
+     del bordo (quello accanto a dove il contorno metteva il lato) e lo si segue con una curva rigida: una stampa non
+     sta mai piatta sul vetro, il lato e' una curva dolce, non una retta. Il lato e' PROVATO se il salto si vede su
+     almeno meta' della lunghezza, senza vuoti lunghi, ed e' netto.
+  2. LATO REGOLARE -> UNA LINEA. Se tutto quello che il contorno fa di diverso dalla curva e' spiegato (dentini corti
+     sotto i 4 px, morsi lungo i quali il bordo si vede sulla curva), il lato diventa la sua curva liscia, alla stessa
+     altezza a cui il contorno stava in media: non si allarga e non si stringe, i bordi bianchi di carta restano.
+  3. LATO IRREGOLARE -> FEDELE. Se in qualche punto il contorno fa una cosa sua che la curva non spiega (carta
+     consumata, taglio a mano, strappo, punta alzata dal vetro), l'attenzione sale: il lato resta punto per punto
+     com'era, con la sua dentatura, e si riempiono solo i morsi profondi (9 px e oltre) con la prova piena.
+     Non spiegato e' anche un tratto lungo (oltre 150 px) dove curva e contorno stanno a pochi pixel l'una
+     dall'altro: non e' un morso, e' che non sono d'accordo su dove sta il bordo (cielo chiaro come il coperchio:
+     CS_0461), e li' non c'e' niente da correggere con sicurezza.
+  4. NIENTE COPERCHIO NEL TAGLIO. Quello che entrerebbe nel taglio non deve avere il colore del coperchio ne' quello
+     della sua ombra (CS_0392: un lato che rientra davvero); se ce l'ha, quel tratto resta com'era.
+  Lati senza prova (bordo sfocato dove la carta si alza, carta chiara quanto il coperchio) e angoli: come nella 3.78.
+  MISURATO sulle tue grezze: 85 stampe a lati dritti, 192 lati provati: 102 regolari (linea), 90 irregolari (fedeli).
+  CS_0464: 12 morsi riempiti (fino a 44 px nel taglio finito). Restano: una tacca vicino all'angolo in alto a destra e
+  un tratto ondulato in basso a destra, dove il bordo non si vede e non c'e' la prova. CS_0392 (carta consumata),
+  CS_0461, CS_0369, CS_0459 escono identiche alla 3.78; CS_0452 (angolo strappato) tiene lo strappo com'era.
+  COLLAUDO (42 stampe di riferimento): 28 identiche, 14 cambiate, tutte entro 3 px e 0,1 mm (lati lisciati).
+  TRE STRADE PROVATE E SCARTATE in questa versione: "ogni lato una retta" (sceglieva una riga 3-5 px DENTRO la foto);
+  "ogni lato provato sempre una linea" (aggiungeva un filo di coperchio su CS_0392 e raddrizzava lo strappo di CS_0452);
+  "il bordo si vede, quindi si sposta" senza limite di lunghezza (aggiungeva una striscia chiara di 8 px su CS_0461).
+  TWAIN A 64 BIT (dal file scanengine_lite 0.3.0, licenza MIT, ora nella cartella dell'app)
+  - Nuovo tipo di scanner "TWAIN 64": SCN parla col gestore TWAIN 2 di Windows direttamente, senza il ponte a 32 bit.
+    Si vedono i driver TWAIN a 64 bit, che il ponte non puo' caricare (molti scanner per documenti recenti hanno solo
+    quelli). Compare cercando anche i TWAIN nella finestra SCANNER. Piano, alimentatore e fronte/retro (FEEDER).
+  - Provato con il TWAIN finto che il file porta con se' (29 prove interne passate), non con uno scanner vero.
+
+NOVITA' 3.78 · ALIMENTATORE (ADF) PER I DOCUMENTI · ERRORI DELLO SCANNER CHIARI · PIU' FILE IN "ARRIVO"
+  (dal file scanengine_lite: le sue due strade, WIA e file, messe dentro SCN)
+  ALIMENTATORE
+  - Pulsante FEEDER: per i multifunzione con l'alimentatore di fogli, col loro driver WIA di Windows. Si caricano le
+    pagine, si sceglie fronte/retro, colore o grigi, 200/300/600 dpi: ogni pagina va in SCANSIONI\documenti\
+    DOC_data_ora (una PNG per pagina, fronte e retro nel nome) e si apre un PDF A4 da SCANSIONI\esportate.
+  - Funziona con i due modi di WIA: alimentatore come elemento a parte (WIA 2) o scelto sulla radice (WIA 1). Le
+    pagine arrivano una alla volta finche' lo scanner dice "carta finita". Se lo scanner non ha l'alimentatore lo dice.
+  - Provato con uno scanner WIA finto (stesso comportamento della documentazione Microsoft), non con un multifunzione
+    vero: il V600 e il V850 non hanno l'alimentatore.
+  ERRORI DELLO SCANNER
+  - I codici d'errore di WIA si leggono: coperchio aperto, carta inceppata, alimentatore vuoto, problema con la carta
+    -> SCN dice cosa fare e NON riavvia il servizio dello scanner (non servirebbe). Lampada che si scalda / occupato
+    -> si aspetta e si riprova come prima; spento o scollegato -> "scanner non trovato" come prima.
+  FILE IN "ARRIVO"
+  - TIFF a piu' pagine (anche GIF e WebP animati): un file per pagina, stessi dpi; le miniature dentro il TIFF non
+    contano. L'originale va in arrivo\fatte.
+  - WebP e GIF, e i file grezzi delle fotocamere (DNG, CR2, CR3, NEF, ARW, ORF, RW2, RAF, PEF, SRW) col componente
+    rawpy (aggiunto in python\). Una foto da fotocamera non ha i dpi: SCN li stima come per le scansioni senza dpi.
+  SCONTORNO: la lettura universale del bordo e' dentro ma spenta, finche' non c'e' la verita' del bordo misurata.
+
+NOVITA' 3.77 · 22 DRIVER SANE IN PIU' (SPERIMENTALI): CIRCA 850 MODELLI DI SCANNER IN PIU'
+  COSA C'E' DI NUOVO
+  - SCN aveva gia' i 57 driver SANE che MSYS2 distribuisce per Windows (cartella sane\). Gli altri, MSYS2 non li
+    compila per Windows. Adesso SCN li ha in una cartella a parte, sane_extra\, compilati per SCN dai sorgenti
+    ufficiali sane-backends 1.4.0 (la stessa versione di sane\):
+      pixma (Canon PIXMA multifunzione, ~300 modelli, solo USB: in rete li prende gia' eSCL), avision (Avision,
+      Visioneer, vari HP/Minolta), snapscan (Agfa SnapScan, Epson Perfection 1270/1670/2480/2580/3490/3590, Benq),
+      pieusb e pie (Reflecta/PIE PowerSlide, scanner per pellicola), coolscan (Nikon LS vecchi, SCSI), plustek e u12
+      (Plustek OpticPro, CanoScan vecchi), umax e umax1220u, mustek, microtek2, hp e hp3500 (ScanJet vecchi),
+      kodakaio (Kodak ESP), magicolor, artec_eplus48u, agfafocus, tamarack, sp15c, kvs40xx, lexmark_x2600.
+  - SONO SPERIMENTALI: compilano per Windows (11 cosi' come sono con due ritocchi, 11 con un adattatore per le
+    funzioni Unix che Windows non ha) ma nessuno li ha mai provati con uno scanner vero su Windows. Nella finestra
+    SCANNER lo scrive accanto allo scanner.
+  - Hanno il loro scanimage a parte: se uno di questi si pianta, i 57 driver di sempre non ne risentono.
+  - Come i driver di sempre: uno scanner USB con SANE ha bisogno del driver WinUSB al posto di quello del
+    produttore. SCN spiega come farlo in Gestione dispositivi, non lo fa mai da solo, e si annulla da li'.
+  - All'avvio SCN prova se i driver aggiuntivi partono su questo PC e lo scrive nel log ("driver aggiuntivi ...").
+  - Epson Perfection 1670/2480/2580/3490/3590 col driver snapscan vogliono il file del firmware del driver Epson
+    (riga "firmware" in sane_extra\etc\sane.d\snapscan.conf).
+  LICENZA: SANE e' GPL. Le modifiche ai sorgenti sono in sane_extra\licenze\ (patch + adattatori), come si
+  ricompila e' in strumenti\sane_extra_build\.
+
+NOVITA' 3.76 · AVVIO PIU' RAPIDO · SCONTORNO IN PARALLELO
+  AVVIO
+  - All'avvio SCN controllava una per una 10 porte per vedere se c'era gia' una copia aperta. Su Windows una porta
+    chiusa risponde in ~2 s: ~20 dei 21 s di attesa erano questo. Adesso prova prima ad aprirle tutte (un istante) e
+    chiede solo a quelle davvero occupate, tutte insieme. Nel log: "server su in X s (moduli ... · controllo copie
+    aperte ...)", cosi' si vede dove va il tempo.
+  SCONTORNO
+  - Lo scontorno di una foto non dipende dalle altre. All'avvio partono in sottofondo alcuni "aiutanti" (processi
+    separati, quanti la macchina ne regge: processori e memoria) e lo scontorno lo fanno loro: mentre lo scanner passa
+    alla foto dopo, oppure tutti insieme quando le foto arrivano da una passata comune o da un file in "arrivo".
+  - Stesso codice di prima: il risultato e' identico al pixel (provato sulle stampe di collaudo). Le foto si chiudono
+    e si salvano sempre nell'ordine di scansione.
+  - Se un aiutante non parte o si rompe, quella foto si scontorna come prima, nella finestra principale.
+  - La pulizia dello scanner non chiude gli aiutanti di questa copia di SCN.
+  - Nel log: "tempi CS_xxxx: passata .. s · scontorno .. s (atteso .. s)": "atteso" e' quanto e' rimasto fermo SCN
+    ad aspettarlo (vicino a zero = lo scontorno e' stato fatto mentre lo scanner lavorava).
+  IN PROVA (spento): modello "stampa intera" a quattro lati lisci con angoli arrotondati misurati. Non entra finche'
+  non migliora tutte le stampe di collaudo senza peggiorarne nessuna.
+
+NOVITA' 3.75 · STAMPE DRITTE: LATI LISCI, NIENTE FILO CHIARO · IL TIPO LO DECIDE SCN
+  IL DIFETTO (CS_0460-0463, due 10x15 a colori senza bordo, viste su fondo nero)
+  - Lungo i lati restava un filo chiaro: il bordo stava 2-3 px troppo FUORI, dentro la sfumatura tra carta e coperchio.
+  - I lati ondeggiavano di 3-8 px dove la foto al bordo cambia colore (magliette bianche, cielo).
+  COSA FA ADESSO (solo per il tipo "dritta", dopo lo scontorno di sempre)
+  - Per ogni lato, punto per punto, cerca dove il colore e' ancora carta per l'80%. Dove carta e coperchio non si
+    distinguono (foto bianca al bordo, bordo di carta bianca) quel punto non vota. Sui voti passa una curva liscia
+    (una retta, al piu' un arco leggero) e il lato diventa quella, mezzo pixel dentro la carta.
+  - Si rifa' solo un lato che ne ha bisogno: il contorno di prima stava fuori dalla carta di almeno 1 px, oppure
+    ondeggiava senza che i voti gli dessero ragione. Dove invece la carta e' davvero fatta cosi' (taglio a mano, lato
+    consumato) la curva la segue. Angoli, tacche e strappi restano com'erano. Mai piu' largo di prima verso il coperchio.
+  - E' il metodo dei programmi che raddrizzano i documenti: punti del bordo misurati lungo la normale ("calibro"),
+    retta robusta sui punti (i punti fuori non contano), e il lato vale solo se la maggior parte dei punti le sta
+    addosso. Se no, resta il contorno di prima.
+  - Misure (pixel di coperchio rimasti dentro il bordo, onda massima del lato):
+      CS_0462  13,1% -> 4,2%   onde 2,5 -> 0,8 px        CS_0463  12,5% -> 0,9%
+      CS_0461  12,3% -> 2,1%   onde 2,2 -> 1,4 px        CS_0460  11,2% -> 8,3%   onde 2,5 -> 1,7 px
+      CS_0370  41%   -> 14%    CS_0369  64% -> 31%       CS_0434   7%   -> 1,9%
+  - Su 23 stampe dritte di riferimento: 9 con almeno un lato rifatto, 14 identiche, NESSUNA peggiorata (ne' filo ne'
+    onde). Dentellate, sagomate e istantanee: identiche. Per rifare le tue: RECUT, "460-463".
+  - Se il lato non si puo' misurare (foto bianca al bordo su coperchio bianco) resta com'era: li' il bordo nella
+    scansione non c'e'. Un cartoncino nero sul coperchio lo fa sparire del tutto (SCN lo riconosce da solo).
+  IL TIPO
+  - Sulla scheda il tipo e' solo un'informazione: niente menu, decide SCN. La scelta a mano resta in RECUT
+    ("CUT THEM AS") come strumento d'emergenza.
+  - Non provato su Windows col tuo archivio.
+
+NOVITA' 3.74 · IL TIPO DI ORIGINALE: RICONOSCIUTO, SCRITTO SULLA SCHEDA, SCELTO CON UN CLIC
+  Perche': ogni caso nuovo (polaroid, instax, stampe fuori squadra) finora diventava una regola in piu' dentro il motore,
+  e ogni regola rischiava di toccare le altre. Adesso ogni scontorno finisce con un TIPO preso da un elenco chiuso, e il
+  tipo si puo' anche scegliere a mano: una foto riconosciuta male si sistema senza cambiare il programma.
+  I TIPI
+    dritta         STRAIGHT          taglio dritto, foto al vivo: lati rifatti dritti, in bolla (sui lati lunghi se fuori squadra)
+    dritta-bordo   STRAIGHT+BORDER   taglio dritto con il bordo di carta chiara
+    dentellata     DECKLED           bordo a dentelli: il contorno segue la carta dentello per dentello
+    forma          SHAPE             ovale, tonda, strappata, tagliata a mano: vale la sagoma
+    istantanea     INSTANT           polaroid, instax e simili: cornice chiara piatta, rettangolo sui quattro lati veri
+    rettangolo     RECTANGLE         (solo a richiesta) rettangolo pieno e dritto dentro la carta, niente trasparenza
+    fondo          ON COLOUR         scansione su fondo scuro o colorato
+    semplice       PLAIN             fuori da 400-800 dpi: scontorno di base
+  SULLA SCHEDA
+  - Accanto al nome c'e' il tipo (es. "STRAIGHT"). Passandoci sopra dice anche il dettaglio ("fuori squadra 0,7 gradi").
+  - Un clic apre l'elenco: AUTO, STRAIGHT, FOLLOW EDGE, INSTANT, RECTANGLE. Scelto il tipo, la foto viene RIFATTA subito
+    dalla grezza con quella ricetta (come RECUT: stesso verso, stessi testi, stesso restauro, il file di prima va in
+    SCANSIONI\scontorno_prima). Il tipo scelto a mano e' segnato col pallino e resta scritto: un RECUT fatto piu' avanti,
+    anche con un motore nuovo, lo rispetta finche' non scegli AUTO.
+  - Se la ricetta chiesta non trova il suo appiglio (INSTANT ma la cornice non c'e', STRAIGHT ma i lati non sono dritti)
+    la scheda lo dice e la foto esce come l'avrebbe fatta da solo.
+  - RECTANGLE e' la risposta alle stampe fuori squadra: rettangolo perfetto, costa il millimetro di foto che sta nei
+    cunei (CS_0460: da 152,1x100,9 a 149,4x100,0 mm). Su un ovale da' il rettangolo attorno, col coperchio negli angoli.
+  - In RECUT (in alto) c'e' "CUT THEM AS": lo stesso tipo per tutto un gruppo. "AS THEY ARE" = ognuna col suo.
+  - Le scansioni fatte prima della 3.74 non hanno il tipo scritto ("TYPE") finche' non le rifai.
+  CORNICI STRETTE (FP-100 e simili)
+  - La regola delle istantanee ora vale da sola anche per una cornice chiara e piatta piu' stretta (da 3,5 mm), ma solo
+    se gira attorno alla foto su tutti e quattro i lati; angoli vivi invece che arrotondati. Una fascia chiara da una
+    parte sola (il fianco di un cartoncino, CS_0325) non conta. NON provata su una FP-100 vera: non ne ho. Se da sola
+    non la prende, INSTANT sulla scheda la chiede a mano (li' basta una cornice di 3 mm col bordo meno netto).
+  NIENTE DI PIU' PESANTE
+  - Nessun modello, nessuna AI: il tipo esce dalle misure che lo scontorno faceva gia' (bordo, ombra, lati, forma).
+  COLLAUDO (strumenti\collaudo.py, per chi sviluppa)
+  - 42 scansioni vere di tutti i tipi (dritte, col bordo, dentellate, ovali, fuori squadra, 9 istantanee) con il
+    risultato giusto registrato. A ogni modifica: "COLLAUDO: tante identiche, tante cambiate", e per quelle cambiate
+    tipo, misure e di quanti pixel si sposta il bordo. Ogni foto segnalata e corretta entra nel gruppo.
+  - Questa versione: 42 identiche su 42 in automatico; sagoma della carta identica su 83 scansioni vecchie.
+  - I tipi stanno in SCANSIONI\_tipi.json. Non ancora provato su Windows col tuo archivio.
+
+NOVITA' 3.73 · STAMPE DI LABORATORIO FUORI SQUADRA: IN BOLLA SUI LATI LUNGHI
+  - CS_0460 e CS_0461 (due 10x15 a colori senza bordo) uscivano storte su tutti e quattro i lati: cunei vuoti fino a
+    20 px (0,9 mm) lungo ogni lato. Non era lo scontorno: nella grezza quelle due stampe sono PARALLELOGRAMMI. I lati
+    lunghi sono paralleli tra loro, i corti pure, ma tra lunghi e corti mancano 0,7 gradi alla squadra (1,2 mm su 10 cm):
+    la taglierina del laboratorio tagliava storto il rotolo. Tutte e due uguali, stessa busta.
+  - Fino alla 3.72 la stampa si metteva in bolla sulla MEDIA dei quattro lati: con un parallelogramma restavano storti
+    tutti (0,3 gradi i lunghi, 0,45 i corti). Adesso, quando le due coppie di lati sono parallele al loro interno (entro
+    0,3 gradi), in disaccordo tra loro di almeno 0,45 e c'e' un lato nettamente piu' lungo, si mette in bolla sui LATI
+    LUNGHI: sono i bordi del rotolo, e la foto e' stampata dritta rispetto a quelli. I lati corti restano inclinati
+    come sono sulla carta: e' la forma vera, la foto non viene deformata. Nel log: "squadra" = gradi fuori squadra.
+  - Dopo: lati lunghi a 0,03-0,08 gradi (prima 0,17-0,38). Per rifarle: RECUT, "460-461".
+  - Le altre non cambiano: 15 identiche al pixel su 16 scansioni vecchie di controllo; cambia solo CS_0390_retro, che
+    e' anche lei un parallelogramma (0,5 gradi) e ora ha i lati lunghi dritti.
+  - Resta com'era: lungo i lati, piccole onde di 2-4 px (0,1-0,17 mm) dove la foto al bordo e' chiara come il coperchio.
+  - Catalogo: un rifacimento alla volta (nel log comparivano errori "file utilizzato da un altro processo" quando ne
+    partivano piu' insieme).
+
+NOVITA' 3.72 · RIFAI SCONTORNO · PDF IN A4
+  RIFAI SCONTORNO (tasto RECUT in alto, oppure la forbice sulla scheda di una foto)
+  - Rifa' il taglio di una scansione gia' fatta partendo dalla sua grezza (SCANSIONI\grezze), col motore di adesso, e lo
+    mette al posto di quello vecchio in SCANSIONI\pronte. Serve ogni volta che il ritaglio migliora: per esempio le
+    polaroid e le instax scansionate prima della 3.70/3.71, senza rimetterle sullo scanner.
+  - RECUT in alto: si scrive quali scansioni. Vanno bene nomi, numeri e intervalli: "12-40, CS_0459" oppure
+    "CS_0001-CS_0010". Con FRONT + BACK acceso ogni fronte si porta dietro il suo retro. Una alla volta, STOP le ferma.
+  - La foto rifatta resta nel VERSO che aveva (anche se l'avevi girata a mano), tiene i TESTI che aveva dentro (lettura
+    del retro, descrizione, dati) e, se era restaurata, rifa' lo stesso restauro (polvere / colori).
+  - NON SI CANCELLA NIENTE: i file com'erano vanno in SCANSIONI\scontorno_prima, con data e ora nel nome. Per tornare
+    indietro basta rimetterli in pronte col loro nome.
+  - Se la grezza manca, o NON E' LA STESSA FOTO di quella in pronte (file rinominati, retro abbinato a mano, numeri
+    riusati), quella foto non viene toccata e lo dice. Il controllo confronta le due immagini prima di scrivere.
+  - Sulla scheda compare cosa e' cambiato: "recut · 54x85 mm (was 47x62)". Se la foto esce piu' PICCOLA di prima di
+    oltre il 10% la scheda si accende di avviso: guardala.
+  - Limiti: i fotogrammi di pellicola non c'entrano (sono rettangoli, non hanno scontorno). La copia a 16 bit in
+    master16 resta col taglio vecchio (la grezza a 16 bit non viene conservata). La foto nella grezza si ritrova dalla
+    zona scansionata (stampa + margine), come faceva l'anteprima.
+  PDF (tasto PDF in alto)
+  - Un PDF con le scansioni che scrivi (stessi nomi / intervalli) oppure, lasciando vuoto, quelle della sessione.
+    Ogni fronte e' seguito dal suo retro (FRONT + BACK). Il file va in SCANSIONI\esportate e si apre da solo.
+  - Pagine A4 in piedi, un originale per pagina, DRITTO, su fondo bianco, alla sua MISURA VERA al centro. Un foglio
+    grande quanto la pagina la riempie; uno piu' grande si rimpicciolisce fino a starci; un foglio largo che in piedi non
+    ci sta ha la pagina sdraiata. Sulla pagina al massimo 300 dpi (JPEG qualita' 90): un A4 pesa 1-2 MB.
+  - Niente da installare: il PDF lo scrive SCN (pdfout.py), una pagina alla volta, anche per archivi grandi.
+  - Non c'e' ancora un modo "documento" per la scansione: i fogli si scansionano come le stampe e poi vanno nel PDF.
+  - Provato qui su copie di scansioni vere (3 istantanee, un ovale restaurato, una coppia grezza/foto sbagliata che
+    viene rifiutata) e dall'interfaccia; NON ancora provato su Windows col tuo archivio.
+
+NOVITA' 3.71 · ANCHE LE INSTAX (MINI E WIDE)
+  - La 3.70 riconosceva le polaroid ma non le instax: usciva la foto senza cornice (CS_0001 e CS_0010 della prova sul
+    V850) oppure la cornice intera ma per la strada vecchia, col bordo non costruito. Due motivi: attorno alla foto di
+    una instax la fascia piatta della cornice comincia qualche pixel piu' in la' (non "toccava" la foto), e la sua
+    ombra, piu' larga da un lato, falsava la misura del gradino verso il coperchio.
+  - Adesso la fascia vale anche se tra lei e la foto c'e' una fessura fino a 0,03 pollici, e il coperchio si misura piu'
+    lontano (fino a 42 px) sulla sua parte chiara. La regola resta una sola per tutte le istantanee, non un elenco di
+    misure: cornice chiara, piatta, larga almeno 1 cm, bordo netto. Vale quindi per qualsiasi formato.
+  - Sulla wide (CS_0010) dopo il rettangolo liscio passava ancora il ritocco finale del bordo, che rosicchiava il lato
+    alto a dentini: per le istantanee quel ritocco non si fa piu' (il rettangolo e' gia' sui quattro lati veri).
+  - Se l'anteprima vede la cornice un po' piu' larga del vero (ombra, scritta a pennarello nella fascia sotto) contano i
+    quattro lati misurati: la tolleranza sulle misure, solo per le istantanee, passa dal 12 al 20%.
+  - Provato su 9 scansioni vere: 6 polaroid (88,2-88,8 x 107,4-107,8 mm), 2 instax mini (54,2 x 85,4 mm) e 1 instax wide
+    (107,7 x 84,8 mm, da un jpg rimpicciolito: misura indicativa), tutte con la cornice intera, rettangolo liscio. In
+    piu': le stesse girate di 90 e 180 gradi, e una mini con una scritta DISEGNATA da me nella fascia (prova finta, non
+    una scansione vera). Instax square: stessa regola, ma non ne ho avute da provare.
+  - Le 83 scansioni vecchie di controllo: sagoma della carta identica con e senza la nuova prova.
+
+NOVITA' 3.70 · POLAROID E ISTANTANEE: CORNICE INTERA, BORDO LISCIO
+  - Prima: la cornice di una polaroid veniva tagliata via sotto (restava la foto con un filo di bordo). La cornice e' un
+    grigio chiaro neutro, quasi come il coperchio, ed e' spessa: subito fuori dal bordo c'e' la riga scura del fianco e
+    dell'ombra, non il coperchio chiaro. La prova del "bordo bianco" la scartava.
+  - Adesso, SOLO quando la prova di prima dice no, se ne fa una seconda pensata per le istantanee: fascia larga almeno
+    1 cm, piu' scura del coperchio e piatta, che finisce con un bordo netto per almeno il 90% del giro. Se c'e', la
+    stampa e' una istantanea: i quattro lati si cercano uno per uno (il punto dove la luce lascia il piano della
+    cornice), ci si passa una retta, e la sagoma e' un rettangolo con gli angoli appena arrotondati (1,4 mm), in bolla
+    e liscio per costruzione. Nessun ritocco dopo. Nel log: "taglio ...: istantanea · cornice chiara spessa".
+  - Provato sulle tre polaroid scansionate col V850: 88,5 x 107,7 mm (la cornice vera e' 88 x 107), storte 0,00 gradi,
+    3-4 secondi l'una invece di 12-15.
+  - Il resto del ritaglio non cambia: su tutte le 83 scansioni di controllo la sagoma della carta e' identica a prima
+    (la prova nuova scatta solo sulle istantanee).
+
+NOVITA' 3.69 · TUTTO SI CHIAMA SCN
+  - Il file di avvio e' SCN.bat (prima si chiamava in un altro modo). Il collegamento "SCN" sul desktop si aggiorna da
+    solo al primo avvio.
+  - Finestre, messaggi, log e diagnosi dicono SCN. Una copia vecchia ancora aperta viene riconosciuta lo stesso.
+  - I processi dell'app rimasti appesi (ponti TWAIN di una sessione chiusa male) si riconoscono dalla cartella dell'app
+    e non piu' dal nome della cartella di sviluppo: prima, in una cartella con un altro nome, non venivano trovati.
+
+NOVITA' 3.68 · SOURCE A TASTINI · RESOLUTION ESATTAMENTE COME PRIMA
+  - SOURCE non e' piu' una manopola: e' la riga di tastini di prima (AUTO, PRINTS, COL NEG, B/W NEG, SLIDE), sempre in
+    vista sopra le manopole. La striscia che cambiava a seconda della manopola e' tolta: non c'e' piu' niente di doppio.
+  - Le manopole sono cinque: SIDE, OUTPUT, FILE, DEPTH, PASSES (clic = voce dopo, rotella o trascinamento = gira).
+  - 03 RESOLUTION e' tornata identica a prima: numero dei dpi GRANDE a sinistra, valore esatto a destra, fader sotto.
+    Tolta la versione piccola in alto a destra della 3.67. Perche' il fader non finisca sotto i tasti di scansione, lo
+    spazio si prende dai margini e, sotto i 890 px di altezza, mettendo i tre tasti di scansione su una riga sola
+    (prima succedeva sotto gli 840). Controllato a ogni altezza da 620 a 1080 px: il fader si vede sempre intero.
+
+NOVITA' 3.67 · RESOLUTION DI NUOVO COL FADER · DUST E RESTORE A LEVETTA DI METALLO
+  - 03 RESOLUTION torna com'era, col fader da mixer (la manopola della 3.66 e' tolta). Per non farlo piu' finire sotto i
+    tasti di scansione lo spazio si recupera dai margini; sulle finestre alte meno di 950 px il numero dei dpi e il
+    valore esatto stanno sulla riga del titolo. Controllato da 650 a 1040 px di altezza: il fader si vede sempre intero.
+  - DUST e RESTORE: due interruttori a levetta di metallo montati sulla piastra (ghiera, levetta con la punta a sfera).
+    Levetta su = acceso, con il led rosso di fianco alla scritta. Si usano come prima: un clic.
+  - Le sei manopole del MODE restano quelle della 3.66.
+
+NOVITA' 3.66 · STAMPE IN BOLLA · MODE E RESOLUTION A MANOPOLE
+  - RADDRIZZAMENTO: fino alla 3.65 l'angolo veniva dal rettangolo trovato sull'immagine piccola (200 dpi): bastava un
+    angolo consumato o un dentello per sbagliare anche di un grado (CS_0459: 1,4 gradi; CS_0391 e CS_0305: 1,1). Adesso,
+    a contorno finito, il programma misura l'inclinazione sui LATI VERI della stampa (la parte centrale di ogni lato,
+    scartando angoli, dentelli e strappi) e la mette in bolla. Il giro si somma alla trasformazione gia' prevista: la
+    foto viene ricampionata una volta sola come prima, niente perdita di nitidezza; vale anche per il file a 16 bit.
+    Provato su 91 scansioni: 9 erano storte piu' di 0,3 gradi e 3 piu' di un grado; dopo, mai piu' di 0,05. Il bordo
+    resta dov'era (area della stampa uguale entro lo 0,02%).
+    Gli ovali e le stampe con i lati che non concordano tra loro (oltre 2,5 gradi) non si toccano.
+    In log.txt: "taglio CS_0459: ... · in bolla -1.42 gradi".
+  - 02 MODE: al posto delle sei righe di interruttori, un banco di sei MANOPOLE di metallo su una riga sola (SOURCE,
+    SIDE, OUTPUT, FILE, DEPTH, PASSES). Ogni manopola mostra il valore nella finestrella sotto. Clic = voce dopo
+    (shift o tasto destro = indietro), rotella o trascinamento = gira, frecce da tastiera. Sotto il banco UNA striscia
+    con tutte le voci della manopola su cui sei (basta passarci sopra): un clic sulla voce la sceglie direttamente.
+    Con la pellicola le cinque manopole delle stampe si spengono. DUST e RESTORE restano come leve.
+  - 03 RESOLUTION: una manopola a scatti con i valori attorno e l'anello colorato delle zone (rosso = consigliato),
+    numero grande, valore esatto e spiegazione di fianco. Occupa meta' altezza: non viene piu' tagliata dai tasti
+    di scansione, nemmeno su una finestra alta 650 px.
+  - Le impostazioni sono le stesse di prima e si salvano allo stesso modo: cambia solo il comando.
+
+NOVITA' 3.65 · PROVATA SU 118 SCANSIONI DI TUTTI I TIPI
+  - Provata su 118 scansioni gia' fatte (dritte, dentellate, con e senza bordo di carta, l'ovale, i retro, quelle sul
+    cartoncino viola), motore di prima contro motore nuovo, con misure automatiche lungo il bordo. Tre errori trovati
+    durante la prova e corretti:
+  - OVALE (CS_0393, CS_0397) e stampe con la carta chiara: una riga di matita, lo sporco o il fianco scuro del
+    cartoncino proprio sul bordo non vengono piu' presi per ombra (prima il taglio ci entrava con delle tacche). Dei
+    segni trovati vale il piu' esterno che appena dentro non ha coperchio; quello che e' piu' scuro di un'ombra resta.
+  - STAMPE DRITTE E SCURE: sul lato della lampada poteva restare un filo chiaro di 2-5 px tra il bordo e la foto
+    (CS_0365 in alto; CS_0381, CS_0383, CS_0385 in basso). Si toglie solo verso dentro, solo se ha la tinta del
+    coperchio e solo se la prova vale su almeno meta' del lato; se vale a tratti il lato resta com'era (niente onde).
+  - Lato che curva verso un angolo molto consumato (CS_0386): niente piu' scalino a meta' lato.
+  - La prova dello scontorno (/api/prova_scontorno) prende i dpi veri dal registro (le prime scansioni erano a 400).
+  - Le scansioni sul cartoncino viola e quelle fuori da 400-800 dpi non cambiano: 32 su 32 identiche a prima.
+
+NOVITA' 3.64 · PRIMA GUARDA CHE STAMPA E', POI TAGLIA
+  - Prima di rifinire il bordo il programma guarda la stampa INTERA e decide due cose: il TAGLIO (dritto, oppure
+    dentellato / non dritto) e il BORDO (carta chiara tutto intorno, oppure foto al vivo). Da li' sceglie come tagliare.
+    Lo scrive in log.txt a ogni scansione: "taglio CS_0451: dentellato · al vivo... · contorno seguito sul bordo netto".
+  - TAGLIO DENTELLATO (fino alla 3.63 restava com'era): adesso il contorno segue la carta dentello per dentello, sulla
+    scansione piena. La regola: venendo da fuori il coperchio puo' solo scurirsi piano (sotto c'e' l'ombra, sopra una
+    fascia chiara e calda: sono luce, sfumate); la carta comincia al primo salto NETTO, o dove torna piu' chiaro del
+    punto piu' scuro, o dove cambia di netto la tinta. CS_0451: via le isole color crema sul lato alto. CS_0450,
+    CS_0409, CS_0421: via la riga grigia lungo il bordo (su fondo bianco si vedeva). CS_0436: dentelli puliti.
+  - Per capire se c'e' il bordo di carta si guardano i lati sinistro e destro, dove la lampada non lascia fasce.
+  - Granelli e peli sul coperchio non spostano piu' il bordo (sono stretti: si tolgono guardando tutto il giro).
+  - TAGLIO DRITTO: un lato consumato o tagliato storto verso l'angolo (CS_0453, in basso a sinistra) non lascia piu'
+    lo scalino di coperchio. Si entra solo se li' fuori c'e' proprio coperchio (anche in ombra: ha la sua tinta, non
+    quella della carta); con la carta chiara come il coperchio (CS_0342, CS_0370) resta tutto come nella 3.62.
+  - I PIXEL della foto finale vengono tutti dalla scansione: spariti i ritocchi di colore dei vecchi passaggi vicino
+    al bordo (toppe a blocchi e anellini chiari a pochi pixel dal bordo: erano i "micro difetti").
+  - COLORE DEL BORDO, da PyMatting: i pixel a cavallo del bordo sono un miscuglio di carta e coperchio (su fondo scuro
+    un filo chiaro). Si ricava il colore della sola carta con la stima multilivello del primo piano (Germer e altri,
+    2020), riscritta dentro il programma: niente pacchetti nuovi da installare. I metodi di PyMatting per la MASCHERA
+    (closed-form, KNN) sono stati provati sulle tue scansioni e scartati: prendono l'ombra per mezza trasparenza e
+    fanno un alone sfumato, il contrario di un bordo pulito.
+  - PROVA SENZA SCANSIONARE: con SCN aperto, l'indirizzo http://127.0.0.1:8765/api/prova_scontorno?name=CS_0451
+    rifa' lo scontorno di una foto gia' fatta partendo dalla sua grezza e lo salva in SCANSIONI\prove_scontorno.
+    L'archivio (pronte, originali, registro) non viene toccato.
+  - Limiti: come prima solo tra 400 e 800 dpi; le scansioni gia' fatte tengono il taglio vecchio.
+
+NOVITA' 3.63
+  - DUST e RESTORE funzionano anche sui RETRO. Dust: pulisce solo la carta vuota, niente entro ~4 mm da penna, matita
+    o timbri, e non toglie "graffi" (su un retro una riga sottile e' una riga di penna). Restore: carta piu' chiara,
+    scrittura piu' scura, meta' dell'ingiallimento via; i colori di penne e timbri restano. La lettura del retro
+    (timbri, date) si fa prima, sulla scansione non toccata. L'originale resta in SCANSIONI\originali e segue il
+    retro se lo rinomini o lo giri a mano; tasto R sulla scheda per il prima/dopo.
+  - L'interruttore dell'analisi si chiama ora "local AI after each scan": spegne solo il modello AI. La lettura veloce
+    di timbri e testo stampato sui retro (senza AI) resta sempre, perche' da' data e nome ai file.
+
+NOVITA' 3.62 · CONTORNO VETTORIALE
+  - Il contorno si rifa' da capo come ultimo passo, sulla scansione piena. Ogni lato dritto diventa una retta (piu' le
+    onde vere e lunghe della carta): niente scalini, niente pezzetti, niente punte dentro la foto.
+  - Il bordo e' il filo della carta su tutto il lato: la fascia sopra e sotto (spessore del cartoncino, ombra) resta
+    fuori dappertutto e non piu' a tratti. Dove il vecchio contorno tagliava dentro la foto, il lato torna fuori
+    (su molte stampe scure erano ~0,2 mm persi per lato).
+  - ANGOLI: se il vecchio contorno si mangiava un angolo e li' c'e' carta, l'angolo torna (CS_0369, CS_0413, CS_0425,
+    CS_0370...). Angoli consumati o tondi restano tondi, seguiti lisci.
+  - Tacche finte (dentro c'e' carta) chiuse; tacche e strappi veri restano.
+  - Stampe col bordo dentellato: riconosciute e lasciate com'erano. Solo tra 400 e 800 dpi. ~1-3 s in piu' a foto.
+  - La maschera e' disegnata dal poligono (bordo liscio, anti-alias); il file _contorno.svg segue lo stesso tracciato.
+
+NOVITA' 3.61 · BORDO SOPRA E SOTTO
+  - La luce dello scanner arriva di sbieco nel verso della corsa: sul lato in ALTO della foto si vede lo spessore del
+    cartoncino (una fascia chiara e liscia), sul lato in BASSO la sua ombra sul coperchio (grigio-azzurra). Larghe
+    0,1-0,4 mm, finivano dentro il ritaglio. Ora il taglio va sul filo della carta: la fascia resta fuori.
+    Misurato a piena risoluzione sulla scansione, a gruppi di ~5 mm lungo il bordo. Mai sui lati destro e sinistro,
+    mai verso fuori, mai sugli angoli stretti. Provato su 15 foto: tolta su 6 (CS_0342, CS_0383, CS_0409, CS_0430,
+    CS_0445, CS_0446), le altre 9 identiche. ~1 s in piu' a foto. Per ora solo tra 400 e 800 dpi.
+
+NOVITA' 3.60
+  - DUST e RESTORE ora lavorano PRIMA di salvare: in SCANSIONI\pronte esce direttamente la foto pulita e restaurata
+    (e da li' anche i nomi dal retro, le esportate e l'AI). La foto com'era appena uscita dallo scanner resta in
+    SCANSIONI\originali; il master a 48 bit in master16 resta com'e' uscito dallo scanner.
+  - Il tasto R arriva insieme alla scheda (prima arrivava dopo il master a 16 bit, anche 15-20 s dopo). Il restauro
+    costa ~5 s a foto.
+  - Le 3 foto restaurate con la 3.58/3.59 (CS_0441, CS_0443, CS_0445) sono state sistemate allo stesso modo: in pronte
+    la restaurata (metadati e nome dal retro tenuti), in originali l'originale. Le vecchie copie: _vecchi\restaurate_v358.
+
+NOVITA' 3.59
+  - Con la copia restaurata pronta, la scheda nel vassoio mostra la foto RESTAURATA e un clic la apre (quella di
+    "restaurate"). Il tasto R resta per il confronto con l'originale di "pronte".
+  - SHOW SPOTS compare solo se il DUST ha tolto qualcosa (con il solo RESTORE non ci sono puntini da segnare).
+
+NOVITA' 3.58
+  - BORDO: una riga d'inchiostro o una macchia scura lungo un lato dritto non viene piu' presa per il bordo, anche vicino
+    agli angoli (CS_0442). Si raddrizza solo se tra il contorno e la retta c'e' carta; gli angoli tondi o rotti restano
+    com'erano. A 600 dpi questa correzione prima non partiva mai: ora si.
+  - Stampe grandi: lo scontorno lavora su una copia di al massimo 14 milioni di pixel (CS_0442: da 110 a 20 secondi,
+    molta meno memoria). La foto finale resta a piena risoluzione.
+  - Pannello MODE piu' compatto: file / colour / passes in una griglia sola, interruttori piu' bassi.
+  - RESTAURO VISIBILE: quando la copia restaurata e' pronta, sulla scheda nel vassoio compare il tasto R arancione.
+    Si apre il confronto PRIMA / DOPO: muovi il mouse sulla foto (a sinistra l'originale di "pronte", a destra la copia
+    di "restaurate"), SPAZIO o FLIP per vedere tutta l'una o l'altra, SHOW SPOTS segna ogni puntino tolto.
+    Sotto c'e' scritto cosa e' stato fatto davvero (quanti puntini, di quanto sono stati ripresi i colori).
+    Su una foto non sbiadita il RESTORE cambia poco apposta: alza i livelli solo quanto serve.
+
+NOVITA' 3.57
+  - La finestra si adatta allo schermo (anche con lo zoom di Windows al 125-150%): i tasti in fondo non escono piu' dallo schermo.
+
+NOVITA' 3.56
+  - Corretto: con la 3.54/3.55 l'app non riusciva a mandare le impostazioni alla finestra ("Lost connection",
+    niente anteprima). Le opzioni di qualita' delle stampe usavano gli stessi nomi di quelle della pellicola.
+
+NOVITA' 3.55
+  - Nomi come in Epson Scan e VueScan: "24-bit colour / 48-bit colour" (48 bit = 16 per canale).
+  - DUST e RESTORE sono interruttori a leva con led: su = acceso.
+  - I tasti SCAN ALL / PREVIEW / STOP restano sempre visibili in fondo al pannello: sopra si scorre.
+
+NOVITA' 3.54 · QUALITA' (MODE > prints > quality · fronts)
+  - 16 BIT: la foto si legge a 16 bit per canale (colore a 48 bit) col driver TWAIN di Epson (il WIA di Windows sul V600
+    arriva solo a 24 bit). Oltre al PNG di sempre in "pronte" esce un TIFF a 16 bit con trasparenza in
+    SCANSIONI\master16. Lo scontorno e' lo stesso identico (si calcola sugli 8 bit e si applica ai 16, con controllo).
+    Se il driver non ce la fa, SCN torna agli 8 bit da solo e lo scrive.
+  - PASSATE 2 / 4: lo scanner legge ogni foto piu' volte e SCN fa la media, allineata al sottopixel: meno rumore nelle
+    ombre (l'idea del multi-exposure di SilverFast). Ogni passata costa il tempo di una scansione.
+  - POLVERE: toglie puntini e graffi sottili dove la foto e' liscia (cielo, muri, carta, vestiti); volti e zone piene di
+    dettagli (foglie, folla) restano come sono. Va in una COPIA in SCANSIONI\restaurate.
+  - COLORI: riporta le foto a colori sbiadite (livelli per canale) e il contrasto delle stampe in bianco e nero stanche,
+    tenendo il tono seppia. Anche questo in SCANSIONI\restaurate. L'originale in "pronte" non si tocca mai.
+  - Girando una foto con le frecce si girano anche il master a 16 bit e la copia restaurata.
+
+NOVITA' 3.53 · VELOCITA'
+  - UNA PASSATA PER PIU' FOTO: le foto affiancate sul vetro (o quasi attaccate) si scansionano insieme in una sola
+    passata, poi ognuna si ritaglia come prima. Risultato identico pixel per pixel, ma con 4 foto 10x15 lo scanner fa
+    1 passata invece di 4. Sopra il limite del driver (alta risoluzione) si torna alle passate singole.
+  - SCONTORNO 2-3 VOLTE PIU' VELOCE: il ritocco finale del bordo lavora solo lungo il bordo. Provato su 12 scansioni
+    vere (compresi i casi difficili CS_0325, CS_0342, CS_0369, CS_0370, CS_0421...): stesso contorno al pixel.
+  - Nel log, per ogni foto: quanto ha preso la passata e quanto lo scontorno.
+
+NOVITA' 3.52
+  - AI: in automatico lavora solo il Qwen3.8 27B IQ3_XXS (~11 GB di scheda video). Il Q3_K_XL (13 GB) resta sul disco e
+    parte SOLO quando premi AI su una singola foto. Un solo modello in memoria per volta.
+  - Nuova opzione (SCANNER > deep reading): "automatic analysis after each scan" ON/OFF. Con OFF le scansioni vanno a
+    piena velocita' e la scheda video resta libera; il tasto AI sulla foto funziona sempre.
+  - Colore del marchio: l'arancione dell'app ora e' quello dell'icona SCN (#E6332A).
+
+NOVITA' 3.50
+  - RETRI VELOCI: la scansione dei retro non aspetta piu' il modello AI (poteva restare ferma 10 minuti su una stampa
+    grande). Il retro si salva subito; la lettura del corsivo arriva da sola in background appena lo scanner e' libero.
+
+NOVITA' 3.49
+  - UN CLIC SULLA FOTO: se SCAN ALL non riconosce una foto, basta cliccarla nell'anteprima. SCN trova da solo i
+    bordi della stampa e la tratta come le altre (raddrizza, scontorna, nomi, AI). Niente rettangoli da disegnare.
+    Se eri partito con SCAN ALL, dopo il clic riparte da solo in 3 secondi (clicca prima le altre foto, Esc per aspettare).
+  - Il pulsante "CLICK A PHOTO" accanto alla lente lampeggia quando non e' stata trovata nessuna foto.
+  - Una stampa grande (oltre il 60% del vetro) non da' piu' l'avviso "sfondo non riconosciuto".
+
+NOVITA' 3.48
+  - STAMPE GRANDI: una foto che occupava piu' del 60% del vetro (es. 18x24) veniva scartata: "No photos found".
+    Ora si riconosce fino a quasi tutto il vetro.
+  - AUTO: con il foglio bianco nel coperchio una foto grande e scura non fa piu' provare la pellicola (era l'avviso
+    di Epson sul tappetino per documenti).
+  - Modello locale: corretto il parametro che llama-server rifiutava (HTTP 400): le domande nuove della 3.42 ora passano.
+  - DPI: il massimo delle stampe e' quello ottico dello scanner (V600: 6400); in WIA si chiede la risoluzione voluta
+    anche oltre il massimo dichiarato per il vetro intero, e si usa quella che il driver accetta davvero.
+
+NOVITA' 3.46-3.47
+  - IL MODELLO LOCALE TORNA A LEGGERE DA SOLO: le domande della 3.42 venivano rifiutate da llama-server (HTTP 400)
+    e niente veniva analizzato. Ora se il server rifiuta una domanda SCN la rifa' da sola in modo prudente (come
+    nella 3.41) e da li' in poi usa quella; il motivo esatto finisce in lettura_profonda_log.txt. Cambiando modello
+    nelle impostazioni si riprovano anche le foto che erano fallite.
+  - SCHEDE NEL VASSOIO: il nome sta in una banda in alto, sempre leggibile; sotto, la plancia dei comandi
+    (abbina, AI, ruota) con tasti uguali a filo.
+  - DPI: le stampe arrivano al massimo VERO dello scanner (sul V600: 6400 dpi ottici), non piu' a 1200 fisso. Il
+    driver accetta un certo numero di pixel per passata (V600: ~140 milioni = 2400 dpi su una 10x15): se una foto
+    chiede di piu', SCN la scansiona al massimo possibile per quella misura e lo dice. Sopra i 1200 dpi lo
+    scontorno si calcola su una copia a 1200 dpi e si applica alla scansione piena: stesso taglio a ogni dpi.
+  - METADATI: in ogni file (fronte e retro) il tipo di originale secondo lo standard IPTC (stampa), la DATA SCRITTA
+    sul retro o sulla foto come data di scatto (es. "Agosto 1941" -> 1941-08; dove manca il giorno si usa l'1),
+    la data di scansione. L'epoca stimata dall'aspetto NON diventa data di scatto: resta nella descrizione.
+    I file gia' fatti si aggiornano da soli (si cambia solo il pacchetto dei metadati, l'immagine resta identica).
+  - FORMATO (MODE > prints > file): PNG e' il file di SCN. Con TIFF, JPEG (o JPEG XL, se c'e' il componente pillow-jxl) SCN salva ANCHE una copia di
+    ogni foto e retro in SCANSIONI\esportate, col nome preso dal retro e la data scritta come 'data di scatto'
+    letta da Windows, Google Foto e Foto di Apple. JPEG: fondo bianco fuori dalle foto sagomate. JPEG XL: senza
+    perdita, circa meta' del PNG. Cambiando formato le copie si rifanno nel nuovo formato.
+
+NOVITA' 3.45  (27B piu' forte)
+  - Con una scheda video da 16 GB SCN scarica in background (una volta, 13.1 GB) il Qwen3.8 27B in compressione
+    UD-Q3_K_XL: piu' fedele dell'IQ3_XXS di prima (Unsloth non fa un Q3_K_M di questo modello: UD-Q3_K_XL e' il suo
+    3 bit migliore). Intanto si continua a leggere con l'IQ3_XXS.
+  - Al primo risveglio dopo il download lo prova: deve stare TUTTO nella scheda video e scrivere a velocita' normale.
+    Se non ci sta o e' troppo lento torna da solo all'IQ3_XXS e non riprova piu' (esito in modelli\qwen38_q3.json).
+  - Il modello parte dai file sul disco: niente controllo su internet a ogni risveglio, si sveglia prima.
+
+NOVITA' 3.44
+  - Logo SCN in alto a SINISTRA.
+  - Collegamento "SCN" con l'icona SCN (sul desktop e nella cartella dell'app) che avvia SCN.bat:
+    un .bat non puo' avere un'icona sua, il collegamento si'. Si crea da solo all'avvio se manca.
+
+NOVITA' 3.43  (marchio SCN)
+  - Icona SCN nella barra del titolo, nella barra delle applicazioni e in Alt+Tab (scn.ico, da SCN_ICON.svg).
+  - Logo SCN in alto a destra nella striscia superiore e nella schermata di caricamento (scn_logo.svg).
+
+NOVITA' 3.42  (modello locale: retri, fronti, eta')
+  - RETRI, VERSO GIUSTO: ogni retro viene letto dritto e capovolto; prima vinceva la lettura con piu' parole
+    "vere", e una frase inventata letta al contrario ("Ciao ciao 1941 / Baci bacio tuo" al posto di "Cabiaglio /
+    Agosto 1941", CS_0427) batteva il nome di un paese. Ora vince la lettura su cui il modello e' piu' SICURO
+    lettera per lettera, e il modello dice anche se vede la scritta capovolta.
+  - RETRI, ZOOM SULLA SCRITTA: se la scritta occupa solo una parte del retro, il modello vede quel pezzo
+    ingrandito (fino a 2 volte): piu' dettaglio per ogni lettera, meno parole indovinate. Il 2o tentativo del
+    tasto AI guarda il retro intero.
+  - RETRI, NIENTE PENALITA' SULLE LETTERE: prima il modello veniva spinto a non ripetere lettere e cifre appena
+    scritte (sbagliava doppie e date come 27.7.70). Ora i giri a vuoto si fermano solo sulle righe intere ripetute.
+  - Il modello vede ogni immagine con almeno 1024 "pezzi" (il minimo indicato per Qwen): piu' dettaglio.
+  - FRONTI: prima raccoglie gli indizi (cartelli, targhe, montagne, coste, vegetazione, case) e poi decide luogo,
+    zona ed epoca; foto piu' grande (volti e cartelli piu' leggibili).
+  - ETA' APPARENTE di ogni persona visibile (es. "donna 30-40 anni (sinistra), bambina 6-9 anni"): nella scheda,
+    nella descrizione del file e nel catalogo (colonne "apparent ages" e "clues for the place"). Nessuno viene
+    riconosciuto o nominato.
+  - Le foto gia' analizzate restano come sono: RE-READ le rifa' con il metodo nuovo.
+
+NOVITA' 3.41
+  - ARBITRO: l'anteprima vede sempre la carta intera; se il ritaglio finale e' piu' piccolo della carta vista
+    nell'anteprima (ha tagliato dentro: per esempio ha tenuto solo la foto e buttato il passe-partout, CS_0425),
+    lo scontorno viene rifatto sul bordo vero della carta e accettato solo se le misure tornano.
+  - Bordo verso dentro: si ferma a meta' tra carta e coperchio e toglie solo ombra chiara, mai il fianco scuro
+    della carta spessa.
+
+NOVITA' 3.40
+  - LATI DRITTI: se un lato della carta e' tagliato dritto, il bordo finale resta una retta. Via gobbe e onde di
+    qualche pixel (es. un tratto di ombra preso per carta, CS_0416); restano tacche, strappi e angoli rotti veri.
+
+NOVITA' 3.39
+  - BORDO FINALE, uguale per ogni tipo di carta: qualunque scontorno abbia vinto, ogni punto del bordo viene
+    rimesso dove la carta finisce davvero, misurando nella scansione il colore e la grana della carta e quelli del
+    coperchio e della sua ombra. Il filo scuro o marrone del bordo resta dentro, l'ombra (anche quella che prende il
+    colore della carta per riflesso) resta fuori. Dove carta e coperchio non si distinguono, il bordo resta com'era.
+  - Le crepe strette nella carta non diventano piu' fessure nel ritaglio; via punte e tacche di pochi pixel.
+
+NOVITA' 3.38
+  - SCONTORNO DEI BORDI BIANCHI: il bordo bianco o grigio chiaro della foto (anche il passe-partout dentellato)
+    ora viene riconosciuto e tenuto. Prima lo scontorno si fermava sulla foto e lo tagliava via (CS_0404, CS_0407).
+    Sui lati dritti il bordo resta dritto: la striscia d'ombra sotto la carta e le macchie del coperchio non entrano.
+
+NOVITA' 3.37
+  - TASTO AI su ogni scheda (accanto a ruota): il modello locale rifa' l'analisi di QUELLA foto, fronte o retro.
+    Ogni pressione e' un tentativo diverso (immagine preparata in un altro modo): serve quando la lettura e' sbagliata.
+  - Le foto appena scansionate vengono analizzate PER PRIME (prima i fronti nuovi aspettavano in coda dietro l'archivio).
+  - Retro: tornate le domande di prima (quelle della 3.36 leggevano peggio); i retro letti con la 3.36 si rifanno da soli.
+  - Il modello non si scarica piu' dalla memoria a meta' di una passata dello scanner, e all'avvio non viene caricato
+    se non c'e' niente da leggere.
+
+NOVITA' 3.36
+  - SCONTORNO: le foto ovali e rotonde vengono ritagliate sulla loro forma (prima venivano tagliate a rettangolo).
+    Controllo in piu' sulle stampe sottili: se il ritaglio taglia dentro la carta, vale il bordo vero della carta.
+  - LETTURA PROFONDA: modelli OFF · 9B (Qwen3.5 9B) · 27B (Qwen3.8 27B, fino a 12 GB, il piu' forte).
+    Il modello sta in memoria SOLO mentre analizza: si carica quando c'e' qualcosa da leggere (parte gia' durante
+    l'anteprima) e libera la scheda video da solo dopo 2 minuti senza lavoro.
+  - ARCHIVIO: le scansioni nuove vengono analizzate subito. Quelle gia' lette da un modello piu' debole NON si
+    rifanno piu' da sole: nel pannello SCANNER, riga ARCHIVE, c'e' il conto e il tasto RE-READ (e STOP).
+  - FRONTI: oltre a luogo, epoca e scena ora ci sono: tipo di foto, occasione (matrimonio, comunione, militare...),
+    chi c'e' nella foto (quanti, eta', vestiti - senza dare nomi) e la ZONA quando il paese non si riconosce
+    (Dolomiti, Riviera ligure, lago...). Tutto in catalogo.csv e nella descrizione dentro il PNG.
+  - Il numero di versione in alto cambia a ogni modifica.
+
+NOVITA' 3.31
+  - Lettura profonda anche dei FRONTI (QWEN e 9B): luogo (scritto sulla foto o monumento riconoscibile),
+    data o epoca stimata, scena, persone, parole chiave. Si incrocia col retro: se il retro nomina piu' citta'
+    (tipografia, mittente...) sceglie quella coerente con la foto. Tutto in SCANSIONI\catalogo.csv (una riga
+    per foto), dentro i PNG (Dettagli di Windows, Lightroom) e nei nomi in SCANSIONI\pronte_con_nomi
+    ("forse Venezia" = riconosciuto dalla foto ma non scritto da nessuna parte).
+  - Livelli: OFF · QWEN (Qwen3.5 4B, ~3,5 GB) · CHANDRA (solo trascrizione) · 9B (Qwen3.5 9B, ~6,5 GB, il migliore).
+  - DRIVER UNIVERSALI (SANE, in prova): per gli scanner vecchi senza driver per Windows 10/11 (Nikon Coolscan,
+    Epson Perfection, Canon LiDE, Plustek OpticFilm...). SCN usa SANE, il progetto open source dei driver per
+    scanner (versione per Windows di MSYS2, licenza GPL, sorgenti su sane-project.org e packages.msys2.org).
+    Se colleghi uno scanner che Windows non sa usare ma SANE si', SCN te lo dice da solo. Per gli USB va
+    assegnato il driver WinUSB di Windows in Gestione dispositivi (SCN la apre e ti dice i 3 clic; si annulla
+    con "Disinstalla dispositivo"). Nessun driver o certificato di terze parti.
+  - Scontorno: un cartoncino grigio quasi del colore del coperchio non viene piu' tagliato a morsi.
+  - Verso del retro sulle carte coi bordi dritti: segue il modo in cui hai girato le altre carte.
+
+NOVITA' 3.30
+  - Lettura dei retri molto piu' precisa (PP-OCRv6, incluso nel pacchetto): timbri, studio, citta', carta, date.
+    Nei test sui 148 retri dell'archivio: retri con testo letto 77 -> 129, date trovate 4 -> 13.
+  - LETTURA PROFONDA (opzionale, nel pannello SCANNER): un modello visivo locale (Qwen3.5 via llama.cpp)
+    trascrive la scrittura a mano. Gira SUL TUO PC, niente cloud. Prima attivazione: scarica ~30 MB di
+    llama.cpp + il modello (QWEN 4B ~3,5 GB, 9B ~6,5 GB). Con scheda video: pochi secondi a retro;
+    solo CPU: 30-120 s a retro, per questo lavora in background quando l'app e' ferma.
+    Il testo finisce dentro ogni PNG (chiave SCN) e in SCANSIONI\catalogo_retro.csv (colonna "transcription").
+  - Diapositive dense (scure): ora trova tutti i telaietti (prima ne perdeva 3 su 4) e usa la finestra
+    standard 22,5x34,3 mm centrata sul telaietto.
+  - Modalita' cartella: riconosce meglio pellicola e porta-pellicola nei file che arrivano.
+  - Pacchetto autonomo: niente piu' installazione di Python, pip, modelli scaricati al volo.
+
+AVVIO: doppio clic su SCN.bat. Si apre la finestra dell'app (chiudila per spegnere tutto).
+(Se la finestra si chiude, il programma si spegne da solo dopo 25 secondi,
+ ma solo quando non sta scansionando.)
+
+COMANDI
+  SCANSIONA TUTTO  anteprima -> trova le foto -> le scansiona una a una (tasto Invio)
+  SOLO ANTEPRIMA   guarda il vetro senza scansionare (tasto P)
+  STOP rosso       1a pressione: si ferma dopo la passata in corso
+                   2a pressione: FERMA SUBITO e rimette in sesto lo scanner (tasto Esc)
+  Manopola         risoluzione: trascina, rotellina del mouse o clic sui numeri;
+                   valore esatto nella casella (50-1200 dpi)
+  Interruttori     FRONTE/RETRO · COLORE/B&N · GIRA (raddrizza coi volti)/COSI'
+                   AUTO (parte da sola) / RIVEDI (si ferma per controllare i riquadri)
+  Riquadri         clic = escludi/riattiva · trascina sul vuoto = aggiungi · tasto destro = elimina
+  Vassoio          clic sulla foto = la apre · frecce = ruota di 90 gradi
+
+SPIE IN ALTO
+  RETE        verde = finestra collegata al programma
+  SCANNER     verde = pronto · arancio lampeggiante = servizio di Windows fermo
+              rosso lampeggiante = scanner spento o cavo staccato
+  LAMPADA     accesa mentre lo scanner lavora
+  PC SVEGLIO  durante il lavoro Windows non va in sospensione
+
+PERCHE' NON SI BLOCCA PIU'
+  - controlla lo scanner ogni 4 secondi senza muoverlo (collegato? servizio attivo?)
+  - prima di ogni lavoro chiude i programmi Epson e le passate rimaste appese
+  - se lo scanner e' occupato, bloccato o il servizio si e' inceppato lo ripristina da solo
+    (Windows puo' chiedere conferma: premi Si')
+  - dopo una pausa lunga aspetta che la lampada si scaldi invece di dare errore
+  - tiene sveglio il PC durante le scansioni
+  - al primo avvio disattiva la sospensione della porta USB (lo scanner non "sparisce")
+
+FILE
+  SCANSIONI\pronte          foto finite, PNG con trasparenza (CS_0001.png...) + contorno SVG
+  SCANSIONI\grezze          la zona scansionata prima del ritaglio
+  SCANSIONI\registro.csv    data, risoluzione, posizione, rotazione, tempo di ogni foto
+  log.txt                   eventuali errori
+
+RETRO: dopo i fronti gira ogni foto da destra a sinistra (come la pagina di un libro)
+senza spostarla, metti l'interruttore su RETRO e premi SCANSIONA. Ogni retro viene
+abbinato al suo fronte confrontando il contorno della carta: CS_0001_retro.png.
+
+QUALSIASI SCANNER (dalla versione 3.0)
+  Tasto SCANNER in alto: scegli lo scanner. Tre strade:
+  WIA       quasi tutti gli scanner piani USB e di rete (Epson, Canon, HP, Brother, Plustek...).
+            Misure del vetro e risoluzioni le legge dallo scanner: A4, Letter, A3, tutto.
+            Se chiedi una risoluzione che lo scanner non ha, scansiona alla prima piu' alta
+            e riporta ai dpi chiesti.
+  TWAIN     scanner che hanno solo il driver TWAIN (professionali o vecchi).
+            La prima volta premi INSTALLA SUPPORTO TWAIN (serve internet, una volta sola).
+            Nota: con Python a 64 bit servono driver TWAIN a 64 bit.
+  CARTELLA  funziona con QUALSIASI scanner, anche senza driver Windows:
+            scansiona il vetro intero con il programma che vuoi (quello del produttore,
+            VueScan, SilverFast, anche da un Mac) e salva in SCANSIONI\arrivo
+            come TIFF o PNG con i dpi. SCN se ne accorge da solo, trova le foto,
+            le raddrizza e le scontorna dall'originale. Il file finito va in arrivo\fatte.
+  "Sempre attivo" ora vale per lo scanner collegato, di qualsiasi marca.
+
+PELLICOLA: NEGATIVI E DIAPOSITIVE (dalla versione 3.2)
+  1. Interruttore STAMPE/PELLICOLA su PELLICOLA (tipo: AUTO, oppure NEG COLORE / NEG B/N / DIAPO).
+  2. Metti il porta-pellicola nel V600 e scansionalo con Epson Scan:
+     Modalita' Professionale · Tipo documento: Pellicola · Tipo pellicola: "Pellicola positiva"
+     (anche per i negativi: l'inversione la fa SCN) · Colore 48 bit · 2400 o 3200 dpi ·
+     tutte le correzioni spente · anteprima "Normale" · scansiona tutto il porta-pellicola.
+  3. Salva il TIFF in SCANSIONI\arrivo: SCN trova le strisce e i fotogrammi (35 mm, 120 in
+     6x4,5 / 6x6 / 6x7 / 6x9, diapositive), li raddrizza e li converte.
+  Risultato: SCANSIONI\pronte\pellicola\R0001\R0001_01.tif (16 bit) + .jpg, un rullino per scansione.
+  Grezzi: SCANSIONI\grezze\pellicola. Il colore e' bilanciato su tutto il rullino, l'esposizione foto per foto.

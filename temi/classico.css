@@ -1,0 +1,25 @@
+/* Chiaro */
+/* SCN - TEMA DI PARTENZA (3.84: piatto). Questo file non cambia niente: elenca i valori che un tema puo' cambiare, con
+   quelli di adesso. Per fare un tema nuovo: copia questo file in temi/<nome>.css (lettere minuscole, numeri, - e _),
+   cambia la prima riga (e' il nome del tema), togli il commento ai valori che vuoi cambiare.
+   Un clic sul logo SCN in alto a sinistra li scorre tutti, senza riavviare.
+
+:root{
+  --paper:#eceae4;     il fondo di tutto: la carta
+  --paper2:#d8d6cf;    la carta sotto il mouse, i fondi spenti
+  --ink:#111110;       scritte, linee, la striscia in alto, le voci scelte
+  --ink2:#2c2c2a;      scritte secondarie
+  --mute:#75736d;      scritte spente
+  --off:#a9a7a0;       tasti che adesso non si possono premere
+  --acc:#e6332a;       l'unico colore: SCAN, il cursore, i quadratini accesi
+  --scr:#0d0d0c;       fondo dello schermo di stato e del vetro
+  --tab:#34342f;       le schede in alto non scelte
+  --tabt:#bdbbb4;      le loro scritte
+  --bar:var(--ink);    la striscia in alto
+  --bart:var(--paper); le scritte della striscia in alto
+  --mono:'Inter SCN','Inter','Segoe UI',system-ui,sans-serif;     il carattere
+  --line:2px solid var(--ink);                                     lo spessore delle linee
+}
+
+   Oltre ai valori, un tema puo' ridisegnare un pezzo: basta scrivere sotto la regola CSS di quel pezzo
+   (i nomi dei pezzi sono nel blocco "(3.84) PIATTO" di ui.html; vedi anche temi/notte.css).  */

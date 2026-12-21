@@ -1,0 +1,71 @@
+/* Grafite */
+/* (5.20) Scuro, palette uniforme: --g1 #1b1b1a (striscia in alto, schermo, vetro), --g2 #2b2b29 (fondo), --g3 #3d3c39 (tasti,
+   linee, divisioni), --w #e9e7e1 (scritte, scelta accesa), rosso #e6332a. */
+:root{
+  --g1:#1b1b1a; --g2:#2b2b29; --g3:#3d3c39; --w:#e9e7e1; --acc:#e6332a;
+  --paper:var(--g2); --paper2:var(--g3); --ink:var(--w); --ink2:var(--w); --labc:var(--w); --lite:var(--w); --white:var(--g2);
+  --mute:color-mix(in srgb,var(--w) 55%,var(--g2)); --off:color-mix(in srgb,var(--w) 50%,var(--g2));
+  --scr:var(--g1); --scrb:var(--g3); --bar:var(--g1); --bart:var(--w); --tab:var(--g1); --tabt:var(--mute); --sep:var(--g3);
+  --kbg:var(--g3); --kf:var(--g2); --kf2:var(--g3); --kon:var(--w); --konT:var(--g1); --khov:color-mix(in srgb,var(--w) 10%,var(--g3)); --g3x:var(--g3);
+  --grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .055 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  
+}
+/* (5.20) PALETTE UNIFORME: tre grigi (--g1 scuro, --g2 fondo, --g3 tasti e linee) + un bianco spento (--w) + il rosso del logo.
+   Ogni colore dell'interfaccia e' uno di questi; le scritte spente sono il bianco (o il grafite) attenuato sul fondo. */
+html,body,.chassis,.mod,.mod:nth-child(2),.mod:nth-child(4),.panel,.tray,.cards,.trayhead{background-color:var(--paper)!important;background-image:var(--grain)!important}
+header,header>.logo{background-color:var(--bar);background-image:none}
+main>section{border-right:2px solid var(--sep)}
+.mod{border-bottom:2px solid var(--sep)}
+.trayhead{border-bottom:2px solid var(--sep)}
+.tabs button.on{background:var(--paper);background-image:var(--grain)}
+.scr{border:2px solid var(--scrb)}
+.bedwrap{background-color:var(--paper2)!important}
+#modMode .frows .sw .opt,#modMode .tog,#filmRows .chips button,#fctl .chips button,#fctl .seg button,#fctl .tools button,#modMode .fseg button{color:var(--ink)!important}
+#modMode .frows .sw .opt.act,#filmRows .chips button.act,#modMode .tog.on,#modMode .dtog.on,#modMode .fseg button.on,#fctl .chips button.act,#fctl .seg button.act,#fctl .tools button.act{background:var(--kon)!important;color:var(--konT)!important}
+#modMode .frows .sw .opt:hover:not(.act),#modMode .tog:hover:not(.on),#filmRows .chips button:hover:not(.act){background:var(--khov)!important}
+#bMode span{border-color:var(--g3x)!important;color:var(--mute)!important}
+#bMode span.on{background:var(--w)!important;color:var(--g1)!important;border-color:var(--w)!important}
+
+.ph,.hrow{background-color:var(--g1)!important}
+
+/* (5.21) LINEE SOTTILI ovunque: i vecchi bordi spessi (2-3 px nel colore delle scritte) diventano il filo della palette */
+:root{--line:1px solid var(--kf2); --line1:1px solid var(--kf2); --line2:1px solid var(--kf2); --line3:2px solid var(--ink); --white:var(--kbg); --alu:var(--paper); --blk:var(--g1)}
+/* (5.21) FINESTRE: stesso stile delle impostazioni. Fondo del pannello, filo sottile, titolo semplice, tasti a filo, la scelta
+   accesa piena, l'azione principale rossa; niente ombre a blocco */
+.modal .mbox{background-color:var(--paper)!important;background-image:var(--grain)!important;border:1px solid var(--kf2)!important;box-shadow:0 24px 80px rgba(0,0,0,.55)!important;color:var(--ink)}
+.modal .mtop{border-bottom:1px solid var(--sep)!important;background:transparent!important;min-height:48px}
+.modal .mtop .ttl{display:flex!important;align-items:center;gap:12px;padding:0 18px!important;background:none!important}
+.modal .mtop .ttl b{display:inline-block;background:none!important;color:var(--ink)!important;padding:0!important;font:700 14px/1 var(--mono)!important;letter-spacing:0!important;text-transform:lowercase!important}
+.modal .mtop .ttl b::first-letter{text-transform:uppercase}
+.modal .mtop .ttl span{background:none!important;color:var(--mute)!important;font:500 12px/1 var(--mono)!important;letter-spacing:0!important;padding:0!important}
+.modal .mtop button{width:48px!important;border:0!important;border-left:1px solid var(--sep)!important;background:transparent!important;color:var(--ink)!important;font:400 16px/1 var(--mono)!important;box-shadow:none!important}
+.modal .mtop button:hover{background:var(--acc)!important;color:#fff!important}
+.modal .mfoot,.modal .dfoot{border-top:1px solid var(--sep)!important;background:transparent!important}
+.modal :is(.mfoot,.dfoot,.r,.right) button,.modal :is(.obtn,.pbtn),.labask .r button{height:34px;border:1px solid var(--kf2)!important;background:var(--kbg)!important;color:var(--ink)!important;box-shadow:none!important;transform:none!important;font:600 11.5px/1 var(--mono)!important;letter-spacing:.01em!important;text-transform:lowercase!important;padding:0 14px}
+.modal :is(.mfoot,.dfoot,.r,.right) button:hover:not(:disabled),.modal :is(.obtn,.pbtn):hover{background:var(--khov)!important}
+.modal :is(.mfoot,.dfoot,.r,.right) button:is(.ok,.pri,.go),.labask .r button.pri,.modal button.pri{background:var(--acc)!important;border-color:var(--acc)!important;color:#fff!important}
+.modal button:disabled{opacity:.4!important}
+.modal :is(.lseg,.oseg,.lzm,.fseg){border:1px solid var(--kf2)!important;background:var(--kbg)!important;gap:0!important;box-shadow:none!important}
+.modal :is(.lseg,.oseg,.lzm,.fseg) button{border:0!important;background:transparent!important;color:var(--ink)!important;font:600 11px/1 var(--mono)!important;letter-spacing:.01em!important;text-transform:lowercase!important;box-shadow:none!important}
+.modal :is(.lseg,.oseg,.lzm,.fseg) button+button{border-left:1px solid var(--kf2)!important}
+.modal :is(.lseg,.oseg,.lzm,.fseg) button:is(.on,.act){background:var(--kon)!important;color:var(--konT)!important}
+.modal input:not([type=range]):not([type=checkbox]),.modal textarea,.modal select{background:var(--kbg)!important;border:1px solid var(--kf2)!important;color:var(--ink)!important;box-shadow:none!important}
+.modal :is(.cand,.dev){border:1px solid var(--kf2)!important;background:var(--kbg)!important;box-shadow:none!important;color:var(--ink)!important}
+.modal .cand .ph{background:var(--g1)!important;border-bottom:1px solid var(--kf2)!important}
+.modal .cand .sc{color:var(--mute)!important}
+.modal .cand.best{background:color-mix(in srgb,var(--acc) 18%,var(--kbg))!important}
+.modal .cand .badge{background:var(--acc)!important;color:#fff!important}
+.modal .cand.sel{outline:2px solid var(--acc)!important;outline-offset:-2px!important;transform:none!important}
+.modal .dev.on,.modal .dev.sel{outline:2px solid var(--acc)!important;outline-offset:-2px}
+.modal .ltiles button{border:1px solid var(--kf2)!important;background:var(--kbg)!important;color:var(--ink)!important;box-shadow:none!important}
+.modal .ltiles button:is(.on,.act){background:var(--kon)!important;color:var(--konT)!important}
+.modal .lrail{background:transparent!important;border-right:1px solid var(--sep)!important}
+.modal .lrail button{border:0!important;border-bottom:1px solid var(--sep)!important;background:transparent!important;color:var(--ink)!important}
+.modal .lrail button:hover{background:var(--khov)!important}
+.modal .lrail button.on{background:var(--kon)!important;color:var(--konT)!important}
+.modal .lsh{border-bottom:1px solid var(--sep)!important;color:var(--ink)!important}
+.modal .labctl{border-left:1px solid var(--sep)!important;background:transparent!important}
+.modal .labbar,.modal .labtools,.modal .labinfo{border-color:var(--sep)!important;background:transparent!important}
+.modal .labview,.modal .labbody,.modal .mbody,.modal .lbody,.modal .crow{background:transparent!important}
+.modal .ltiles{background:transparent!important;border:0!important;gap:2px!important}
+.modal .ln button{height:20px!important;border:1px solid var(--kf2)!important;background:var(--kbg)!important;color:var(--ink)!important;box-shadow:none!important;font:600 10px/1 var(--mono)!important;padding:0 7px!important}

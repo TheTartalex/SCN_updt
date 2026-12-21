@@ -1,0 +1,6 @@
+# SCN su Linux e macOS (su Windows non serve: il pacchetto porta gia' il suo Python con tutto dentro)
+numpy
+opencv-python-headless
+Pillow
+onnxruntime
+# facoltativi (SCN.sh li prova da solo): rawpy (RAW delle fotocamere) · pyusb (scanner eSCL sul cavo USB, vuole libusb) · pyobjc-framework-ImageCaptureCore (solo macOS)

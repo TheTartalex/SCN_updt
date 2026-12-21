@@ -1,0 +1,170 @@
+SCN - BETA TEST
+(English first, Italiano sotto / Italian below)
+
+Thank you for trying SCN! You need 20-30 minutes, a scanner and a few printed photos.
+SCN is free software (GPL-3.0-or-later) by Critical Hit Club. The version number is shown in the SCN window.
+
+
+=== ENGLISH ===
+
+INSTALL AND START
+  Windows 10/11 (64-bit)
+    1. Right-click SCN_..._win64.zip > Extract All (extract EVERYTHING, do not just open it).
+    2. The SCN folder holds only SCN (the red icon), this README and the folder "programma": double-click SCN.
+       If "Windows protected your PC" appears: More info > Run anyway.
+       SCN puts a shortcut on the desktop by itself. Scans go to SCN\SCANS (next to SCN).
+  macOS 14 or newer (Apple Silicon and Intel, same zip: SCN_..._mac.zip)
+    1. Double-click the zip: you get a folder with "Install SCN" (with the SCN icon), the video "How to install
+       SCN" with every step, and a README. Double-click "Install SCN".
+       macOS stops it and says it could not verify it (SCN is not notarized by Apple yet): press Done.
+    2. System Settings > Privacy & Security > scroll down > "Open Anyway" > "Open Anyway" > Mac password or
+       Touch ID. (The button stays there for about an hour: if it is not there, do step 1 again.)
+    3. A small Terminal window opens and does the rest: it copies SCN to Applications and opens it.
+       If macOS asks whether Terminal may access your Downloads folder: Allow.
+       Only once: after that SCN opens from Applications (or Launchpad) with a double-click.
+    If macOS says "Install SCN" is DAMAGED (and there is no Open Anyway): the zip came through WhatsApp,
+    Telegram, AirDrop or Messages. Download it from its link with Safari or Chrome and start again from
+    step 1. Or: Terminal, type "xattr -cr " (with the space), drag in "Install SCN", Enter, then open
+    "Install SCN".
+    The Mac app has everything inside: it needs no internet to start or to scan. To quit, close its window.
+    The first time it opens, SCN asks where you want your scans (Desktop, Documents, Pictures, Downloads or
+    another folder) and creates a SCANS folder there. You can change it later: SCANNER > CHOOSE FOLDER.
+    Scanner: if it shows up in Image Capture, SCN tries to use it directly. Otherwise FOLDER: scan with the
+    scanner's own program (e.g. Epson Scan 2) and save into SCN/SCANS/inbox.
+  Linux
+    Unzip SCN_..._linux.zip, open a terminal in the SCN folder and run:  sh SCN.sh
+    The first start sets up everything (Python included if missing); it needs internet and a few minutes.
+    SCN opens in your web browser. USB scanners: sudo apt install sane-utils (or the equivalent of your
+    distribution). Scans go to SCANS next to SCN.sh.
+
+THE ARCHIVE (folder SCANS)
+  cut = finished photos and backs · uncut = each scan as it came from the scanner (no colour correction,
+  no dust removal, not cut) · documents · inbox = scans from other programs · export appears only when you
+  export · log.csv and catalog.csv. The hidden folder .scn holds what SCN needs (thumbnails, PEOPLE, cut
+  settings, the before / after copy): copy it together with the rest. An archive made with an earlier
+  version (folder SCANSIONI: pronte, grezze, arrivo...) is not renamed and keeps working with its old names.
+
+WHAT TO TEST (in order)
+  1. Start: does SCN open within a few seconds? Top bar, SCANNER: is your scanner found?
+  2. Photos: 2-4 prints on the glass, well apart, then SCAN ALL. Straight, cleanly cut, right way up?
+     Try to drag a corner or a side of a box on the glass. Round or oval items (a coaster): cut round?
+  3. Backs: flip the same prints and scan the backs. Does each back end up with its photo?
+  4. Film (if your scanner has a film holder): colour negative, b/w, slide. PREVIEW ONLY first, then scan.
+     Try DUST too.
+  5. DOCUMENTS: one or more pages, then MAKE PDF.
+  6. FOLDER: scan with any other program and save into SCANS/inbox (old archives: SCANSIONI/arrivo): SCN
+     should pick them up by itself.
+  7. The buttons on each photo (rotate, CUT LAB, the LEVEL tool to straighten with a line), PEOPLE, LOG,
+     READING.
+  8. The flag button: switch the language (English, Italian, French, Spanish, German). Is everything
+     translated?
+  9. SCANNER > archive > CHOOSE FOLDER: pick another folder, close SCN, open it again: are the new scans there?
+ 10. Close SCN and open it again: is everything still there?
+
+HOW TO REPORT A PROBLEM
+  - In SCN press REPORT (or LOG > "report a problem"). It builds a technical report: log, settings, scanner
+    model and system information. No photos. If your copy of SCN has a report address configured, the
+    report is sent over the internet to it. If not, it is saved as SCN_report_<date>.zip next to the
+    archive folder (SCANS or SCANSIONI) and you send that file by hand to the person who gave you SCN.
+  - Write: what you were doing, what you expected, what happened, a screenshot if you can.
+    One problem per message. If you can make it happen again, write the steps.
+  - Always say: system (e.g. Windows 11, macOS 15), scanner model, SCN version.
+  - If SCN does not open at all: on Windows double-click programma\DIAGNOSI.bat and send diagnosi.txt;
+    on Mac send install.log, avvio.log and log.txt (SCN folder in your home folder: Finder > Go > Home > SCN);
+    on Linux send log.txt (in the folder "programma").
+
+KNOWN LIMITS
+  - Tested mostly on an Epson Perfection V600 Photo; other scanners (TWAIN, WIA, eSCL/AirScan, SANE) have
+    been tested much less. The extra SANE drivers for Windows are experimental.
+  - The Mac app is not notarized by Apple yet (see the install steps above).
+  - WIA, TWAIN and ALWAYS ON exist only on Windows. On Mac/Linux the scanner goes through SANE, the network,
+    Image Capture (Mac) or FOLDER.
+  - PEOPLE downloads two small face models the first time you use it. READING readers are optional and
+    big (about 1 to 7 GB): they are downloaded only if you choose one. Both work on your computer.
+  - Your photos stay on your computer: SCN does not upload them. Internet is used only to download
+    components (the full list is in README.txt inside the folder "programma", section INTERNET) and, if configured, to send a report.
+  - Do not switch the scanner off or unplug it while it is scanning.
+
+
+=== ITALIANO ===
+
+INSTALLAZIONE E AVVIO
+  Windows 10/11 (64 bit)
+    1. Tasto destro su SCN_..._win64.zip > Estrai tutto (scompatta TUTTO, non aprirlo e basta).
+    2. Nella cartella SCN ci sono solo SCN (l'icona rossa), questo LEGGIMI e la cartella "programma":
+       doppio clic su SCN. Se compare "PC protetto da Windows": Ulteriori informazioni > Esegui comunque.
+       SCN mette da solo il collegamento sul desktop. Le scansioni vanno in SCN\SCANS (accanto a SCN).
+  macOS 14 o piu' recente (Apple Silicon e Intel, stesso zip: SCN_..._mac.zip)
+    1. Doppio clic sullo zip: compare una cartella con "Install SCN" (con l'icona di SCN), il video "How to install
+       SCN" con tutti i passaggi e un README. Doppio clic su "Install SCN".
+       macOS lo ferma e dice che non puo' verificarlo (SCN non e' ancora notarizzato da Apple): premi Fine.
+    2. Impostazioni di Sistema > Privacy e sicurezza > scorri in fondo > "Apri comunque" > "Apri comunque" >
+       password del Mac o Touch ID. (Il tasto resta li' per circa un'ora: se non c'e', rifai il passo 1.)
+    3. Si apre una finestrella del Terminale e fa tutto da sola: copia SCN in Applicazioni e lo apre.
+       Se macOS chiede se il Terminale puo' accedere alla cartella Download: Consenti.
+       Serve una volta sola: poi SCN si apre da Applicazioni (o Launchpad) con un doppio clic.
+    Se macOS dice che "Install SCN" e' DANNEGGIATO (e Apri comunque non c'e'): lo zip e' arrivato da WhatsApp,
+    Telegram, AirDrop o Messaggi. Scaricalo dal link con Safari o Chrome e riparti dal passo 1. Oppure: Terminale,
+    scrivi "xattr -cr " (con lo spazio), trascina dentro "Install SCN", Invio, poi apri "Install SCN".
+    L'app per Mac ha gia' tutto dentro: non serve internet per avviarla ne' per scansionare. Per chiuderla
+    chiudi la sua finestra. La prima volta che si apre, SCN chiede dove vuoi le scansioni (Scrivania, Documenti,
+    Immagini, Download o un'altra cartella) e li' crea la cartella SCANS. Si cambia poi da SCANNER > CHOOSE FOLDER.
+    Scanner: se si vede in Acquisizione Immagine, SCN prova a usarlo direttamente. Altrimenti FOLDER:
+    scansiona con il programma dello scanner (es. Epson Scan 2) e salva in SCN/SCANS/inbox.
+  Linux
+    Scompatta SCN_..._linux.zip, apri un terminale nella cartella SCN e scrivi:  sh SCN.sh
+    La prima volta prepara tutto da solo (anche Python se manca): serve internet e qualche minuto.
+    SCN si apre nel browser. Scanner USB: sudo apt install sane-utils (o l'equivalente della tua
+    distribuzione). Le scansioni vanno in SCANS accanto a SCN.sh.
+
+L'ARCHIVIO (cartella SCANS)
+  cut = foto finite e retri · uncut = ogni scansione com'e' uscita dallo scanner (senza correzione colore,
+  senza pulizia della polvere, non scontornata) · documents · inbox = scansioni fatte con altri programmi ·
+  export compare solo quando esporti · log.csv e catalog.csv. La cartella nascosta .scn contiene quello che
+  serve a SCN (miniature, PEOPLE, impostazioni dei tagli, la copia del prima/dopo): copiala insieme al resto.
+  Un archivio fatto con una versione precedente (cartella SCANSIONI: pronte, grezze, arrivo...) non viene
+  rinominato e continua a funzionare con i suoi nomi.
+
+COSA PROVARE (in ordine)
+  1. Avvio: SCN si apre entro qualche secondo? In alto, SCANNER: trova il tuo scanner?
+  2. Foto: 2-4 stampe sul vetro, ben separate, poi SCAN ALL. Escono dritte, ritagliate bene, nel verso giusto?
+     Prova a trascinare un angolo o un lato di un riquadro sul vetro. Oggetti tondi o ovali (un sottobicchiere):
+     tagliati tondi?
+  3. Retro: gira le stesse stampe e scansiona i retro. Ogni retro finisce con la sua foto?
+  4. Pellicola (se lo scanner ha il supporto per pellicole): negativo colore, bianco e nero, diapositiva.
+     Prima PREVIEW ONLY, poi la scansione. Prova anche DUST.
+  5. DOCUMENTS: una o piu' pagine, poi MAKE PDF.
+  6. FOLDER: scansiona con un altro programma e salva in SCANS/inbox (archivi vecchi: SCANSIONI/arrivo):
+     SCN deve prenderle da solo.
+  7. I tasti sulle foto (ruota, CUT LAB, lo strumento LEVEL per raddrizzare con una linea), PEOPLE, LOG,
+     READING.
+  8. Il tasto bandiera: cambia lingua (inglese, italiano, francese, spagnolo, tedesco). E' tutto tradotto?
+  9. SCANNER > archive > CHOOSE FOLDER: scegli un'altra cartella, chiudi SCN, riaprilo: le nuove
+     scansioni sono li'?
+ 10. Chiudi SCN e riaprilo: ritrovi tutto?
+
+COME SEGNALARE UN PROBLEMA
+  - In SCN premi REPORT (oppure LOG > "report a problem"). Crea un report tecnico: log, impostazioni,
+    modello dello scanner e informazioni sul sistema. Nessuna foto. Se la tua copia di SCN ha un indirizzo
+    per i report configurato, il report viene spedito via internet a quell'indirizzo. Se no, viene salvato
+    come SCN_report_<data>.zip accanto alla cartella dell'archivio (SCANS o SCANSIONI) e lo mandi a mano
+    a chi ti ha dato SCN.
+  - Scrivi: cosa stavi facendo, cosa ti aspettavi, cosa e' successo, uno screenshot se puoi.
+    Un problema per messaggio. Se riesci a rifarlo, scrivi i passi.
+  - Scrivi sempre: sistema (es. Windows 11, macOS 15), modello dello scanner, versione di SCN.
+  - Se SCN non si apre proprio: su Windows doppio clic su programma\DIAGNOSI.bat e manda diagnosi.txt;
+    su Mac manda install.log, avvio.log e log.txt (cartella SCN nella tua Inizio: Finder > Vai > Inizio > SCN),
+    su Linux log.txt (nella cartella "programma").
+
+LIMITI NOTI
+  - Provato soprattutto su un Epson Perfection V600 Photo; gli altri scanner (TWAIN, WIA, eSCL/AirScan, SANE)
+    sono stati provati molto meno. I driver SANE aggiuntivi per Windows sono sperimentali.
+  - L'app per Mac non e' ancora notarizzata da Apple (vedi i passi di installazione sopra).
+  - WIA, TWAIN e ALWAYS ON esistono solo su Windows. Su Mac/Linux lo scanner passa da SANE, dalla rete,
+    da Acquisizione Immagine (Mac) o da FOLDER.
+  - PEOPLE scarica due piccoli modelli di volti la prima volta che lo usi. I lettori di READING sono
+    facoltativi e grandi (da 1 a 7 GB circa): si scaricano solo se ne scegli uno. Funzionano entrambi sul tuo
+    computer.
+  - Le foto restano sul tuo computer: SCN non le carica da nessuna parte. Internet serve solo per scaricare
+    componenti (l'elenco completo e' in README.txt nella cartella "programma", sezione INTERNET) e, se configurato, per mandare un report.
+  - Non spegnere lo scanner e non staccare il cavo mentre scansiona.

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<title>SCN · install on Mac</title>
+<style>
+  :root{color-scheme:light only;--ink:#0c0c0c;--paper:#eceae4;--plate:#d9d7d0;--acc:#e6332a;--mut:#5c5b56}
+  *{box-sizing:border-box;margin:0;padding:0;border-radius:0}
+  html{background:var(--paper)}
+  body{background:var(--paper);color:var(--ink);font:16px/1.45 'Helvetica Neue',Helvetica,Arial,sans-serif;max-width:860px;margin:0 auto;padding:40px 24px 64px}
+  header{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:3px solid var(--ink);padding-bottom:14px;margin-bottom:8px}
+  h1{font-size:64px;line-height:.9;letter-spacing:-2px;font-weight:800}
+  header span{font-size:13px;letter-spacing:2px;text-transform:uppercase;text-align:right}
+  .lead{font-size:18px;margin:18px 0 6px;max-width:680px}
+  .it{color:var(--mut)}
+  ol{list-style:none;margin-top:26px}
+  li{display:grid;grid-template-columns:76px 1fr;border:2px solid var(--ink);margin-top:-2px;background:#f4f3ee}
+  .n{background:var(--ink);color:var(--paper);font-size:44px;font-weight:800;display:flex;align-items:center;justify-content:center}
+  .t{padding:18px 20px 20px}
+  h2{font-size:22px;line-height:1.2;font-weight:800;margin-bottom:6px}
+  p{margin-top:6px}
+  b,.k{font-weight:700}
+  .k{display:inline-block;border:2px solid var(--ink);padding:0 7px;background:var(--paper);white-space:nowrap}
+  a.go{display:inline-block;margin:14px 0 4px;background:var(--acc);color:#fff;text-decoration:none;font-weight:800;font-size:17px;letter-spacing:1px;text-transform:uppercase;padding:14px 20px;border:2px solid var(--ink)}
+  a.go:hover{background:var(--ink)}
+  .small{font-size:14px;color:var(--mut)}
+  .warn{margin-top:22px;border:3px solid var(--acc);background:#fff;padding:18px 20px 20px}
+  .warn h2{color:var(--acc)}
+  code{font:600 15px/1.4 Menlo,monospace;background:var(--ink);color:var(--paper);padding:2px 7px;white-space:nowrap}
+  footer{margin-top:28px;border-top:3px solid var(--ink);padding-top:14px;font-size:14px}
+  footer p{max-width:720px}
+  @media(max-width:560px){h1{font-size:44px}li{grid-template-columns:52px 1fr}.n{font-size:30px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>SCN</h1>
+  <span>install on Mac<br>installazione su Mac</span>
+</header>
+<p class="lead">Three steps, once. After that SCN opens with a double-click like any other app.</p>
+<p class="lead it">Tre passi, una volta sola. Poi SCN si apre con un doppio clic come tutte le app.</p>
+
+<ol>
+  <li>
+    <div class="n">1</div>
+    <div class="t">
+      <h2>Double-click <span class="k">Install SCN</span></h2>
+      <p>macOS stops it and says it <b>could not verify</b> the file. Click <span class="k">Done</span> (not "Move to Trash").</p>
+      <p class="it">Doppio clic su <b>Install SCN</b>. macOS lo ferma e dice che <b>non pu&ograve; verificarlo</b>. Premi <span class="k">Fine</span> (non "Sposta nel Cestino").</p>
+    </div>
+  </li>
+  <li>
+    <div class="n">2</div>
+    <div class="t">
+      <h2>Privacy &amp; Security &rsaquo; <span class="k">Open Anyway</span></h2>
+      <a class="go" href="x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security">Open Privacy &amp; Security</a>
+      <p>Scroll to the bottom: next to <b>"Install SCN.command" was blocked</b> click <span class="k">Open Anyway</span>, confirm with <span class="k">Open Anyway</span>, then your Mac password or Touch ID.</p>
+      <p class="it">Scorri fino in fondo: accanto a <b>"Install SCN.command" &egrave; stato bloccato</b> premi <span class="k">Apri comunque</span>, conferma con <span class="k">Apri comunque</span>, poi la password del Mac o il Touch ID.</p>
+      <p class="small">If the red button does nothing: Apple menu &rsaquo; System Settings &rsaquo; Privacy &amp; Security. / Se il tasto rosso non fa niente: menu Apple &rsaquo; Impostazioni di Sistema &rsaquo; Privacy e sicurezza.</p>
+      <p class="small">"Open Anyway" stays there for about an hour after step 1. Not there? Do step 1 again. / "Apri comunque" resta per circa un'ora dopo il passo 1. Non c'&egrave;? Rifai il passo 1.</p>
+    </div>
+  </li>
+  <li>
+    <div class="n">3</div>
+    <div class="t">
+      <h2>Wait: it does the rest</h2>
+      <p>A small Terminal window opens, copies SCN into <b>Applications</b> and opens it. If macOS asks whether Terminal may access your Downloads folder, click <span class="k">Allow</span>.</p>
+      <p class="it">Si apre una finestrella del Terminale, copia SCN in <b>Applicazioni</b> e lo apre. Se macOS chiede se il Terminale pu&ograve; accedere alla cartella Download, premi <span class="k">Consenti</span>.</p>
+    </div>
+  </li>
+</ol>
+
+<div class="warn">
+  <h2>macOS says "Install SCN" is damaged and there is no Open Anyway?</h2>
+  <p>The file is fine: this happens when the zip arrived through <b>WhatsApp, Telegram, AirDrop or Messages</b>. For files that come from these apps macOS shows no Open Anyway. Two ways out:</p>
+  <p><b>A.</b> Download the zip from its link with <b>Safari or Chrome</b> (WeTransfer, Drive, GitHub), unzip it and start again from step 1.</p>
+  <p><b>B.</b> Open <b>Terminal</b> (Spotlight: type Terminal), type <code>xattr -cr&nbsp;</code> with a space at the end, drag the <b>SCN per Mac</b> folder into the Terminal window, press Enter. Then double-click <b>Install SCN</b>: it opens straight away.</p>
+  <p class="it" style="margin-top:12px"><b>macOS dice che "Install SCN" &egrave; danneggiato e non c'&egrave; Apri comunque?</b> Il file &egrave; a posto: succede quando lo zip &egrave; arrivato da <b>WhatsApp, Telegram, AirDrop o Messaggi</b>. Per i file che arrivano da queste app macOS non mostra Apri comunque. Due strade:</p>
+  <p class="it"><b>A.</b> Scarica lo zip dal suo link con <b>Safari o Chrome</b> (WeTransfer, Drive, GitHub), scompattalo e riparti dal passo 1.</p>
+  <p class="it"><b>B.</b> Apri il <b>Terminale</b> (Spotlight: scrivi Terminale), scrivi <code>xattr -cr&nbsp;</code> con uno spazio alla fine, trascina la cartella <b>SCN per Mac</b> nella finestra del Terminale, premi Invio. Poi doppio clic su <b>Install SCN</b>: si apre subito.</p>
+</div>
+
+<footer>
+  <p><b>Why these steps?</b> SCN is free and is not notarized by Apple yet, so macOS asks you to confirm once. "Install SCN" only copies SCN to Applications and unblocks that one app: it asks for no password of its own and changes no setting on your Mac. SCN needs macOS 14 or newer.</p>
+  <p class="it" style="margin-top:8px"><b>Perch&eacute; questi passi?</b> SCN &egrave; gratuito e non &egrave; ancora notarizzato da Apple, quindi macOS chiede una conferma, una volta. "Install SCN" copia solo SCN in Applicazioni e sblocca quella sola app: non chiede password sue e non cambia nessuna impostazione del Mac. Serve macOS 14 o pi&ugrave; recente.</p>
+</footer>
+</body>
+</html>
