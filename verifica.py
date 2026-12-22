@@ -24,6 +24,9 @@ PINS = {
     # PEOPLE (opencv_zoo su Hugging Face, commit fissi)
     'face_detection_yunet_2023mar.onnx': (232589, '8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4'),
     'face_recognition_sface_2021dec.onnx': (38696353, '0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79'),
+    # modalita' esperto: rumore (SCUNet, Hugging Face, commit fisso)
+    'scunet_color_real_psnr.onnx': (3798678, '231be201ab413dbc999d7951caa9844846b93a12a40a41e037d6b5888ed4e88c'),
+    'scunet_color_real_psnr.onnx.data': (73138176, '98825ea1210b641c71e5f052f582c70c49fd44b35387ebe2c034268c17df3feb'),
     # lettori (Hugging Face, commit fissi)
     'Qwen3.5-9B-UD-Q4_K_XL.gguf': (5966095584, '6f5d30666c2d8ae16a306e616d95341dcf3cc46810df84d7e6f5a7d1e4c1b293'),
     'mmproj-BF16.gguf': (921705024, '853698ce7aa6c7ba732478bad280240969ddf7b0fcbf93900046f63903a83383'),

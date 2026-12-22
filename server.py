@@ -331,7 +331,7 @@ class Hub:
                     supporto=s.get('supporto', 'auto'), tipo=s.get('tipo', 'auto'), dpi_film=int(s.get('dpi_film', 3200)),
                     luce=float(s.get('luce', 0.0)), contrasto=float(s.get('contrasto', 1.0)), film_max=self.film_max(),
                     print_max=self.print_max(), print_steps=self.res_steps(), res_known=bool(s.get('scanner_info') or s.get('film_limits')), formato=s.get('formato', 'png'), jxl_ok=JXL_OK,
-                    film_speed=core.film_speed(), spazio=s.get('spazio', 'srgb'), deep=s.get('deep', 'off'), aggiorna='on' if s.get('aggiorna', True) else 'off', aggiorna_auto='on' if s.get('aggiorna_auto') else 'off', ai_auto='on' if s.get('ai_auto', True) else 'off', pr48=bool(s.get('pr48')), taglio=s.get('taglio', 'on'), prpass=str(int(s.get('prpass') or 1)), polvere=bool(s.get('polvere')), restauro=bool(s.get('restauro')), svg=bool(s.get('svg')), deep_status=deep.status(), sempre=bool(s.get('sempre_attivo')),
+                    film_speed=core.film_speed(), spazio=s.get('spazio', 'srgb'), deep=s.get('deep', 'off'), aggiorna='on' if s.get('aggiorna', True) else 'off', aggiorna_auto='on' if s.get('aggiorna_auto') else 'off', esperto='on' if s.get('esperto') else 'off', ai_auto='on' if s.get('ai_auto', True) else 'off', pr48=bool(s.get('pr48')), taglio=s.get('taglio', 'on'), prpass=str(int(s.get('prpass') or 1)), polvere=bool(s.get('polvere')), restauro=bool(s.get('restauro')), svg=bool(s.get('svg')), deep_status=deep.status(), sempre=bool(s.get('sempre_attivo')),
                     ocr_engine=core.ocr.engine_name(), **{k: s.get(k, v) for k, v in FILM_OPTS.items()})
 
     def cmd_pick(self, x, y):
@@ -1163,7 +1163,11 @@ def rest_thumb(name):
 def view_jpeg(name, src, w):
     """foto intera rimpicciolita su fondo scuro, per il confronto: src 'orig' (pronte) o 'rest' (restaurate)"""
     # (3.60) originale in 'originali' e restaurata in 'pronte'; le foto della 3.58-3.59: originale in pronte, copia in restaurate
-    f = os.path.join(core.DIR_REST if src == 'rest' else core.DIR_ORIG, name + '.png')
+    fp = film_paths(name)                                       # (5.33) pellicola: il JPG di prima e quello di adesso
+    if fp:
+        f = os.path.join(core.DIR_ORIG, name + '.jpg')
+        if src == 'rest' or not os.path.exists(f): f = fp[1] if os.path.exists(fp[1]) else core.rest_files(name)[1]
+    else: f = os.path.join(core.DIR_REST if src == 'rest' else core.DIR_ORIG, name + '.png')
     if not os.path.exists(f): f = os.path.join(DIR_PRONTE, name + '.png')
     if not os.path.exists(f): return None
     # (5.0) il confronto riaperto (o la stessa foto chiesta di nuovo) non rifa' tutto: si tiene l'ultima manciata di JPEG,
@@ -1759,8 +1763,12 @@ class Handler(BaseHTTPRequestHandler):
                 # veri del profilo, da mostrare, in orig_path / rest_path
                 jp = os.path.join(core.DIR_ORIG, name + '.json'); where = ('originali', 'pronte'); keys = ('unrestored', 'cut')
                 if not os.path.exists(jp): jp = os.path.join(core.DIR_REST, name + '.json'); where = ('pronte', 'restaurate'); keys = ('cut', 'restored_old')
-                if not os.path.exists(jp): return self._send(404, {'error': 'no restored copy'})
-                with open(jp, encoding='utf-8') as fh: d = json.load(fh)
+                if os.path.exists(jp):
+                    with open(jp, encoding='utf-8') as fh: d = json.load(fh)
+                elif HUB.state.get('esperto') and os.path.exists(core.rest_files(name)[1]):       # (5.33) esperto: anche le foto senza restauro e la pellicola
+                    d = {'info': {}, 'punti': [], 'summary': 'not restored yet'}; where = ('originali', 'pronte'); keys = ('unrestored', 'cut')
+                else: return self._send(404, {'error': 'no restored copy'})
+                d['film'] = bool(film_paths(name))
                 d['orig_dir'], d['rest_dir'] = where
                 d['orig_path'], d['rest_path'] = (LY.display_path(k) for k in keys)
                 return self._send(200, d)
@@ -1901,6 +1909,10 @@ class Handler(BaseHTTPRequestHandler):
                 if 'svg' in data:                                  # (5.03) contorno vettoriale accanto alla foto: a scelta
                     h.set_status('OUTLINE SVG ON: next to each cut photo SCN also saves its outline as a vector file.' if h.state['svg'] else
                                  'OUTLINE SVG OFF: no outline file is saved. The ones already saved stay where they are.')
+                if 'esperto' in data:                              # (5.33) modalita' esperto
+                    h.state['esperto'] = data['esperto'] in (True, 'on', 'true', 1)
+                    h.set_status('EXPERT MODE ON: the R button of every photo and film frame opens levels, curves, noise, sharpening and the tools for that kind of image.'
+                                 if h.state['esperto'] else 'EXPERT MODE OFF: the R panel is back to the simple controls.')
                 if 'ai_auto' in data:
                     on = data['ai_auto'] in (True, 'on', 'true', 1)
                     h.state['ai_auto'] = on; core.AI_AUTO['on'] = on
@@ -2046,9 +2058,11 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     if p == '/api/rest_try':
                         w_ = max(600, min(3000, int(_num(data.get('w', 1600), 1600))))
-                        return self._send(200, core.rest_try(nm, data.get('params') or {}, w_))
+                        return self._send(200, core.rest_try(nm, data.get('params') or {}, w_, data.get('esp') if isinstance(data.get('esp'), dict) else None))
                     if HUB.busy: return self._send(200, {'ok': False, 'error': 'scanner at work: try again in a moment'})
-                    r_ = core.rest_apply(nm, data.get('params') or {})
+                    if film_paths(nm): HUB.worker._bg_wait()          # (5.33) i TIFF della pellicola si scrivono dopo: prima finiscono
+                    core.extras_wait(nm); r_ = core.rest_apply(nm, data.get('params') or {})
+                    import copie; copie.sveglia()
                     make_thumb(r_['path'], nm)
                     v_ = int(time.time() * 1000); card = next((x for x in HUB.results if x['name'] == nm), None)
                     if card is not None:
@@ -2057,6 +2071,20 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as e:
                     log_line(f'pannello R {nm}: ' + traceback.format_exc()[-400:])
                     return self._send(200, {'ok': False, 'error': str(e)})
+            elif p == '/api/esperto_rete':                        # (5.33) il rumore con la rete SCUNet, su una foto, quando lo chiede chi usa SCN
+                import esperto
+                nm = os.path.basename(data.get('name', '')); az = data.get('azione')
+                if az == 'ferma': esperto.rete_ferma(); return self._send(200, {'ok': True, 'stato': esperto.STATO})
+                src = core.rest_files(nm)[1]
+                if az == 'via' and os.path.exists(src):
+                    if HUB.busy: return self._send(200, {'ok': False, 'error': 'scanner at work: try again in a moment'})
+                    ok, m = esperto.rete_avvia(nm, lambda: core._rest_load(nm)['g'], core.rest_rete(nm))
+                    return self._send(200, {'ok': ok, 'error': m, 'stato': esperto.STATO})
+                n = 0
+                try:
+                    with Image.open(src) as im: n = im.width * im.height
+                except Exception: pass
+                return self._send(200, {'ok': True, 'modello': bool(esperto.modello()), 'fatta': os.path.exists(core.rest_rete(nm)), 'stato': esperto.STATO, 'mpx': round(n / 1e6, 1)})
             elif p == '/api/update_now':                          # (5.32) RESTART AND UPDATE
                 import aggiorna
                 if h.busy: return self._send(200, {'ok': False, 'error': 'busy'})
@@ -2115,7 +2143,7 @@ class Handler(BaseHTTPRequestHandler):
                 if fp:                                       # pellicola: TIFF 16 bit e JPG insieme
                     h.worker._bg_wait()                       # (5.31) i TIFF si scrivono dietro le quinte dopo il JPG: prima finiscono
                     with core.FILE_LOCK:
-                        core.film_rotate(fp[0], fp[1], k)     # (5.31) profilo colore e dpi restano, JPG rifatto dal TIFF, scrittura sicura
+                        core.film_extras(name, k); core.film_rotate(fp[0], fp[1], k)     # (5.31) profilo colore e dpi restano, JPG rifatto dal TIFF, scrittura sicura
                     f = fp[1]
                 else:
                     f = os.path.join(DIR_PRONTE, name + '.png')
@@ -2894,6 +2922,7 @@ if __name__ == '__main__':
     threading.Thread(target=copie.ciclo, daemon=True).start()
     import modelli                                       # (5.32) i download dei modelli si vedono nella finestra SETTINGS
     modelli.log = log_line; modelli._AVVISA[0] = lambda: HUB.push('modelli', lavoro=modelli.stato())
+    import esperto; esperto.log = log_line; esperto._AVVISA[0] = lambda s: HUB.push('esperto_rete', stato=s)
     threading.Thread(target=first_run_tuning, daemon=True).start()
     threading.Thread(target=lambda: (core.flatten_film_folders(), core.prune_previews()) if not HUB.busy else None, daemon=True).start()
     # lettura dei retro: il motore si installa da solo la prima volta (serve internet), poi legge anche i retro vecchi

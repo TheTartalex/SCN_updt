@@ -94,13 +94,15 @@ USO = {'ita': 'reads Italian handwriting on the backs', 'deu': 'reads old German
 
 def catalogo():
     """[{id, nome, uso, versione, licenza, fonte, file: [(rel, url, pin)]}]"""
-    import verifica, engine, volti
+    import verifica, engine, volti, esperto
     commit = lambda u: u.split('/resolve/')[1].split('/')[0] if '/resolve/' in u else u.split('/opencv_zoo/')[1].split('/')[0]
     out = [{'id': 'verso', 'nome': 'PP-ResNet50', 'uso': 'turns the photos the right way up', 'versione': '2022jan · ' + commit(engine.ORIENT_URL)[:7],
             'licenza': 'Apache-2.0', 'fonte': 'OpenCV Zoo', 'serve': True,
             'file': [(('resnet50_imagenet.onnx',), engine.ORIENT_URL, verifica.expected('image_classification_ppresnet50_2022jan.onnx'))]},
            {'id': 'volti', 'nome': 'YuNet + SFace', 'uso': 'finds the faces for PEOPLE', 'versione': '2023mar + 2021dec', 'licenza': 'MIT + Apache-2.0', 'fonte': 'OpenCV Zoo',
-            'file': [(('volti', n), u, verifica.expected(n)) for n, u, _ in volti.MODELS.values()]}]
+            'file': [(('volti', n), u, verifica.expected(n)) for n, u, _ in volti.MODELS.values()]},
+           {'id': 'rumore', 'nome': 'SCUNet', 'uso': 'removes noise and grain in EXPERT mode', 'versione': 'color real psnr · ' + esperto.COMMIT[:7], 'licenza': 'Apache-2.0', 'fonte': 'cszn/SCUNet',
+            'file': [(('rumore', n), esperto.URL + n, verifica.expected(n)) for n in (esperto.MODELLO, esperto.MODELLO + '.data')]}]
     d = _deep()
     for k in ('ita', 'deu', 'pad', 'olm', 'max') if d else ():
         m, nome, _gb = d.MODELS[k]; s = d.DIRECT[m]; repo = m.partition(':')[0]; q = m.partition(':')[2]

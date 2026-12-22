@@ -1853,6 +1853,19 @@ html:not([lang=en]) .key.secondary .lbl{letter-spacing:0}
 /* tasti della barra in alto: chi arriva col tabulatore (o chiude una finestra con Esc) vede il tasto acceso, non due righe ai lati */
 header .ubtn:focus-visible,header .tabs button:focus-visible{outline:0!important;background:var(--tab)!important}
 #dpiHint{-webkit-line-clamp:4!important}
+/* (5.33) modalita' esperto: stessi titoli, cursori e tasti del pannello R */
+.cside [hidden]{display:none!important}.cside .xch button{text-transform:none!important}
+.cside .xp{display:none}body.esperto .cside .xp{display:flex}.cside .xr{display:flex;gap:4px}
+.cside .xp .cbody{display:flex;flex-direction:column;gap:8px}.cside .xp.closed .cbody{display:none}
+.cside #xpLev,.cside #xpCur{width:100%;display:block;background:var(--g1,#1b1b1a);touch-action:none;cursor:crosshair;outline:0}.cside #xpLev{cursor:ew-resize}
+.cside #xpLev:focus-visible,.cside #xpCur:focus-visible{box-shadow:0 0 0 2px var(--acc)}
+.cside .xnum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.cside .xnum label{display:flex;flex-direction:column;gap:3px;font:600 9.5px/1.1 var(--mono);color:var(--labc,var(--ink));text-transform:lowercase;min-width:0}
+.cside .xnum span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cside .xnum input{width:100%;box-sizing:border-box;border:1px solid transparent;background:var(--kbg,#ddd);color:var(--ink);font:700 11px var(--mono);padding:4px;text-align:right;outline:0}
+.cside .xnum input:focus{border-color:var(--ink);background:var(--paper)}
+.cside .xdet{height:190px;overflow:hidden;background:var(--g1,#1b1b1a);cursor:grab;position:relative}.cside .xdet:active{cursor:grabbing}.cside .xdet img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);user-select:none;image-rendering:auto}
+.cside .xt{display:none;flex-direction:column;gap:8px}.cside .xt.on{display:flex}#cmpView.pesca,#cmpView.pesca *{cursor:crosshair!important}
+#cmpSide .oseg button{min-width:0;padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cmpSide #xpAiB{width:100%}
 </style>
 <!-- (3.80) TEMA: l'aspetto si cambia in temi/<nome>.css (pochi valori: vedi temi/classico.css). Il tasto THEME li scorre. -->
 <link rel="stylesheet" id="temaCss">
@@ -2268,6 +2281,42 @@ header .ubtn:focus-visible,header .tabs button:focus-visible{outline:0!important
       <div class="csec" data-sec="colour"><div class="csh"><b title="Click: fold / unfold · double-click: all of COLOUR back to 0">colour</b><button class="ctg off creset" data-g="colour" title="Temperature, tint, vibrance, saturation back to 0">reset</button></div>
         <div class="cbody creg" id="rpRegColour"></div>
       </div>
+      <!-- (5.33) MODALITA' ESPERTO: si accende in SETTINGS -->
+      <div class="csec xp" data-sec="xlevels"><div class="csh"><b title="Click: fold / unfold">levels</b><span class="xr"><button class="ctg off" id="xpClip" title="Show in red what is pure white and in blue what is pure black: there the detail is lost">clipping</button><button class="ctg off creset" id="xpLevR" title="Levels of every channel back to the start">reset</button></span></div>
+        <div class="cbody">
+        <div class="oseg xch" data-w="lev"><button data-c="m" class="on" title="All the channels together: the light">RGB</button><button data-c="r" title="Red channel">R</button><button data-c="g" title="Green channel">G</button><button data-c="b" title="Blue channel">B</button></div>
+        <canvas id="xpLev" width="600" height="190" tabindex="0" title="Top handles: black point, midtones, white point of the scan. Bottom handles: how dark and how light the result can be. Double-click a handle: back to the start"></canvas>
+        <div class="xnum" id="xpLevN"><label><span>black</span><input data-i="0"></label><label><span>gamma</span><input data-i="1"></label><label><span>white</span><input data-i="2"></label><label><span>out min</span><input data-i="3"></label><label><span>out max</span><input data-i="4"></label></div>
+        <div class="oseg" id="xpPick"><button data-a="nero" title="Then click on the photo: that point becomes black">pick black</button><button data-a="grigio" title="Then click on something that was grey: the colour cast goes away">pick grey</button><button data-a="bianco" title="Then click on the photo: that point becomes white">pick white</button></div>
+        <div class="oseg"><button data-az="auto" title="Black and white points from the photo: the colours stay as they are">auto</button><button data-az="canali" title="Black, white and midtones of each channel from the photo: also removes a colour cast, such as the orange of a negative">auto by channel</button></div>
+        </div>
+      </div>
+      <div class="csec xp" data-sec="xcurves"><div class="csh"><b title="Click: fold / unfold">curves</b><button class="ctg off creset" id="xpCurR" title="Curves of every channel back to a straight line">reset</button></div>
+        <div class="cbody">
+        <div class="oseg xch" data-w="cur"><button data-c="m" class="on" title="All the channels together: the light">RGB</button><button data-c="r" title="Red channel">R</button><button data-c="g" title="Green channel">G</button><button data-c="b" title="Blue channel">B</button></div>
+        <canvas id="xpCur" width="600" height="460" tabindex="0" title="Click: a new point · drag it · double-click: remove it"></canvas>
+        <div class="oseg" id="xpCurP"><button data-p="s1" title="A little more contrast in the midtones">soft S</button><button data-p="s2" title="Much more contrast in the midtones">strong S</button><button data-p="su" title="Lighter midtones, black and white stay">lighter</button><button data-p="giu" title="Darker midtones, black and white stay">darker</button></div>
+        </div>
+      </div>
+      <div class="csec xp" data-sec="xdetail"><div class="csh"><b title="Click: fold / unfold">noise and sharpness</b></div>
+        <div class="cbody">
+        <div class="xdet" id="xpDet" title="The real pixels of the photo. Drag to move, or click VIEW HERE and then the photo"><img id="xpDetI" alt="" draggable="false"></div>
+        <div class="oseg" id="xpDetP"><button data-a="dett" title="Then click on the photo: this box shows that point at its real pixels">view here</button></div>
+        <div class="creg"><div class="rg rx" data-x="xrum"></div><div class="rg rx" data-x="xcol"></div><div class="rg rx" data-x="xnit"></div><div class="rg rx" data-x="xrag"></div><div class="rg rx" data-x="xsog"></div></div>
+        <div class="creg" id="xpAiR"><div class="rg rx" data-x="xai"></div></div>
+        <p class="cnum" id="xpAiT"></p>
+        <button class="obtn" id="xpAiB" title="SCUNet, an AI model that runs on this PC, cleans noise and grain better than the sliders but takes minutes">clean with AI</button>
+        </div>
+      </div>
+      <div class="csec xp" data-sec="xtools"><div class="csh"><b title="Click: fold / unfold">tools for</b></div>
+        <div class="cbody">
+        <div class="oseg" id="xpTipo"><button data-t="foto" title="Prints and photos">photo</button><button data-t="testo" title="Letters, documents, backs">text</button><button data-t="negativo" title="Negatives and slides">film</button></div>
+        <div class="xt" data-t="foto"><p class="cnum" id="xpEyeT"></p><div class="oseg"><button data-az="occhi" title="Finds the faces and, in the eyes, only the pupils made red by the flash">find red eyes</button><button id="xpEye" title="Click on a red pupil to correct it, click it again to leave it as it was">by hand</button></div></div>
+        <div class="xt" data-t="foto"><div class="creg"><div class="rg rx" data-x="xret"></div></div><p class="cnum" id="xpRetT"></p></div>
+        <div class="xt" data-t="testo"><div class="creg"><div class="rg rx" data-x="xcar"></div><div class="rg rx" data-x="xink"></div></div><p class="cnum">paper: evens out shadows, folds and yellowing · ink: makes faded writing darker</p></div>
+        <div class="xt" data-t="negativo"><p class="cnum">colour cast of the film: balance the channels, then pick a grey point · grain: use noise</p><div class="oseg"><button data-az="canali" title="Black, white and midtones of each channel from the photo: also removes a colour cast, such as the orange of a negative">balance the channels</button></div></div>
+        </div>
+      </div>
       <div class="csec" data-sec="changed"><div class="csh"><b title="Click: fold / unfold">changed</b></div><ul class="cdiff cbody" id="rpDiff"></ul></div>
       <p class="chint">double-click a slider or its name = back to 0 · drag the name to scrub · click the number to type, ↑ ↓ (shift ×10) · \ = before / after</p>
       </div>
@@ -2407,6 +2456,11 @@ header .ubtn:focus-visible,header .tabs button:focus-visible{outline:0!important
         <div class="dcrow"><span class="dcl">language</span><div class="sw row notr" id="setLang"></div></div>
         <div class="dcrow"><span class="dcl">appearance</span><button class="dcb" id="setTema" style="flex:none;min-width:220px" title="Click for the next look"></button></div>
         <div class="dcrow"><span class="dcl">sound effects</span><div class="sw row" id="setSnd"><div class="opt" data-v="1"><i></i>on</div><div class="opt" data-v="0"><i></i>off</div></div></div>
+        <div class="sublab">way of working</div>
+        <div class="dcrow"><span class="dcl">expert mode</span>
+          <div class="sw row" id="swEsp" data-k="esperto" data-up="on" data-down="off" title="ON: the R button is on every photo and film frame, and its panel gets levels, curves, noise, sharpening and the tools for photos, text and film. OFF: only the simple controls.">
+            <div class="opt" data-v="on"><i></i>on</div><div class="opt" data-v="off"><i></i>off</div></div></div>
+        <div class="dnote" style="padding:6px 0 14px">EXPERT: press R on a photo to find levels with black and white points, curves, noise, sharpness, red eyes, printing dots, paper and ink. The original is never touched.</div>
         <div class="sublab">saved files</div>
         <div class="dcrow"><span class="dcl">file colour space</span>
           <div class="sw row" id="swSpace" style="--c:var(--orange)" data-k="spazio" data-up="srgb" data-down="adobe" title="sRGB: for screens, web and phones (choose this if unsure) · ADOBE RGB: a wider range of colours, for printing and photo editing. The colour profile is saved inside every file">
@@ -2732,7 +2786,8 @@ function handle(m){
     case 'counter': if(m.backs!=null) S.backs=m.backs; setCounter(m.counter,true); break;
     case 'settings': S.settings=m.settings; paintSettings(); paintBusy(); paintFilmCtl(); paintDeep(); break;
     case 'copie': fdStato(m.stato); break;
-    case 'modelli': mdlLavoro(m.lavoro); break;
+    case 'modelli': mdlLavoro(m.lavoro); if(!m.lavoro.id) xpAiStato(); break;
+    case 'esperto_rete': xpAiMsg(m.stato); break;
     case 'deep': S.deep=m.deep; S.backfill=m.backfill; paintDeep(); break;
     case 'health': S.health=m.state; S.scanner=m.scanner; paintLeds(); break;
     case 'stopping': S.stopping=m.level; paintBusy(); break;
@@ -3561,7 +3616,7 @@ function paintBit(){
   set(document.querySelector('#swBit .opt[data-v=false]'), pb?'8-bit':'24-bit'); set(document.querySelector('#swBit .opt[data-v=true]'), pb?'16-bit':'48-bit');
   set(document.querySelector('.chips[data-k=bit16] [data-v=false]'), fb?'8-bit':'24-bit'); set(document.querySelector('.chips[data-k=bit16] [data-v=true]'), fb?'16-bit':'48-bit');
 }
-function paintSettings(){ paintBit();
+function paintSettings(){ paintBit(); xpPaintOn();
   paintDeep();
   document.querySelectorAll('.tog').forEach(t=>t.classList.toggle('on', !!S.settings[t.dataset.k]));
   // (4.54) lo scontorno solo con PNG e TIFF: con JPEG / JXL il riquadro si salva com'e' (CUT bloccato su off)
@@ -3738,7 +3793,7 @@ function cardEl(r){
     b.onclick=()=>openPick(r.name); rb.prepend(b);
   }
   const pb=d.querySelector('.pickbtn'); if(pb) pb.onclick=()=>openPick(r.name);
-  if(r.rest) addRestBtn(d, r);
+  if(r.rest || xpOn()) addRestBtn(d, r);
   d.querySelectorAll('.rb button[data-k]').forEach(b=>b.onclick=()=>{ click(1500,.02); rotOptimistic(r.name, +b.dataset.k);
     post('/api/rotate',{name:r.name,k:+b.dataset.k}).then(ok=>{ if(ok===false){ const q=ROTQ[r.name]; if(q) q.pop();
       document.querySelectorAll(`.card[data-n="${CSS.escape(r.name)}"] .ph img`).forEach(im=>rotPaint(r.name, im, true)) } }) });
@@ -3757,7 +3812,7 @@ function thumbSrc(r){ return (r.rest? '/rthumb/' : '/thumb/') + encodeURICompone
 function addRestBtn(d, r){
   const rb=d.querySelector('.rb'); if(!rb || rb.querySelector('.rs')) return;
   const b=document.createElement('button'); b.className='rs'; b.innerHTML='<svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter" stroke-linecap="square"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><path d="M12 6L13.5 10.5L18 12L13.5 13.5L12 18L10.5 13.5L6 12L10.5 10.5Z" fill="currentColor" stroke="none"/></svg>';
-  b.title='Restored copy ready ('+r.rest+'). Click: before / after, dust and restore controls'; b.onclick=()=>openCmp(r.name); rb.appendChild(b);
+  b.title= r.rest? 'Restored copy ready ('+r.rest+'). Click: before / after, dust and restore controls' : 'Expert controls: levels, curves, noise, sharpness'; b.onclick=()=>openCmp(r.name); rb.appendChild(b);
 }
 let cmpPos=.5, cmpData=null;
 function cmpSet(x){ cmpPos=Math.max(0,Math.min(1,x)); $('#cmpRest').style.clipPath=`inset(0 0 0 ${cmpPos*100}%)`; $('#cmpCut').style.left=(cmpPos*100)+'%' }
@@ -3829,7 +3884,7 @@ function rpResetGroup(g){ if(!RP.p) return; const r=Object.assign({},RP.p.reg); 
   // nell'elenco dei cambi: un clic toglie quel cambio
   $('#rpDiff').addEventListener('click',e=>{ const li=e.target.closest('li[data-k]'); if(!li||!RP.p) return; click(1500,.02); const k=li.dataset.k;
     if(k==='polvere') RP.p.polvere=RP.p0.polvere; else if(k==='forza') RP.p.forza=RP.p0.forza; else if(k==='tieni') RP.p.tieni=[]; else if(k==='aggiungi') RP.p.aggiungi=[];
-    else if(k==='restauro') RP.p.restauro=RP.p0.restauro; else if(k==='quanto') RP.p.quanto=RP.p0.quanto; else rpSet(k,0); rpChange() });
+    else if(k.startsWith('x:')) xpUndo(k.slice(2)); else if(k==='restauro') RP.p.restauro=RP.p0.restauro; else if(k==='quanto') RP.p.quanto=RP.p0.quanto; else rpSet(k,0); rpChange() });
 })();
 function rpRegPaint(){ const rg=(RP.p&&RP.p.reg)||{}; document.querySelectorAll('#cmpSide .rg[data-k]').forEach(row=>{ const k=row.dataset.k, v=+(rg[k]||0), rv=row.querySelector('.rv');
   row.querySelector('input[type=range]').value=v; if(document.activeElement!==rv) rv.value=rpFmt(k,v); row.classList.toggle('ch', !!v) });
@@ -3859,7 +3914,7 @@ function rpInit(name, d){
   if(!d || REST_KEY[d.orig_dir]!=='unrestored'){ side.hidden=true; return }   // (5.03) orig_dir: token del server, uguale nei due profili
   const inf=d.info||{}; const p0={polvere:'polvere' in inf, forza:1, tieni:[], aggiungi:[], restauro:'colori' in inf, quanto:1, reg:{}};
   RP.p0=JSON.parse(JSON.stringify(p0)); Object.assign(p0, d.params||{});
-  RP.p=p0; RP.name=name; RP.data={punti:d.punti||[], tenuti:[], aggiunti:[], size:d.size, info:inf, dpi:0}; side.hidden=false;
+  RP.p=p0; RP.name=name; xpInit(d); RP.data={punti:d.punti||[], tenuti:[], aggiunti:[], size:d.size, info:inf, dpi:0}; side.hidden=false;
   RP.last=null; RP.mapOn=false; $('#rpMap').classList.add('off'); $('#cmpTR').textContent='RESTORED'; rpHistPaint(null); rpPaint(); rpTry() }   // (4.80) subito istogramma e dettagli
 function rpPaint(){ const p=RP.p, D=RP.data||{}; if(!p) return;
   $('#rpDust').textContent=p.polvere?'on':'off'; $('#rpDust').classList.toggle('off', !p.polvere);
@@ -3880,6 +3935,7 @@ function rpPaint(){ const p=RP.p, D=RP.data||{}; if(!p) return;
   if(p.restauro!==q.restauro) ch.push(['restauro','auto restore '+(p.restauro?'on':'off')]);
   if(p.restauro && +p.quanto!==+q.quanto) ch.push(['quanto',`auto restore ${Math.round(q.quanto*100)}% → ${Math.round(p.quanto*100)}%`]);
   for(const [k,v] of Object.entries(p.reg||{})){ if(+v) ch.push([k,`${RP_REGN[k]||k} ${rpFmt(k,+v)}`]) }
+  xpDiff(ch);
   $('#rpDiff').innerHTML = ch.length? ch.map(([k,x])=>`<li data-k="${k}" title="Click: undo this one">${x}</li>`).join('') : '<li class="none">nothing: as SCN did it</li>';
   $('#rpApply').disabled=!RP.dirty; rpRegPaint(); rpAutoPaint(); rpSpots() }
 function rpSpots(){ const D=RP.data, svg=$('#cmpSvg'); if(!D||!D.size) return; const [W,H]=D.size; const sw=W/500, m=Math.max(W/120, 1);
@@ -3890,17 +3946,37 @@ function rpSpots(){ const D=RP.data, svg=$('#cmpSvg'); if(!D||!D.size) return; c
 function rpChange(){ RP.dirty=true; rpPaint(); clearTimeout(RP.t); RP.t=setTimeout(rpTry, 150) }   // (5.08) l'anteprima ora e' veloce: si aspetta meno
 async function rpTry(){ if(!RP.name) return; const q=++RP.seq; $('#cmpBusy').hidden=false;
   const w=Math.min(3000, Math.round(Math.max(innerWidth, innerHeight)*(devicePixelRatio||1)));
-  let r=null; try{ r=await (await fetch('/api/rest_try',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:RP.name, params:RP.p, w})})).json() }catch(_){ }
+  let r=null; try{ r=await (await fetch('/api/rest_try',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:RP.name, params:RP.p, w, esp:xpChiede()})})).json() }catch(_){ }
   if(q!==RP.seq) return; $('#cmpBusy').hidden=true;
   if(!r||!r.ok){ toast('RESTORE: '+((r&&r.error)||'not possible')); return }
+  xpArriva(r);
   RP.last=r; $('#cmpRest').src=RP.mapOn&&r.mappa? r.mappa : r.img; rpHistPaint(r.hist); RP.data={punti:r.punti, tenuti:r.tenuti, aggiunti:r.aggiunti, size:r.size, info:r.info, dpi:r.dpi};
   $('#cmpSum').textContent=r.summary||''; rpPaint() }
 $('#rpDust').onclick=()=>{ if(!RP.p) return; click(1500,.02); RP.p.polvere=!RP.p.polvere; rpChange() };
 $('#rpRest').onclick=()=>{ if(!RP.p) return; click(1500,.02); RP.p.restauro=!RP.p.restauro; rpChange() };
+
+/* (5.33) MODALITA' ESPERTO nel pannello R. RP.p.esperto = i parametri (esperto.py li ricontrolla); qui si disegnano livelli e
+   curve e si chiedono al server le cose che guardano la foto (automatici, contagocce, occhi rossi, dettaglio 1:1) */
+const XP_L0=[0,1,255,0,255], XP_C0=[[0,0],[255,255]], XP_CH=['m','r','g','b'], XP_COL={m:'#e9e7e1',r:'#e63c32',g:'#3cc85a',b:'#4678ff'};
+const XP={can:'m', pesca:'', tagli:false, dett:{x:.5,y:.5}, azione:null, hin:null, hout:null, ret:0, ai:{}, sel:-1, h:-1};
+const xpE=()=>RP.p&&RP.p.esperto, xpN=(k,d)=>{ const e=xpE(); return e&&e[k]!=null? +e[k] : d };
+const xpC=(k,v)=>{ const e=xpE(); if(!e||e[k]===v) return; e[k]=v; rpChange() };
+const xpPc=v=>Math.round(v)+'%';
+const XP_X={
+  xrum:{name:'noise',min:0,max:100,step:1,def:0,trk:'linear-gradient(90deg,#666,#ccc)',fmt:xpPc,get:()=>xpN('rumore',0),set:v=>xpC('rumore',v)},
+  xcol:{name:'colour noise',min:0,max:100,step:1,def:0,trk:'linear-gradient(90deg,#c65,#6a6,#66c)',fmt:xpPc,get:()=>xpN('rumore_col',0),set:v=>xpC('rumore_col',v)},
+  xnit:{name:'sharpness',min:0,max:200,step:1,def:0,trk:'linear-gradient(90deg,#777,#eee)',fmt:xpPc,get:()=>xpN('nitidezza',0),set:v=>xpC('nitidezza',v)},
+  xrag:{name:'radius',min:0.3,max:6,step:0.1,def:1,trk:'linear-gradient(90deg,#777,#bbb)',fmt:v=>(+v).toFixed(1)+' px',get:()=>xpN('raggio',1),set:v=>xpC('raggio',v)},
+  xsog:{name:'threshold',min:0,max:40,step:1,def:2,trk:'linear-gradient(90deg,#777,#bbb)',fmt:v=>''+Math.round(v),get:()=>xpN('soglia',2),set:v=>xpC('soglia',v)},
+  xai:{name:'AI cleaning',min:0,max:100,step:1,def:0,trk:'linear-gradient(90deg,#666,#ccc)',fmt:xpPc,get:()=>xpN('ai',0),set:v=>xpC('ai',v)},
+  xret:{name:"printing dots",min:0,max:100,step:1,def:0,trk:'linear-gradient(90deg,#666,#ccc)',fmt:xpPc,get:()=>xpN('retino',0),set:v=>xpC('retino',v)},
+  xcar:{name:'white paper',min:0,max:100,step:1,def:0,trk:'linear-gradient(90deg,#b9a77c,#fff)',fmt:xpPc,get:()=>xpN('carta',0),set:v=>xpC('carta',v)},
+  xink:{name:'darker ink',min:0,max:100,step:1,def:0,trk:'linear-gradient(90deg,#999,#000)',fmt:xpPc,get:()=>xpN('inchiostro',0),set:v=>xpC('inchiostro',v)}};
 // (4.84) forza della polvere, quanto restauro e grandezza del puntino: cursori come gli altri (doppio clic = valore di partenza)
 const RP_X={forza:{name:'strength',min:30,max:300,step:10,def:100,get:()=>RP.p? Math.round(RP.p.forza*100) : 100,set:v=>{ if(RP.p){ RP.p.forza=v/100; rpChange() } },fmt:v=>Math.round(v)+'%',trk:'linear-gradient(90deg,#555,#ccc)'},
   quanto:{name:'amount',min:0,max:100,step:5,def:100,get:()=>RP.p? Math.round(RP.p.quanto*100) : 100,set:v=>{ if(RP.p){ RP.p.quanto=v/100; rpChange() } },fmt:v=>Math.round(v)+'%',trk:'linear-gradient(90deg,#555,#ccc)'},
   addmm:{name:'speck size',min:0.2,max:3,step:0.1,def:0.6,get:()=>RP.addmm,set:v=>{ RP.addmm=v; rpXPaint() },fmt:v=>(+v).toFixed(1)+' mm',trk:'#666'}};
+Object.assign(RP_X, XP_X);
 function rpXSet(k,v){ const d=RP_X[k]; v=Math.max(d.min,Math.min(d.max,Math.round(v/d.step)*d.step)); d.set(Math.round(v*100)/100) }
 function rpXPaint(){ for(const k in RP_X){ const row=document.querySelector(`#cmpSide .rx[data-x="${k}"]`); if(!row) continue; const d=RP_X[k], v=d.get(), rv=row.querySelector('.rv');
   row.querySelector('input[type=range]').value=v; if(document.activeElement!==rv) rv.value=d.fmt(v); row.classList.toggle('ch', Math.abs(v-d.def)>1e-6) } }
@@ -3918,11 +3994,11 @@ function rpXPaint(){ for(const k in RP_X){ const row=document.querySelector(`#cm
     else if(e.key==='ArrowUp'||e.key==='ArrowDown'){ rpXSet(k,d.get()+(e.key==='ArrowUp'?1:-1)*d.step*(e.shiftKey?10:1)); e.preventDefault(); setTimeout(()=>rv.select(),0) }
     e.stopPropagation() });
   rv.addEventListener('blur',()=>{ const v=parseFloat(rv.value.replace(',','.')); if(!isNaN(v) && Math.abs(v-d.get())>1e-6) rpXSet(k,v); else rpXPaint() }) } })();
-$('#rpTool').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; click(1500,.02); RP.tool=b.dataset.t;
+$('#rpTool').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; click(1500,.02); xpPesca(''); RP.tool=b.dataset.t;
   $('#cmpView').classList.toggle('tool', !!RP.tool); if(RP.tool){ $('#cmpView').classList.add('spots'); $('#cmpSpots').textContent='HIDE SPOTS'; cmpModeSet('after') } else cmpModeSet('compare'); rpPaint() };
 $('#rpMap').onclick=()=>{ RP.mapOn=!RP.mapOn; click(1500,.02); $('#rpMap').classList.toggle('off',!RP.mapOn); $('#cmpTR').textContent=RP.mapOn?'WHERE IT CHANGED':'RESTORED';
   if(RP.last){ $('#cmpRest').src=RP.mapOn&&RP.last.mappa? RP.last.mappa : RP.last.img } else rpTry() };
-$('#rpReset').onclick=()=>{ if(!RP.p0) return; click(1500,.02); RP.p=JSON.parse(JSON.stringify(RP.p0)); rpChange() };
+$('#rpReset').onclick=()=>{ if(!RP.p0) return; click(1500,.02); RP.p=JSON.parse(JSON.stringify(RP.p0)); xpNuovo(); rpChange() };
 async function rpApplyNow(){ if(!RP.name||!RP.dirty) return false; clunk(); $('#rpApply').disabled=true; $('#cmpBusy').hidden=false;   // (5.02) anche dalla domanda di chiusura
   let r=null; try{ r=await (await fetch('/api/rest_apply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:RP.name, params:RP.p})})).json() }catch(_){ }
   $('#cmpBusy').hidden=true;
@@ -3953,7 +4029,7 @@ $('#cmpView').addEventListener('wheel', e=>{ if(!$('#cmp').classList.contains('o
   const tx=m.e+px*(z0-z), ty=m.f+py*(z0-z); RP.z=z; cw.style.transform = z===1? '' : `translate(${tx}px,${ty}px) scale(${z})` }, {passive:false});
 $('#cmpX').onclick=closeCmp;
 $('#cmp').addEventListener('click',e=>{ if(e.target.id==='cmp') closeCmp() });
-$('#cmpView').addEventListener('mousemove',e=>{ if(RP.tool||cmpMode!=='compare') return; const b=$('#cmpW').getBoundingClientRect(); if(b.width) cmpSet((e.clientX-b.left)/b.width) });
+$('#cmpView').addEventListener('mousemove',e=>{ if(RP.tool||XP.pesca||cmpMode!=='compare') return; const b=$('#cmpW').getBoundingClientRect(); if(b.width) cmpSet((e.clientX-b.left)/b.width) });
 $('#cmpView').addEventListener('touchmove',e=>{ if(cmpMode!=='compare') return; const b=$('#cmpW').getBoundingClientRect(); if(b.width&&e.touches[0]) cmpSet((e.touches[0].clientX-b.left)/b.width) },{passive:true});
 // (5.08) BEFORE / AFTER / COMPARE: solo l'originale, solo la restaurata, o le due divise dalla linea che segue il mouse
 let cmpMode='compare';
@@ -3965,6 +4041,110 @@ $('#cmpMode').addEventListener('click', e=>{ e.stopPropagation(); const b=e.targ
 $('#cmpMode').addEventListener('mousemove', e=>e.stopPropagation());
 $('#cmpFlip').onclick=()=>{ if(cmpMode==='compare') cmpSet(cmpPos>.5?0:1); else cmpModeSet(cmpMode==='before'?'after':'before') };
 $('#cmpSpots').onclick=()=>{ const on=$('#cmpView').classList.toggle('spots'); $('#cmpSpots').textContent=on?'HIDE SPOTS':'SHOW SPOTS' };
+const xpOn=()=>!!(S.settings&&S.settings.esperto==='on');
+const xpVuoto=()=>({tipo:'', rumore:0, rumore_col:0, ai:0, nitidezza:0, raggio:1, soglia:2, retino:0, carta:0, inchiostro:0, occhi:[],
+  livelli:Object.fromEntries(XP_CH.map(c=>[c,XP_L0.slice()])), curve:Object.fromEntries(XP_CH.map(c=>[c,XP_C0.map(p=>p.slice())]))});
+function xpNuovo(){ if(!RP.p) return; if(xpOn()||RP.p.esperto){ const t=RP.p.esperto&&RP.p.esperto.tipo; RP.p.esperto=Object.assign(xpVuoto(),{tipo:t||''}) } }
+function xpInit(d){ const v=RP.p.esperto; Object.assign(XP,{can:'m',tagli:false,dett:{x:.5,y:.5},azione:null,hin:null,hout:null,sel:-1,h:-1,film:!!d.film}); xpPesca(''); $('#xpClip').classList.add('off'); $('#xpDetI').removeAttribute('src');
+  if(v){ RP.p.esperto=Object.assign(xpVuoto(), v) } else if(xpOn()) RP.p.esperto=xpVuoto(); if(xpOn()) xpAiStato(); xpPaint() }
+let xpPrima=null;
+function xpPaintOn(){ const on=xpOn(); document.body.classList.toggle('esperto', on); if(xpPrima===on) return; const nuovo=xpPrima!==null; xpPrima=on; if(!nuovo) return;
+  document.querySelectorAll('.card[data-n]').forEach(d=>{ const r=cardData(d.dataset.n); if(!r) return; const b=d.querySelector('.rb .rs'); if(on && !b) addRestBtn(d,r); else if(!on && b && !r.rest) b.remove() });
+  if(RP.name&&on&&!RP.p.esperto){ RP.p.esperto=xpVuoto(); xpAiStato(); rpTry() } }
+function xpChiede(){ if(!xpE()||!xpOn()) return null; const b=$('#xpDet'), f=devicePixelRatio>1.5? 1.5 : 1, a=XP.azione; XP.azione=null; XP.inviata=a;
+  return Object.assign({tagli:XP.tagli}, b.offsetWidth? {dett:{x:XP.dett.x,y:XP.dett.y,w:Math.round(b.clientWidth*f),h:Math.round(b.clientHeight*f)}} : {}, a||{}) }
+function xpArriva(r){ const e=r.params&&r.params.esperto; if(!e||!xpE()) return; const mio=xpE();
+  if(XP.inviata){ mio.livelli=e.livelli; mio.occhi=e.occhi; XP.inviata=null; const m=r.msg;
+    if(m&&m[0]==='red_found') toast(m[1]? (m[1]===1? '1 RED PUPIL CORRECTED' : m[1]+' RED PUPILS CORRECTED') : m[2]? 'NO RED EYES IN THIS PHOTO' : 'NO FACE FOUND · USE BY HAND'); else if(m) toast('NO RED PUPIL THERE · CLICK IN THE MIDDLE OF IT') }
+  if(!mio.tipo) mio.tipo=e.tipo; XP.hin=r.hist_in; XP.hout=r.hist_out; XP.ret=r.retino||0;
+  if(r.dett){ const i=$('#xpDetI'); i.style.maxWidth='none'; i.onload=()=>{ i.style.width=(i.naturalWidth/(devicePixelRatio>1.5?1.5:1))+'px' }; i.src=r.dett }
+  xpPaint() }
+function xpFa(a){ if(!xpE()) return; click(1500,.02); XP.azione=a; RP.dirty=true; clearTimeout(RP.t); rpTry() }
+function xpPesca(a){ XP.pesca=a; const v=$('#cmpView'); if(!v) return; v.classList.toggle('pesca', !!a); $('#xpPick').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.a===a));
+  $('#xpDetP button').classList.toggle('on', a==='dett'); $('#xpEye').classList.toggle('on', a==='occhio'); if(a){ RP.tool=''; v.classList.remove('tool'); $('#rpTool').querySelectorAll('button').forEach(b=>b.classList.toggle('on', !b.dataset.t)); cmpModeSet('after') } }
+function xpPaint(){ const e=xpE(); if(!e) return; document.querySelectorAll('.xch button').forEach(b=>b.classList.toggle('on', b.dataset.c===XP.can)); const L=e.livelli[XP.can];
+  $('#xpLevN').querySelectorAll('input').forEach(i=>{ if(document.activeElement!==i) i.value= i.dataset.i==='1'? (+L[1]).toFixed(2) : Math.round(L[+i.dataset.i]) });
+  $('#xpLevR').classList.toggle('off', XP_CH.every(c=>''+e.livelli[c]===''+XP_L0)); $('#xpCurR').classList.toggle('off', XP_CH.every(c=>''+e.curve[c]===''+XP_C0));
+  $('#xpTipo').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.t===e.tipo)); document.querySelectorAll('.xt').forEach(x=>x.classList.toggle('on', x.dataset.t===e.tipo));
+  $('#xpEyeT').textContent = e.occhi.length? (e.occhi.length===1? '1 red pupil corrected' : e.occhi.length+' red pupils corrected') : 'red eyes: nothing corrected yet';
+  $('#xpRetT').textContent = !e.retino? 'printing dots: those of magazines, books and postcards' : XP.ret? `dots every ${XP.ret.toFixed(1)} pixels: removed` : 'no printing dots in this photo: nothing changes';
+  xpLev(); xpCur() }
+function xpIsto(g, h, W, H, c, al){ if(!h) return; const ks= c==='m'? ['r','g','b'] : [c]; const all=ks.flatMap(k=>h[k].slice(1,-1)).sort((a,b)=>a-b), mx=Math.max(1, all[Math.floor(all.length*.995)]||1);
+  g.save(); g.globalCompositeOperation= c==='m'? 'lighter' : 'source-over'; g.globalAlpha=al;
+  for(const k of ks){ const a=h[k], n=a.length; g.fillStyle=XP_COL[k]; g.beginPath(); g.moveTo(0,H); a.forEach((v,i)=>g.lineTo(i/(n-1)*W, H-Math.min(1,v/mx)*H*.94)); g.lineTo(W,H); g.closePath(); g.fill() } g.restore() }
+/* livelli: maniglie sopra = entrata (nero, mezzi toni, bianco), sotto = uscita */
+const xpGx=L=>L[0]+(L[2]-L[0])*Math.pow(.5,L[1]), XP_M=14, XP_HH=126;
+function xpLev(){ const e=xpE(), cv=$('#xpLev'); if(!e||!cv.offsetWidth) return; const g=cv.getContext('2d'), W=cv.width, L=e.livelli[XP.can], w=W-2*XP_M, X=v=>XP_M+v/255*w; g.clearRect(0,0,W,cv.height);
+  g.save(); g.translate(XP_M,0); xpIsto(g, XP.hin, w, XP_HH, XP.can, .8); g.restore(); g.fillStyle='rgba(0,0,0,.45)'; g.fillRect(XP_M,0,X(L[0])-XP_M,XP_HH); g.fillRect(X(L[2]),0,W-XP_M-X(L[2]),XP_HH);
+  const m=(x,y,f,on)=>{ g.beginPath(); g.moveTo(x,y); g.lineTo(x+11,y+20); g.lineTo(x-11,y+20); g.closePath(); g.fillStyle=f; g.fill(); g.lineWidth=2.5; g.strokeStyle= on? '#e6332a' : '#f4f2ec'; g.stroke() };
+  g.strokeStyle='rgba(255,255,255,.55)'; g.lineWidth=1.5; for(const v of [L[0],xpGx(L),L[2]]){ g.beginPath(); g.moveTo(X(v),0); g.lineTo(X(v),XP_HH); g.stroke() }
+  m(X(L[0]),XP_HH,'#000',XP.h===0); m(X(xpGx(L)),XP_HH,'#8a8a86',XP.h===1); m(X(L[2]),XP_HH,'#fff',XP.h===2);
+  const q=g.createLinearGradient(XP_M,0,W-XP_M,0); q.addColorStop(0,'#000'); q.addColorStop(1, XP.can==='m'? '#fff' : XP_COL[XP.can]); g.fillStyle=q; g.fillRect(XP_M,154,w,12); m(X(L[3]),166,'#000',XP.h===3); m(X(L[4]),166,'#fff',XP.h===4) }
+function xpLevSet(i,v){ const e=xpE(); if(!e||!isFinite(v)) return; const L=e.livelli[XP.can].slice(); if(i===0) L[0]=Math.max(0,Math.min(L[2]-2,v)); else if(i===2) L[2]=Math.min(255,Math.max(L[0]+2,v)); else if(i===1) L[1]=Math.max(.1,Math.min(9.99,v)); else L[i]=Math.max(0,Math.min(255,v));
+  L[i]= i===1? Math.round(L[i]*100)/100 : Math.round(L[i]); if(''+L===''+e.livelli[XP.can]) return; e.livelli[XP.can]=L; xpPaint(); rpChange() }
+(function(){ const cv=$('#xpLev'), P=ev=>{ const b=cv.getBoundingClientRect(); return [(ev.clientX-b.left)*cv.width/b.width, (ev.clientY-b.top)*cv.height/b.height] }, V=x=>(x-XP_M)/(cv.width-2*XP_M)*255;
+  const presa=(x,y)=>{ const L=xpE().livelli[XP.can], v=V(x), c= y>150? [[3,L[3]],[4,L[4]]] : [[0,L[0]],[1,xpGx(L)],[2,L[2]]]; let b=c[0]; for(const k of c) if(Math.abs(k[1]-v)<Math.abs(b[1]-v) || (Math.abs(k[1]-v)===Math.abs(b[1]-v) && v>k[1])) b=k; return b[0] };
+  const muovi=(i,x)=>{ const L=xpE().livelli[XP.can], v=V(x); if(i===1){ const t=Math.max(.001,Math.min(.999,(v-L[0])/(L[2]-L[0]))); xpLevSet(1, Math.log(t)/Math.log(.5)) } else xpLevSet(i,v) };
+  let g=-1; cv.addEventListener('pointerdown',ev=>{ if(ev.button||!xpE()) return; const [x,y]=P(ev); g=XP.h=presa(x,y); cv.setPointerCapture(ev.pointerId); muovi(g,x); xpLev() });
+  cv.addEventListener('pointermove',ev=>{ if(g>=0) muovi(g,P(ev)[0]) }); const via=()=>{ g=-1 }; cv.addEventListener('pointerup',via); cv.addEventListener('pointercancel',via);
+  cv.addEventListener('dblclick',ev=>{ if(!xpE()) return; const i=presa(...P(ev)); xpLevSet(i,XP_L0[i]) });
+  cv.addEventListener('keydown',ev=>{ const k={ArrowLeft:-1,ArrowRight:1}[ev.key]; if(!k||!xpE()) return; ev.preventDefault(); ev.stopPropagation(); const i=XP.h<0? 0 : XP.h, L=xpE().livelli[XP.can]; xpLevSet(i, L[i]+k*(i===1? .01 : 1)*(ev.shiftKey?10:1)) });
+  $('#xpLevN').querySelectorAll('input').forEach(i=>{ const n=+i.dataset.i; i.addEventListener('focus',()=>i.select()); const metti=()=>{ xpLevSet(n, parseFloat(i.value.replace(',','.'))) };
+    i.addEventListener('keydown',ev=>{ ev.stopPropagation(); if(ev.key==='Enter'){ metti(); i.blur() } else if(ev.key==='Escape') i.blur(); else if(ev.key==='ArrowUp'||ev.key==='ArrowDown'){ ev.preventDefault(); const L=xpE().livelli[XP.can]; xpLevSet(n, L[n]+(ev.key==='ArrowUp'?1:-1)*(n===1? .01 : 1)*(ev.shiftKey?10:1)); const q=xpE().livelli[XP.can][n]; i.value= n===1? q.toFixed(2) : q; i.select() } });
+    i.addEventListener('blur',()=>{ metti(); xpPaint() }) }) })();
+/* curve: la stessa cubica monotona di esperto.py */
+function xpCurva(p){ const n=p.length, X=p.map(q=>q[0]), Y=p.map(q=>q[1]); if(n===2) return x=> x<=X[0]? Y[0] : x>=X[1]? Y[1] : Y[0]+(Y[1]-Y[0])*(x-X[0])/(X[1]-X[0]);
+  const h=[],d=[],m=Array(n).fill(0); for(let i=0;i<n-1;i++){ h[i]=X[i+1]-X[i]; d[i]=(Y[i+1]-Y[i])/h[i] } for(let i=1;i<n-1;i++) if(d[i-1]*d[i]>0){ const a=2*h[i]+h[i-1], b=h[i]+2*h[i-1]; m[i]=(a+b)/(a/d[i-1]+b/d[i]) }
+  const c=(h0,h1,d0,d1)=>{ const v=((2*h0+h1)*d0-h0*d1)/(h0+h1); return v*d0<=0? 0 : d0*d1<0&&Math.abs(v)>3*Math.abs(d0)? 3*d0 : v }; m[0]=c(h[0],h[1],d[0],d[1]); m[n-1]=c(h[n-2],h[n-3],d[n-2],d[n-3]);
+  return x=>{ x=Math.max(X[0],Math.min(X[n-1],x)); let i=0; while(i<n-2&&x>=X[i+1]) i++; const t=(x-X[i])/h[i], t2=t*t, t3=t2*t; return Math.max(0,Math.min(255,(2*t3-3*t2+1)*Y[i]+(t3-2*t2+t)*h[i]*m[i]+(3*t2-2*t3)*Y[i+1]+(t3-t2)*h[i]*m[i+1])) } }
+function xpCur(){ const e=xpE(), cv=$('#xpCur'); if(!e||!cv.offsetWidth) return; const g=cv.getContext('2d'), M=XP_M, W=cv.width-2*M, H=cv.height-2*M, X=v=>M+v/255*W, Y=v=>M+H-v/255*H; g.clearRect(0,0,cv.width,cv.height);
+  g.save(); g.translate(M,M); xpIsto(g, XP.hin, W, H, XP.can, .22); g.restore(); g.strokeStyle='rgba(255,255,255,.16)'; g.lineWidth=1; for(let i=0;i<=4;i++){ g.beginPath(); g.moveTo(M+W*i/4,M); g.lineTo(M+W*i/4,M+H); g.moveTo(M,M+H*i/4); g.lineTo(M+W,M+H*i/4); g.stroke() }
+  g.strokeStyle='rgba(255,255,255,.3)'; g.setLineDash([6,6]); g.beginPath(); g.moveTo(M,M+H); g.lineTo(M+W,M); g.stroke(); g.setLineDash([]);
+  for(const c of XP_CH.filter(c=>c!==XP.can&&''+e.curve[c]!==''+XP_C0).concat(XP.can)){ const f=xpCurva(e.curve[c]); g.strokeStyle=XP_COL[c]; g.globalAlpha= c===XP.can? 1 : .4; g.lineWidth= c===XP.can? 3.5 : 2; g.beginPath(); for(let i=0;i<=255;i+=1.5) g[i?'lineTo':'moveTo'](X(i),Y(f(i))); g.stroke() } g.globalAlpha=1;
+  e.curve[XP.can].forEach((p,i)=>{ g.fillStyle= i===XP.sel? '#e6332a' : '#f4f2ec'; g.fillRect(X(p[0])-8,Y(p[1])-8,16,16); g.strokeStyle='#000'; g.lineWidth=2; g.strokeRect(X(p[0])-8,Y(p[1])-8,16,16) }) }
+(function(){ const cv=$('#xpCur'), P=ev=>{ const b=cv.getBoundingClientRect(), M=XP_M; return [((ev.clientX-b.left)*cv.width/b.width-M)/(cv.width-2*M)*255, 255-((ev.clientY-b.top)*cv.height/b.height-M)/(cv.height-2*M)*255] }, F=v=>Math.round(Math.max(0,Math.min(255,v)));
+  const vicino=(x,y)=>{ let b=-1,bd=13; xpE().curve[XP.can].forEach((p,i)=>{ const d=Math.hypot(p[0]-x,(p[1]-y)*.77); if(d<bd){ bd=d; b=i } }); return b };
+  const sposta=(i,x,y)=>{ const c=xpE().curve[XP.can], lo= i? c[i-1][0]+2 : 0, hi= i<c.length-1? c[i+1][0]-2 : 255, q=[F(Math.max(lo,Math.min(hi,x))),F(y)]; if(''+q===''+c[i]) return; c[i]=q; xpPaint(); rpChange() };
+  let g=false, t0=0, i0=-1; cv.addEventListener('pointerdown',ev=>{ if(ev.button||!xpE()) return; const [x,y]=P(ev), c=xpE().curve[XP.can]; let i=vicino(x,y);
+    if(i>=0 && i===i0 && Date.now()-t0<380){ if(c.length>2&&i>0&&i<c.length-1){ c.splice(i,1); XP.sel=-1 } else sposta(i, i? 255 : 0, i? 255 : 0); t0=0; xpPaint(); rpChange(); return }
+    if(i<0){ if(c.length>=16) return; const q=[F(x),F(y)]; i=c.findIndex(p=>p[0]>q[0]); if(i<0) i=c.length; if(c.some(p=>Math.abs(p[0]-q[0])<2)) return; c.splice(i,0,q); rpChange(); t0=0 } else t0=Date.now();
+    i0=i; XP.sel=i; g=true; cv.setPointerCapture(ev.pointerId); xpPaint() });
+  cv.addEventListener('pointermove',ev=>{ if(g){ const q=P(ev); sposta(XP.sel,q[0],q[1]) } }); const via=()=>{ g=false }; cv.addEventListener('pointerup',via); cv.addEventListener('pointercancel',via);
+  cv.addEventListener('keydown',ev=>{ const k={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[ev.key]; if(!xpE()||XP.sel<0) return; const c=xpE().curve[XP.can], p=c[XP.sel]; if(!p) return;
+    if(k){ ev.preventDefault(); ev.stopPropagation(); const n=ev.shiftKey?10:1; sposta(XP.sel,p[0]+k[0]*n,p[1]+k[1]*n) } else if((ev.key==='Delete'||ev.key==='Backspace')&&XP.sel>0&&XP.sel<c.length-1){ ev.preventDefault(); ev.stopPropagation(); c.splice(XP.sel,1); XP.sel=-1; xpPaint(); rpChange() } }) })();
+document.querySelectorAll('.xch').forEach(s=>s.onclick=e=>{ const b=e.target.closest('button'); if(!b) return; click(1500,.02); XP.can=b.dataset.c; XP.sel=-1; XP.h=-1; xpPaint() });
+$('#xpLevR').onclick=()=>{ if(!xpE()) return; click(900,.02); xpUndo('livelli'); rpChange() }; $('#xpCurR').onclick=()=>{ if(!xpE()) return; click(900,.02); xpUndo('curve'); rpChange() };
+$('#xpClip').onclick=()=>{ if(!xpE()) return; click(1500,.02); XP.tagli=!XP.tagli; $('#xpClip').classList.toggle('off', !XP.tagli); if(XP.tagli) cmpModeSet('after'); rpTry() };
+$('#xpCurP').onclick=e=>{ const b=e.target.closest('button'); if(!b||!xpE()) return; click(1500,.02); xpE().curve[XP.can]=({s1:[[0,0],[64,54],[192,202],[255,255]],s2:[[0,0],[64,42],[192,214],[255,255]],su:[[0,0],[118,148],[255,255]],giu:[[0,0],[138,108],[255,255]]})[b.dataset.p]; XP.sel=-1; xpPaint(); rpChange() };
+$('#xpPick').onclick=$('#xpDetP').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; click(1500,.02); xpPesca(XP.pesca===b.dataset.a? '' : b.dataset.a) };
+$('#xpEye').onclick=()=>{ click(1500,.02); xpPesca(XP.pesca==='occhio'? '' : 'occhio') };
+$('#cmpSide').addEventListener('click',e=>{ const b=e.target.closest('[data-az]'); if(b) xpFa({azione:b.dataset.az}) });
+$('#xpTipo').onclick=e=>{ const b=e.target.closest('button'); if(!b||!xpE()) return; click(1500,.02); if(XP.pesca==='occhio') xpPesca(''); xpE().tipo=b.dataset.t; xpPaint() };
+$('#cmpView').addEventListener('click',e=>{ if(!XP.pesca||!xpE()||e.target.closest('.cmode')) return; const b=$('#cmpW').getBoundingClientRect(); if(!b.width) return; const x=(e.clientX-b.left)/b.width, y=(e.clientY-b.top)/b.height; if(x<0||y<0||x>1||y>1) return;
+  if(XP.pesca==='dett'){ XP.dett={x,y}; xpPesca(''); click(1500,.02); rpTry() } else { const a=XP.pesca; if(a!=='occhio') xpPesca(''); xpFa({azione:a,x,y}) } });
+(function(){ const d=$('#xpDet'), im=$('#xpDetI'); let g=null; d.addEventListener('pointerdown',e=>{ if(e.button||!RP.data||!RP.data.size) return; e.preventDefault(); g=[e.clientX,e.clientY]; d.setPointerCapture(e.pointerId) });
+  d.addEventListener('pointermove',e=>{ if(g) im.style.transform=`translate(calc(-50% + ${e.clientX-g[0]}px),calc(-50% + ${e.clientY-g[1]}px))` });
+  const via=e=>{ if(!g) return; const [W,H]=RP.data.size, f=devicePixelRatio>1.5?1.5:1; XP.dett={x:Math.max(0,Math.min(1,XP.dett.x-(e.clientX-g[0])*f/W)),y:Math.max(0,Math.min(1,XP.dett.y-(e.clientY-g[1])*f/H))}; g=null; im.addEventListener('load',()=>{ im.style.transform='' },{once:true}); rpTry() };
+  d.addEventListener('pointerup',via); d.addEventListener('pointercancel',via) })();
+// quando si riapre una sezione i grafici si ridisegnano (chiusi non hanno misura)
+new ResizeObserver(()=>xpPaint()).observe($('#xpLev')); new ResizeObserver(()=>xpPaint()).observe($('#xpCur'));
+const XP_N={livelli:'levels',curve:'curves',rumore:'noise',rumore_col:'colour noise',ai:'AI cleaning',nitidezza:'sharpness',retino:"printing dots",carta:'white paper',inchiostro:'darker ink',occhi:'red eyes'};
+function xpDiff(ch){ const e=xpE(); if(!e) return; const v=xpVuoto(); for(const k in XP_N) if(JSON.stringify(e[k])!==JSON.stringify(v[k])) ch.push(['x:'+k, typeof e[k]==='number'? `${XP_N[k]} ${Math.round(e[k])}%` : XP_N[k]]) }
+function xpUndo(k){ const e=xpE(); if(!e) return; e[k]=xpVuoto()[k]; XP.sel=-1; xpPaint() }
+/* rumore con la rete: modello da scaricare, tempo, fatta */
+const xpRete=(azione)=>fetch('/api/esperto_rete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:RP.name,azione})}).then(r=>r.json()).catch(()=>null);
+async function xpAiStato(){ if(!RP.name||!xpOn()) return; const n=RP.name, j=await xpRete('stato'); if(j&&RP.name===n){ XP.ai=j; xpAiPaint() } }
+const xpMin=s=>s<90? 'less than 2 minutes' : `about ${Math.round(s/60)} minutes`;
+function xpAiPaint(){ const j=XP.ai||{}, st=j.stato||{}, qui=st.nome&&st.nome===RP.name, L=(MDL&&MDL.lavoro)||{}; $('#xpAiR').hidden=!j.fatta; const T=$('#xpAiT'), B=$('#xpAiB'); B.disabled=false; B.hidden=false;
+  if(qui){ T.textContent= st.totale? `cleaning: ${Math.round(st.fatti/st.totale*100)}% · ${xpMin(st.secondi)} left` : 'cleaning: starting…'; B.textContent='stop' }
+  else if(st.nome){ T.textContent='another photo is being cleaned'; B.textContent='clean with AI'; B.disabled=true }
+  else if(!j.modello){ const giu=L.id==='rumore'||(L.coda||[]).includes('rumore'); T.textContent= giu? 'downloading the model…' : 'needs the SCUNet model: 77 MB, downloaded once'; B.textContent='download the model'; B.disabled=giu }
+  else if(j.fatta){ T.textContent='cleaned with AI: choose how much with the slider'; B.hidden=true }
+  else { T.textContent=`this photo is ${j.mpx} megapixels: it can take from ${Math.max(1,Math.round(j.mpx*8/60))} to ${Math.max(2,Math.round(j.mpx*45/60))} minutes, you can go on working`; B.textContent='clean with AI' } }
+function xpAiMsg(st){ const mia=st.nome===RP.name; if(st.finito){ if(st.errore&&st.errore!=='stopped') toast('AI CLEANING: '+st.errore); else if(!st.errore) toast('AI CLEANING READY · '+st.nome);
+    if(mia&&!st.errore&&xpE()){ if(!xpE().ai) xpE().ai=80; rpChange() } xpAiStato(); return } if(XP.ai) XP.ai.stato=st; xpAiPaint() }
+$('#xpAiB').onclick=async()=>{ if(!RP.name) return; click(1500,.02); const j=XP.ai||{}, st=j.stato||{};
+  if(st.nome===RP.name) await xpRete('ferma'); else if(!j.modello){ await mdlApi('scarica',{id:'rumore'}); await mdlLoad() } else { const r=await xpRete('via'); if(r&&!r.ok) toast(r.error||'ERROR') } xpAiStato() };
 // tasto AI: mentre il modello rifa' l'analisi il tasto resta acceso
 // (4.73) icona di READ: 'Abc' scritto in Yellowtail (Astigmatic, Apache License 2.0), convertito in tracciato
 const ABC_ICON='<svg class="bi abc" viewBox="0 0 28.5 22" fill="currentColor"><g transform="translate(1.00 17.60) scale(0.00977 -0.00977)" fill="currentColor" stroke="none"><path transform="translate(0.0 0)" d="M1397 1403Q1428 1472 1441 1472H1446Q1461 1472 1507.0 1440.0Q1553 1408 1553 1380Q1553 1341 1297.0 776.0Q1041 211 1003.5 142.5Q966 74 952.0 51.0Q938 28 914 0Q871 -53 807 -53Q781 -53 761.0 -59.5Q741 -66 737 -66Q705 -66 705 -51Q705 -48 713.5 -26.5Q722 -5 942 459Q707 468 529 473Q358 258 219 23Q202 -10 187.0 -23.5Q172 -37 146.0 -37.0Q120 -37 90.0 -10.5Q60 16 60 51Q60 151 318 479Q197 479 164.5 473.0Q132 467 123 467Q96 467 96.0 512.5Q96 558 149.5 592.5Q203 627 293 627Q300 627 318 628Q380 631 445 633Q663 889 901.0 1108.0Q1139 1327 1313 1415Q1341 1429 1357.5 1428.5Q1374 1428 1397 1403ZM1327 1262Q962 985 660 633Q837 629 1018 618Q1200 1001 1327 1262Z"/><path transform="translate(1203.0 0)" d="M885 1427Q674 1110 474 764Q520 788 577.5 798.5Q635 809 658.5 809.0Q682 809 699.0 807.5Q716 806 742.5 796.5Q769 787 788 770Q834 729 834.0 654.0Q834 579 793.5 489.5Q753 400 683.5 310.0Q614 220 531.5 142.5Q449 65 354.0 16.0Q259 -33 177 -33Q139 -33 89.5 16.0Q40 65 40.0 145.0Q40 225 109.0 393.0Q178 561 276.5 734.5Q375 908 477.5 1073.0Q580 1238 652.0 1343.0Q724 1448 740.0 1464.0Q756 1480 798.5 1491.0Q841 1502 872.0 1501.5Q903 1501 903 1473Q903 1455 885 1427ZM615 467Q656 539 656.0 598.0Q656 657 618.5 657.0Q581 657 503.5 624.5Q426 592 415.0 592.0Q404 592 386 610Q191 259 191 162Q191 117 220 117Q289 117 419.0 232.5Q549 348 615 467Z"/><path transform="translate(1966.0 0)" d="M847 314Q867 314 867.0 268.5Q867 223 822.5 170.5Q778 118 712.0 81.5Q646 45 571 18Q422 -37 317.5 -37.0Q213 -37 129.0 31.5Q45 100 45.0 210.5Q45 321 100.0 431.5Q155 542 241.5 625.5Q328 709 442.5 761.0Q557 813 669 813Q723 813 766.0 782.0Q809 751 809.0 697.0Q809 643 755.5 567.5Q702 492 647 492Q583 492 583 553Q583 569 613.0 610.0Q643 651 643.0 665.5Q643 680 632 680Q577 680 514.0 642.0Q451 604 399.5 562.0Q348 520 302 468Q202 355 202 233Q202 184 233.5 148.5Q265 113 339.5 113.0Q414 113 489.0 130.5Q564 148 612.5 168.5Q661 189 712.5 222.0Q764 255 779.0 267.5Q794 280 814.0 297.0Q834 314 847 314Z"/></g></svg>';
