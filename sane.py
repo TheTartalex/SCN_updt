@@ -13,7 +13,7 @@ Come si usa nell'app:
   - la scansione passa da scanimage.exe in un processo separato (come il ponte TWAIN): se un driver si pianta
     l'app non si blocca.
 SANE e' GPL: i sorgenti sono su sane-project.org e su MSYS2 (vedi LICENZE)."""
-import os, re, io, sys, json, time, shutil, tarfile, subprocess, threading, traceback, urllib.request
+import os, re, io, sys, json, time, shutil, hashlib, tarfile, subprocess, threading, traceback, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DIR = os.path.join(HERE, 'sane')
@@ -117,7 +117,8 @@ def _parse_db(raw):
             name = (sec.get('NAME') or [''])[0]
             if not name: continue
             pk[name] = {'file': (sec.get('FILENAME') or [''])[0], 'deps': [_strip_ver(d) for d in sec.get('DEPENDS', [])],
-                        'version': (sec.get('VERSION') or [''])[0]}
+                        'version': (sec.get('VERSION') or [''])[0], 'sha256': (sec.get('SHA256SUM') or [''])[0].lower(),
+                        'size': int((sec.get('CSIZE') or ['0'])[0] or 0)}
             for p in sec.get('PROVIDES', []): prov.setdefault(_strip_ver(p), name)
     return pk, prov
 
@@ -188,7 +189,12 @@ def ensure(logf=log, force=False):
             stage = os.path.join(tmp, 'stage')
             for i, n in enumerate(names, 1):
                 STATE['detail'] = f'downloading SANE {i}/{len(names)}…'
-                raw = _decompress(_get(MIRROR + pk[n]['file'], timeout=300))
+                blob = _get(MIRROR + pk[n]['file'], timeout=300)
+                # (5.31) il pacchetto deve essere quello descritto dall'indice di MSYS2: misura e impronta SHA-256
+                if pk[n].get('size') and len(blob) != pk[n]['size']: raise RuntimeError(f'{n}: download incomplete')
+                if not pk[n].get('sha256') or hashlib.sha256(blob).hexdigest() != pk[n]['sha256']:
+                    raise RuntimeError(f'{n}: the downloaded package does not match the MSYS2 index (SHA-256)')
+                raw = _decompress(blob)
                 with tarfile.open(fileobj=io.BytesIO(raw), mode='r:') as t:
                     for m in t:
                         nm = m.name.replace('\\', '/')

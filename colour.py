@@ -206,6 +206,48 @@ def jpeg_with_icc(buf, icc):
     return buf[:2] + seg + buf[2:]
 
 
+def jpeg_set_dpi(buf, dpi):
+    """(5.31) scrive i dpi nell'intestazione JFIF (cv2 la lascia a 0): il JPG dice a che risoluzione e' stato scansionato."""
+    buf = bytearray(buf)
+    try:
+        d = int(round(float(dpi)))
+        if 0 < d < 65536 and buf[:4] == b'\xff\xd8\xff\xe0' and buf[6:11] == b'JFIF\0':
+            buf[13] = 1; buf[14:16] = struct.pack('>H', d); buf[16:18] = struct.pack('>H', d)
+    except Exception:
+        pass
+    return bytes(buf)
+
+
+def read_icc(path):
+    """(5.31) il profilo ICC che c'e' gia' nel file (JPEG: segmenti APP2 ICC_PROFILE; TIFF: tag 34675) -> bytes o None.
+    Letto dai byte, senza Pillow (non apre tutti i TIFF a 48 bit)."""
+    try:
+        with open(path, 'rb') as fh: data = fh.read()
+    except OSError:
+        return None
+    try:
+        if data[:2] == b'\xff\xd8':
+            parts, i = {}, 2
+            while i + 4 <= len(data) and data[i] == 0xFF:
+                mk = data[i + 1]
+                if mk in (0xD9, 0xDA): break
+                ln = struct.unpack('>H', data[i + 2:i + 4])[0]
+                seg = data[i + 4:i + 2 + ln]
+                if mk == 0xE2 and seg[:12] == b'ICC_PROFILE\0': parts[seg[12]] = seg[14:]
+                i += 2 + ln
+            return b''.join(parts[k] for k in sorted(parts)) or None
+        if data[:2] in (b'II', b'MM'):
+            e = '<' if data[:2] == b'II' else '>'
+            ifd = struct.unpack(e + 'I', data[4:8])[0]
+            n = struct.unpack(e + 'H', data[ifd:ifd + 2])[0]
+            for k in range(n):
+                t, typ, cnt, off = struct.unpack(e + 'HHII', data[ifd + 2 + 12 * k: ifd + 14 + 12 * k])
+                if t == 34675 and cnt > 4: return bytes(data[off:off + cnt])
+    except Exception:
+        return None
+    return None
+
+
 def tiff_with_icc(buf, icc):
     """Aggiunge il tag 34675 (profilo ICC) alla prima IFD di un TIFF: IFD riscritta in coda, dati dove sono."""
     buf = bytearray(buf)

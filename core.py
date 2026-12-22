@@ -98,6 +98,7 @@ CFG = {'backend': 'wia', 'id': None, 'name': ''}
 
 
 PY32_URL = 'https://www.python.org/ftp/python/3.12.8/python-3.12.8-embed-win32.zip'
+PYTWAIN_URL = 'https://files.pythonhosted.org/packages/59/4e/e3206ca8de413b086b3a2e42b09cdaa7157d0e2841063433c16141dd3fdc/pytwain-2.3.0.tar.gz'
 
 
 def ensure_py32(say=lambda t: None):
@@ -108,18 +109,14 @@ def ensure_py32(say=lambda t: None):
         if not os.path.exists(exe):
             say('Setting up the direct link to the scanner driver (once only, internet needed)…')
             import urllib.request, zipfile, io
-            data = urllib.request.urlopen(PY32_URL, timeout=180).read()
+            import verifica                          # (5.31) intero e con l'impronta giusta
+            data = verifica.download_bytes(PY32_URL, verifica.expected(PY32_URL.rsplit('/', 1)[1]))
             os.makedirs(d, exist_ok=True)
             zipfile.ZipFile(io.BytesIO(data)).extractall(d)
         if not os.path.isdir(os.path.join(d, 'twain')):
-            import subprocess, tarfile, glob, tempfile
-            py = sys.executable.replace('pythonw.exe', 'python.exe')
-            tmp = tempfile.mkdtemp()
-            subprocess.run([py, '-m', 'pip', 'download', 'pytwain==2.3.0', '--no-deps', '--no-binary', ':all:', '-d', tmp],
-                           capture_output=True, timeout=300, creationflags=NOWIN)
-            tg = glob.glob(os.path.join(tmp, 'pytwain-*.tar.gz'))
-            if not tg: log_line('pytwain non scaricato'); return None
-            with tarfile.open(tg[0]) as tf:
+            import tarfile, io, verifica              # (5.31) il file esatto da PyPI, con l'impronta: niente pip di mezzo
+            raw = verifica.download_bytes(PYTWAIN_URL, verifica.expected('pytwain-2.3.0.tar.gz'))
+            with tarfile.open(fileobj=io.BytesIO(raw)) as tf:
                 for m in tf.getmembers():
                     if '/src/twain/' in m.name and m.isfile():
                         rel = m.name.split('/src/', 1)[1]
@@ -512,6 +509,9 @@ class Worker(threading.Thread):
         mpx = (w * dpi) * (h * dpi) / 1e6
         limit = 45 + mpx * 4.0
         if backend in ('sane-film', 'wia-film'): limit = max(limit, 1800)   # tutta la pellicola ad alta risoluzione: minuti
+        if (backend or CFG.get('backend')) == 'escl':            # (5.31) scanner di rete: piu' lenti, e aspetta gia' escl.py finche' lavorano
+            limit = max(limit, 150 + (mpx or 8.5 * 11.7 * dpi * dpi / 1e6) * 8)
+        if getattr(self, '_want16', False): limit *= 2           # (5.31) 48 bit: il doppio dei dati da trasferire
         if time.time() - self.last_ok > 8 * 60:
             # dopo una pausa molti scanner spengono la lampada: la prima passata include il riscaldamento
             limit += 90
@@ -674,7 +674,8 @@ class Worker(threading.Thread):
         with open(errf, 'w', encoding='utf-8') as ef:
             p = subprocess.Popen([py, os.path.join(HERE, 'scan_proc.py'), str(int(dpi)), f'{x:.4f}', f'{y:.4f}', f'{w:.4f}', f'{h:.4f}',
                                   '1' if color else '0', out, backend or CFG.get('backend', 'wia'), (dev_id or CFG.get('id')) or ''],
-                                 stdout=ef, stderr=ef, env=dict(os.environ, PYTHONUTF8='1', PYTHONIOENCODING='utf-8'),
+                                 stdout=ef, stderr=ef, env=dict(os.environ, PYTHONUTF8='1', PYTHONIOENCODING='utf-8',
+                                                                **({'SCN_BITS16': '1'} if getattr(self, '_want16', False) else {})),
                                  creationflags=NOWIN)
             self.proc = p; t0 = time.time(); warned = False; warned_stop = False
             try:
@@ -707,6 +708,14 @@ class Worker(threading.Thread):
             log_line(f'errore della passata (codice {p.returncode}):\n' + (full[-3000:] if full else '(nessun messaggio)'))
             err = [l for l in full.splitlines() if l.strip() and not l.startswith(' ') and 'Traceback' not in l]
             raise ScanFailed(err[-1] if err else f'scan pass failed (code {p.returncode})')   # (5.01) testo in inglese
+        self._last16 = None
+        if getattr(self, '_want16', False):                  # (5.31) eSCL a 48 bit: si tiene anche l'immagine a 16 bit
+            try:
+                a16 = cv2.imdecode(np.fromfile(out, np.uint8), cv2.IMREAD_UNCHANGED)
+                if a16 is not None and a16.dtype == np.uint16:
+                    self._last16 = cv2.cvtColor(a16, cv2.COLOR_GRAY2BGR) if a16.ndim == 2 else a16[..., :3]
+            except Exception:
+                pass
         img, _ = load_any(out)
         info = {}
         try:
@@ -926,6 +935,8 @@ class Worker(threading.Thread):
         found, bg, contrast = engine.find_prints(img, PREVIEW_DPI)
         boxes = [{'rect': r, 'on': True} for r, c in found]
         self.say('preview', img=img, boxes=boxes, secs=time.time() - t, auto=auto, dark=contrast, bg=bg)
+        note, self._auto_note = getattr(self, '_auto_note', None), None
+        if note: self.say('status', text=note)
         if not auto or not boxes:
             self.say('ding', ok=bool(boxes))
 
@@ -938,6 +949,10 @@ class Worker(threading.Thread):
         except Cancelled:
             raise
         except Exception as e:
+            if str(e) == FILM_DRIVER_MSG:                  # (5.31) il vetro funziona: le stampe si fanno lo stesso, e lo si dice
+                log_line('auto: il driver per la pellicola non risponde, si continua con le stampe')
+                self._auto_note = FILM_DRIVER_AUTO_MSG; self._auto_last = 'prints'
+                return False
             if str(e).startswith(NOCOMM_MSG[:40]): raise   # scanner che non risponde: lo dico, non e' un 'niente pellicola'
             log_line(f'auto: prova pellicola fallita: {e}'); r = False
         if r is True:
@@ -1008,7 +1023,8 @@ class Worker(threading.Thread):
             self.say('status', text=msg)
             raise RuntimeError(msg)
         if (not res.get('ok') and res.get('no_comm') and not res.get('n_done') and not self.cancel.is_set()
-                and os.name == 'nt' and time.time() - getattr(self, '_repair_t', 0) > 120):
+                and os.name == 'nt' and time.time() - getattr(self, '_repair_t', 0) > 120
+                and not getattr(self, '_repair_ko', False)):       # (5.31) se non e' servito, la conferma di Windows non si richiede piu'
             # prima di chiederti di spegnere lo scanner: riavvio il servizio Epson che tiene la USB (di solito basta questo)
             self._repair_t = time.time()
             self.say('status', text='Repairing the scanner connection: click YES on the Windows prompt…')
@@ -1018,10 +1034,20 @@ class Worker(threading.Thread):
                     time.sleep(0.5)
                 res = self._bridge_try(py32, base, dpi, ui, area, timeout, on_line, ir)
                 if res.get('ok'): log_line('scanner ripreso dopo il riavvio dei servizi')
-        if (not res.get('ok') and res.get('no_comm') and not res.get('n_done') and not self.cancel.is_set()
-                and self._wait_scanner_back()):
-            res = self._bridge_try(py32, base, dpi, ui, area, timeout, on_line, ir)
+                else: self._repair_ko = True
+        if (not res.get('ok') and res.get('no_comm') and not res.get('n_done') and not self.cancel.is_set()):
+            if self._glass_ok() or getattr(self, '_power_cycled', False):
+                log_line('il vetro funziona (o lo scanner e\' gia\' stato spento e riacceso): il problema e\' il driver TWAIN, non chiedo di spegnerlo')
+            elif self._wait_scanner_back():
+                res = self._bridge_try(py32, base, dpi, ui, area, timeout, on_line, ir)
+                self._power_cycled = not res.get('ok')
+        if res.get('ok'): self._repair_ko = self._power_cycled = False
         return res
+
+    def _glass_ok(self):
+        """(5.31) una scansione dal vetro (WIA) riuscita da poco: lo scanner e il cavo vanno, chi non risponde e' il driver
+        TWAIN del produttore. Prima SCN diceva 'scanner bloccato' e chiedeva di spegnerlo, all'infinito."""
+        return CFG.get('backend', 'wia') != 'twain' and time.time() - self.last_ok < 600
 
     def _wait_warm(self):
         """Scanner appena acceso (o Windows non lo vede ancora): aprirlo adesso fa fallire il driver e lo blocca.
@@ -1294,10 +1320,14 @@ class Worker(threading.Thread):
         self.say('busy', on=True, text='Film: preview with the lid light…', total=1)
         pr = self._bridge(py32, os.path.join(DIR_ANTE, f'{LY.preview_prefix("film_twain")}{stamp}'), 200)
         if not pr.get('ok'):
+            if 'no TWAIN source' in str(pr.get('error', '')) and not verify:      # (5.31) il driver di questo scanner non c'e'
+                raise RuntimeError(FILM_NODRIVER_MSG)
             if verify and not pr.get('no_comm'):
                 if self.cancel.is_set(): raise Cancelled()
                 log_line(f'auto: niente luce del coperchio da questo driver: {pr.get("error") or pr.get("stopped")}')
                 return False
+            if pr.get('no_comm') and (self._glass_ok() or getattr(self, '_power_cycled', False)):
+                raise RuntimeError(FILM_DRIVER_MSG)           # (5.31) non e' lo scanner bloccato: e' il driver per la pellicola
             if pr.get('no_comm'):
                 raise RuntimeError(NOCOMM_MSG + ('' if load_state().get('sempre_attivo') else
                                    ' To avoid this: SCANNER → connection → ALWAYS ON, once, and confirm with Yes.'))
@@ -1456,7 +1486,7 @@ class Worker(threading.Thread):
             return ','.join(f'{v:.4f}' for v in it['area'])
         res = self._bridge(F['py32'], base, dpi, area=[area_s(it) for it in items for _ in range(P)], on_line=on_line, ir=ir_mode)
         if res.get('no_comm') and not res.get('n_done'):
-            raise RuntimeError(NOCOMM_MSG.replace('PREVIEW', 'SCAN'))
+            raise RuntimeError(FILM_DRIVER_MSG if self._glass_ok() else NOCOMM_MSG.replace('PREVIEW', 'SCAN'))
         # fotogrammi non arrivati: uno alla volta, ognuno con il suo ponte
         for k, it in enumerate(items):
             if it.get('ok'): continue
@@ -1567,7 +1597,7 @@ class Worker(threading.Thread):
         # prima il JPG (pochi secondi) e il risultato a schermo; i TIFF a piena risoluzione (centinaia di MB)
         # si scrivono dietro le quinte, senza compressione: alla velocita' del disco
         with open(jpg, 'wb') as fh:
-            fh.write(colour.finish(cv2.imencode('.jpg', (out16 >> 8).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 95])[1], '.jpg'))
+            fh.write(colour.finish(colour.jpeg_set_dpi(cv2.imencode('.jpg', (out16 >> 8).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 95])[1], rdpi), '.jpg'))   # (5.31) anche i dpi
         icc = colour.current_icc()
         grezzo = os.path.join(meta['dgr'], LY.film_raw_name(name)); passata = r['file']   # (5.03)
         out_rgb, raw_rgb = out16[..., ::-1], raw
@@ -1735,7 +1765,7 @@ class Worker(threading.Thread):
             dflags = [cv2.IMWRITE_TIFF_RESUNIT, 2, cv2.IMWRITE_TIFF_XDPI, int(dpi), cv2.IMWRITE_TIFF_YDPI, int(dpi)]
             with open(tif, 'wb') as fh: fh.write(colour.finish(cv2.imencode('.tif', out16, dflags)[1], '.tif'))
             with open(jpg, 'wb') as fh:
-                fh.write(colour.finish(cv2.imencode('.jpg', (out16 >> 8).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 95])[1], '.jpg'))
+                fh.write(colour.finish(colour.jpeg_set_dpi(cv2.imencode('.jpg', (out16 >> 8).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 95])[1], dpi), '.jpg'))   # (5.31) anche i dpi
             cv2.imencode('.tif', np.ascontiguousarray(raw[..., ::-1]), dflags)[1].tofile(os.path.join(dgr, LY.film_raw_name(name)))   # (5.03)
             self._log(name, 'pellicola ' + plan['kind'], int(dpi), (0, 0, 0, 0), 0.0, k, time.time() - ti, FMT_EN.get(plan['format'], plan['format']) or '')   # (5.01)
             self.say('done_one', path=jpg, name=name, i=i + 1, n=n, idx=i, secs=time.time() - ti, angle=0, k=k,
@@ -1987,6 +2017,26 @@ class Worker(threading.Thread):
         la media allineata (meno rumore nelle ombre). Se il driver TWAIN non risponde si torna agli 8 bit, senza fermarsi."""
         import film
         P = max(1, min(4, int(QUALITY.get('passate') or 1))) if side == 'fronte' else 1
+        if QUALITY.get('bit16') and side == 'fronte' and CFG.get('backend') == 'escl' and not getattr(self, '_no16', False):
+            # (5.31) scanner di rete eSCL: i 48 bit si chiedono direttamente allo scanner (modo RGB48, PNG a 16 bit)
+            imgs, arrs = [], []
+            self._want16 = True
+            try:
+                for _ in range(P):
+                    imgs.append(self.scan(dpi, x, y, w, h, path=None, color=True))
+                    if getattr(self, '_last16', None) is not None: arrs.append(self._last16)
+            finally:
+                self._want16 = False
+            if len(arrs) == len(imgs) and arrs:
+                raw16 = film.merge_passes(arrs) if len(arrs) > 1 else arrs[0]
+                if raw16.shape[:2] != imgs[0].shape[:2]:
+                    raw16 = cv2.resize(raw16, (imgs[0].shape[1], imgs[0].shape[0]), interpolation=cv2.INTER_AREA)
+                log_line(f'stampe 16 bit via eSCL: {len(arrs)} passate, {raw16.shape[1]}x{raw16.shape[0]} px')
+                return (raw16 >> 8).astype(np.uint8), raw16
+            self._no16 = True
+            log_line('eSCL: lo scanner non ha dato immagini a 16 bit, si resta a 8 bit')
+            self.say('status', text='48-BIT COLOUR: this network scanner does not deliver 48-bit images, scanning at 24-bit colour. The rest works as usual.')
+            return (film.merge_passes(imgs) if P > 1 else imgs[0]), None
         if QUALITY.get('bit16') and side == 'fronte' and os.name == 'nt' and not getattr(self, '_no16', False):
             py32 = ensure_py32(lambda t: self.say('status', text=t))
             if py32:
@@ -4527,6 +4577,43 @@ def extras_pending():
     with _ROT_CV: return bool(_ROT_PEND)
 
 
+def _write_safe(path, data):
+    """(5.31) scrive accanto e poi sostituisce: se il PC si spegne a meta', il file di prima resta intero."""
+    tmp = path + '.scn_tmp'
+    with open(tmp, 'wb') as fh:
+        fh.write(data); fh.flush()
+        try: os.fsync(fh.fileno())
+        except OSError: pass
+    os.replace(tmp, path)
+
+
+def film_rotate(tif, jpg, k):
+    """(5.31) gira un fotogramma della pellicola (TIFF 16 bit + JPG). Il TIFF tiene profilo ICC e dpi che aveva; il JPG
+    si rifa' dal TIFF girato (niente perdita che si somma a ogni giro), con lo stesso profilo e i dpi. Ogni file si scrive
+    accanto e poi sostituisce l'originale."""
+    import colour, film
+    rk = {1: cv2.ROTATE_90_COUNTERCLOCKWISE, 3: cv2.ROTATE_90_CLOCKWISE, 2: cv2.ROTATE_180}[k]
+    t16 = None
+    dpi = (film.tiff_dpi(tif) if os.path.exists(tif) else None) or 0
+    if os.path.exists(tif):
+        a = cv2.imdecode(np.fromfile(tif, np.uint8), cv2.IMREAD_UNCHANGED)
+        if a is None: raise RuntimeError('film rotate: unreadable TIFF ' + os.path.basename(tif))
+        icc = colour.read_icc(tif)
+        t16 = np.ascontiguousarray(cv2.rotate(a, rk))
+        rgb = t16 if t16.ndim == 2 else t16[..., ::-1] if t16.shape[2] == 3 else cv2.cvtColor(t16, cv2.COLOR_BGRA2RGB)
+        film.write_tiff(tif, np.ascontiguousarray(rgb), dpi or 300, icc=icc)      # lo stesso scrittore di quando nasce (gia' con nome provvisorio)
+    if os.path.exists(jpg):
+        icc = colour.read_icc(jpg)
+        if t16 is not None:                  # dal master: stessa qualita' di quando e' stato fatto
+            src = (t16 >> 8).astype(np.uint8) if t16.dtype == np.uint16 else t16
+            if src.ndim == 3 and src.shape[2] == 4: src = src[..., :3]
+        else:                                 # c'e' solo il JPG: un giro, una sola ricompressione
+            src = cv2.rotate(cv2.imdecode(np.fromfile(jpg, np.uint8), cv2.IMREAD_COLOR), rk)
+        buf = cv2.imencode('.jpg', src, [cv2.IMWRITE_JPEG_QUALITY, 95])[1]
+        data = colour.jpeg_set_dpi(buf, dpi) if dpi else bytes(buf)
+        _write_safe(jpg, colour.jpeg_with_icc(data, icc) if icc else data)
+
+
 def rotate_extras(name, k):
     """la foto e' stata girata a mano: giro anche il master a 16 bit e la copia restaurata"""
     rk = {1: cv2.ROTATE_90_COUNTERCLOCKWISE, 3: cv2.ROTATE_90_CLOCKWISE, 2: cv2.ROTATE_180}.get(k)
@@ -4910,7 +4997,11 @@ def bridge_stop(level):
 
 def bridge_env():
     """Il ponte sa chi lo ha lanciato (se SCN si chiude di colpo se ne accorge) e dove guardare per fermarsi."""
-    return dict(os.environ, CRIT_STOP=STOP_F, CRIT_PARENT=str(os.getpid()))
+    lim = load_state().get('film_limits') or {}
+    name = CFG.get('name') or ''
+    return dict(os.environ, CRIT_STOP=STOP_F, CRIT_PARENT=str(os.getpid()),
+                SCN_TWAIN_WANT=name,                          # (5.31) quale scanner: il ponte apre il SUO driver, non il primo Epson
+                SCN_TWAIN_LAST=(lim.get('source') or '') if lim.get('ok') and lim.get('scanner') == (name or CFG.get('id') or 'twain') else '')
 
 
 SPEED_F = os.path.join(HERE, 'velocita_scanner.json')
@@ -4949,6 +5040,15 @@ FOLDER_FALLBACK_MSG = ('No driver works with this scanner right now: SCN switche
                        'Next time SCN starts it tries the scanner again.')
 NOCOMM_MSG = ('The scanner is not responding after 3 attempts: turn it off and on, wait until the light stops '
               'blinking and press PREVIEW again.')
+# (5.31) dal primo report di un utente (V850 + stampante Epson): il vetro andava, il driver TWAIN della pellicola no
+FILM_DRIVER_MSG = ('FILM: the scanner works on the glass, but the maker\'s driver that lights the film lid does not answer. Turn the '
+                   'scanner off and on, then press PREVIEW again. If it happens again, make a film preview in the maker\'s own '
+                   'program (for Epson: Epson Scan): if it fails there too, reinstall it from the maker\'s website; if it works '
+                   'there, press REPORT in SCN.')
+FILM_DRIVER_AUTO_MSG = ('AUTO: the film driver does not answer, so SCN is treating this as prints. If you have film on the glass, '
+                        'choose COL NEG, B/W NEG or SLIDE instead of AUTO: SCN tells you what to check.')
+FILM_NODRIVER_MSG = ('FILM: SCN cannot find the maker\'s TWAIN driver for this scanner, and film needs it. Install the full scanner '
+                     'driver from the maker\'s website (for Epson: Epson Scan), then restart SCN.')
 WHY_EN = {'occupato': 'busy', 'bloccato': 'stuck', 'non trovato': 'not found', 'in errore': 'error'}
 
 

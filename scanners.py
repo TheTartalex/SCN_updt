@@ -953,6 +953,6 @@ def ensure_twain():
                           creationflags=0x08000000 if os.name == 'nt' else 0).returncode == 0: return True
     except Exception:
         pass
-    r = subprocess.run([py, '-m', 'pip', 'install', '--disable-pip-version-check', 'pytwain'],
+    r = subprocess.run([py, '-m', 'pip', 'install', '--disable-pip-version-check', 'pytwain==2.3.0'],     # (5.31) versione fissa
                        capture_output=True, text=True, creationflags=0x08000000 if os.name == 'nt' else 0, timeout=300)
     return r.returncode == 0

@@ -88,7 +88,7 @@ unzip SCN_<version>_linux.zip && cd SCN
 sh SCN.sh
 ```
 
-The first start prepares a private Python runtime (python-build-standalone 3.13 if no suitable Python 3.10–3.13 is installed) and the packages from PyPI — it needs internet and a few minutes. USB scanners need SANE (`sudo apt install sane-utils` or your distribution's equivalent). SCN opens in your web browser.
+The first start prepares a private Python runtime (python-build-standalone 3.13 if no Python 3.12 or 3.13 is installed) and the packages from PyPI, at fixed versions — it needs internet and a few minutes. USB scanners need SANE (`sudo apt install sane-utils` or your distribution's equivalent). SCN opens in your web browser.
 
 ---
 
@@ -162,7 +162,7 @@ Optional, per print (`restore.py`). Always applied to a **copy**: the scanned or
 
 The DOCUMENTS tab treats written pages as pages, not photographs (`documenti.py`, `pdfout.py`):
 
-- from the glass or from the **feeder** (WIA feeders on Windows, single- or double-sided);
+- from the glass or from the **feeder** (WIA feeders on Windows and network scanners over eSCL / WSD, single- or double-sided);
 - **deskew** from the text lines, **blank page** detection (the empty back of a one-sided sheet), **clean paper** (yellowed background, shadows and folds go white, ink stays — colour, grey or black and white), **punch-hole removal** along the margins, small slips (receipts, tickets) cropped to their content;
 - **MAKE PDF**: A4 portrait pages (landscape only for originals that would not fit at their real size), each original at its **true size**, centred; full-page documents fill the page. The writer streams one page at a time, so even a whole archive does not fill the memory.
 
@@ -201,7 +201,7 @@ SCN talks to scanners through several back-ends and picks the best one automatic
 | **TWAIN 64-bit** | Windows | Through `scanengine` (MIT). |
 | **TWAIN 32-bit helper** | Windows | `twain_bridge.py` in a bundled 32-bit Python with pytwain, run as a separate process; used for drivers that only exist as 32-bit TWAIN (e.g. Epson Scan for the Perfection V600) — lid light, film zones, 16-bit. |
 | **SANE** | Windows, macOS, Linux | Over 2,000 scanner models by name. On Windows SCN ships the MSYS2 build of SANE 1.4 (~60 back-ends: epson2, coolscan2/3, genesys, gt68xx, plustek…), which revives many scanners that no longer have a Windows 10/11 driver (Nikon Coolscan, older Epson Perfection, Canon LiDE, Plustek OpticFilm…); USB scanners need Microsoft's generic WinUSB driver, and SCN explains how to assign it in Device Manager. On Linux and macOS SCN uses the system SANE (`sane-utils` / `brew install sane-backends`). |
-| **eSCL / AirScan (Mopria)** | all | Driverless network scanning for most multifunction printers of the last decade (HP, Canon, Epson, Brother, Kyocera, Xerox, Ricoh…), found by Bonjour/mDNS (`_uscan._tcp`); also over USB with pyusb + libusb. |
+| **eSCL / AirScan (Mopria)** | all | Driverless network scanning for most multifunction printers of the last decade (HP, Canon, Epson, Brother, Kyocera, Xerox, Ricoh…), found by Bonjour/mDNS (`_uscan._tcp`); also over USB with pyusb + libusb. Glass and document feeder; 48-bit prints when the scanner offers RGB48; also through private networks such as Tailscale. |
 | **WSD, IPP Scan** | Windows | Network scanners that speak a public protocol, through `scanengine`. |
 | **Image Capture (ICA)** | macOS | Through ImageCaptureCore. |
 | **Inbox folder** | all | Any device or program that can save a file. |
@@ -242,6 +242,8 @@ Your photos, scans, faces and text are **never uploaded**. SCN works offline and
 - **People**, first use: two face models (~39 MB) from Hugging Face.
 - **Windows**: the 32-bit Python and pytwain for the TWAIN helper, and the SANE drivers from the MSYS2 mirror, only if their folders are missing.
 - **REPORT**: only when you press it (see below).
+
+Programs and models are fetched at fixed versions and checked against the size and SHA-256 written in `verifica.py` (SANE packages against the MSYS2 index): an interrupted or different file is discarded, never used.
 - Network scanners (eSCL, WSD) are searched on the **local** network only.
 
 ---
@@ -289,9 +291,9 @@ window.py ──(pywebview: WebView2 on Windows, WKWebView on macOS)──┐
 ```sh
 git clone https://github.com/criticalhitclub/SCN.git
 cd SCN
-python3 -m venv .venv && . .venv/bin/activate      # Python 3.10–3.13
+python3 -m venv .venv && . .venv/bin/activate      # Python 3.12 or 3.13
 pip install -r requirements.txt                    # numpy, opencv-python-headless, Pillow, onnxruntime
-pip install rawpy pywebview                        # optional: camera RAW, native window
+pip install rawpy==0.28.0 pywebview==6.2.1         # optional: camera RAW, native window
 python server.py                                   # or: python window.py   (native window)
 ```
 
@@ -324,7 +326,7 @@ SCN tells you when a new release is out (see [Privacy and network](#privacy-and-
 
 ## Problems and reports
 
-- In SCN press **REPORT** (or LOG → *report a problem*). It builds a technical report — log, settings, scanner model, system information, **no photos** — and sends it to the SCN team, or, if no report address is configured in your copy, saves it as `SCN_report_<date>.zip` next to the archive so you can send it by hand. Reports made offline are queued and sent at the next start.
+- In SCN press **REPORT** (or LOG → *report a problem*). It builds a technical report — log, settings, scanner model, system information, **no photos**; your account name and computer name are removed from every file — and sends it to the SCN team, or, if no report address is configured in your copy, saves it as `SCN_report_<date>.zip` next to the archive so you can send it by hand. Reports made offline are queued and sent at the next start.
 - **Windows**, if SCN does not open: run `programma\DIAGNOSI.bat` and send the `diagnosi.txt` it creates. `CHIUDI_SCN.bat` closes every running copy of SCN.
 - **macOS**: send `install.log`, `avvio.log` and `log.txt` from the SCN folder in your home folder.
 - **Linux**: send `programma/log.txt`.

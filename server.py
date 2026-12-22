@@ -7,7 +7,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 T_START = time.time()
-VERSION = '5.30'
+VERSION = '5.31'
 JXL_OK = None                 # JPEG XL: componente pillow-jxl presente? (si controlla all'avvio)
 
 
@@ -1197,15 +1197,41 @@ def on_health(state, name):
 
 # ------------------------------------------------------------------ HTTP
 def _no_home(t):
-    """(5.0) privacy del report: nei testi scritti apposta per il report la cartella dell'utente diventa ~ (il nome
-    dell'account non parte). Il log su disco non si tocca."""
+    """(5.0) privacy del report: la cartella dell'utente diventa ~ (il nome dell'account non parte). (5.31) vale per
+    TUTTI i file del report (log compresi, prima partivano cosi' com'erano) e copre anche i percorsi scritti in JSON
+    (barre doppie), con le barre al contrario, il nome dell'account da solo e il nome del computer. Il log su disco non
+    si tocca: si pulisce solo la copia che va nel report."""
     try:
+        fl = re.I if os.name == 'nt' else 0
         home = os.path.expanduser('~').rstrip('\\/')
-        if len(home) < 4: return t                      # '/' o 'C:' : niente da togliere
-        for h in {home, home.replace('\\', '/'), home.replace('/', '\\')}:
-            t = re.sub(re.escape(h) + r'(?![\w.-])', '~', t, flags=re.I if os.name == 'nt' else 0)
+        if len(home) >= 4:                               # '/' o 'C:' : niente da togliere
+            for h in sorted({home, home.replace('\\', '/'), home.replace('/', '\\'), home.replace('\\', '\\\\'),
+                             home.replace('/', '\\\\')}, key=len, reverse=True):
+                t = re.sub(re.escape(h) + r'(?![\w.-])', '~', t, flags=fl)
+        names = set()
+        try:
+            import getpass; names.add(getpass.getuser())
+        except Exception: pass
+        names.add(os.path.basename(home)); names.add(os.environ.get('USERNAME') or ''); names.add(os.environ.get('USER') or '')
+        def drop(n, tag, f):
+            if len(n) >= 5:                              # nome lungo: dovunque compaia come parola
+                return re.sub(r'(?<![\w-])' + re.escape(n) + r'(?![\w-])', tag, t_[0], flags=f)
+            # nome corto ('max', 'ale'): solo dentro un percorso o un indirizzo, per non rovinare parole del log
+            return re.sub(r'(?<=[\\/@])' + re.escape(n) + r'(?=[\\/:]|\b)', tag, t_[0], flags=f)
+        t_ = [t]
+        for n in sorted({n for n in names if n and len(n) >= 3}, key=len, reverse=True):
+            t_[0] = drop(n, '<user>', fl)
+        import platform
+        pc = platform.node() or os.environ.get('COMPUTERNAME') or ''
+        if len(pc) >= 3: t_[0] = drop(pc, '<pc>', re.I)
+        t = t_[0]
     except Exception: pass
     return t
+
+
+def _scrub_file(b):
+    """(5.31) un file di testo del report, con _no_home applicato"""
+    return _no_home(b.decode('utf-8', 'replace')).encode('utf-8')
 
 
 def make_report(dest=None, commento=None):
@@ -1237,13 +1263,14 @@ def make_report(dest=None, commento=None):
         for f, cap in ((core.LOG, 3 * 2**20), (os.path.join(HERE, 'log_vecchio.txt'), 2**20)):
             try:
                 with open(f, 'rb') as fh:
-                    fh.seek(max(0, os.path.getsize(f) - cap)); z.writestr(os.path.basename(f), fh.read())
+                    fh.seek(max(0, os.path.getsize(f) - cap)); z.writestr(os.path.basename(f), _scrub_file(fh.read()))   # (5.31)
             except OSError: pass
         for f in (core.STATE, os.path.join(HERE, 'diagnosi.txt'), os.path.join(HERE, 'twain_sonda.json'),
                   os.path.join(HERE, 'velocita_scanner.json'),
                   os.path.join(HERE, 'avvio.log'), os.path.join(HERE, 'install.log')):   # (4.61) Mac: avvio e installazione
             try:
-                if os.path.isfile(f) and os.path.getsize(f) < 4 * 2**20: z.write(f, os.path.basename(f))
+                if os.path.isfile(f) and os.path.getsize(f) < 4 * 2**20:
+                    with open(f, 'rb') as fh: z.writestr(os.path.basename(f), _scrub_file(fh.read()))      # (5.31) anche questi
             except OSError: pass
     return out
 
@@ -1252,19 +1279,27 @@ def make_report(dest=None, commento=None):
 # Il report va a un piccolo "postino" (Google Apps Script sull'account del team di SCN (the SCN team), 5.0) che spedisce la mail con lo zip in
 # allegato: nell'app non c'e' nessun indirizzo e nessuna password, solo l'indirizzo del postino e una chiave.
 REPORT_URL = ''                                   # https://script.google.com/macros/s/.../exec (vuoto = solo coda locale)
-REPORT_KEY = 'scn-beta-7f3c9a1e52d84b06'
+REPORT_KEY = ''                                   # (5.31) la chiave non sta piu' nel codice pubblico: e' in report.json (solo nei pacchetti)
 REPORT_DIR = os.path.join(HERE, '.report_coda')   # i report non ancora spediti (senza internet): ripartono all'avvio
 RUN_MARK = os.path.join(HERE, '.in_corso')        # c'e' mentre SCN e' aperto: se all'avvio c'e' gia', l'ultima volta si e' chiuso male
 CRASH_PREV = False
 _REP_LOCK = threading.Lock()
 
 
-def _report_url():
+def _report_cfg():
     try:
-        with open(os.path.join(HERE, 'report.json'), encoding='utf-8') as fh: u = json.load(fh).get('url')
-        if isinstance(u, str) and u.startswith('https://'): return u
-    except Exception: pass
-    return REPORT_URL
+        with open(os.path.join(HERE, 'report.json'), encoding='utf-8') as fh: return json.load(fh) or {}
+    except Exception: return {}
+
+
+def _report_url():
+    u = _report_cfg().get('url')
+    return u if isinstance(u, str) and u.startswith('https://') else REPORT_URL
+
+
+def _report_key():
+    k = _report_cfg().get('key')
+    return k if isinstance(k, str) and k else REPORT_KEY
 
 
 def _report_post(meta, zpath):
@@ -1273,7 +1308,7 @@ def _report_post(meta, zpath):
     url = _report_url()
     if not url: return False, 'postino non configurato'
     with open(zpath, 'rb') as fh: raw = fh.read()
-    body = dict(meta, key=REPORT_KEY, name=os.path.basename(zpath), zip=base64.b64encode(raw).decode('ascii'))
+    body = dict(meta, key=_report_key(), name=os.path.basename(zpath), zip=base64.b64encode(raw).decode('ascii'))
     req = urllib.request.Request(url, data=json.dumps(body).encode('utf-8'), headers={'Content-Type': 'application/json'})
     try:
         with urllib.request.urlopen(req, timeout=60) as r: ans = r.read().decode('utf-8', 'replace')
@@ -1869,12 +1904,9 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception: pass
                 fp = film_paths(name)
                 if fp:                                       # pellicola: TIFF 16 bit e JPG insieme
-                    rk = {1: cv2.ROTATE_90_COUNTERCLOCKWISE, 3: cv2.ROTATE_90_CLOCKWISE, 2: cv2.ROTATE_180}[k]
-                    for ff in fp:
-                        if os.path.exists(ff):
-                            a = cv2.imdecode(np.fromfile(ff, np.uint8), cv2.IMREAD_UNCHANGED)
-                            ext = os.path.splitext(ff)[1]
-                            cv2.imencode(ext, cv2.rotate(a, rk), [cv2.IMWRITE_JPEG_QUALITY, 95] if ext == '.jpg' else [])[1].tofile(ff)
+                    h.worker._bg_wait()                       # (5.31) i TIFF si scrivono dietro le quinte dopo il JPG: prima finiscono
+                    with core.FILE_LOCK:
+                        core.film_rotate(fp[0], fp[1], k)     # (5.31) profilo colore e dpi restano, JPG rifatto dal TIFF, scrittura sicura
                     f = fp[1]
                 else:
                     f = os.path.join(DIR_PRONTE, name + '.png')
@@ -2103,7 +2135,7 @@ class Handler(BaseHTTPRequestHandler):
                 if h.busy: return self._send(200, {'ok': False, 'error': 'busy'})
                 src_ = 'glass' if data.get('source') == 'glass' else 'feeder'
                 be_ = (h.state.get('scanner') or {}).get('backend', 'wia')
-                if src_ == 'feeder' and be_ not in ('wia', 'twain64', 'wsd', 'ipp', 'esclusb', 'ica'):
+                if src_ == 'feeder' and be_ not in ('wia', 'twain64', 'wsd', 'ipp', 'escl', 'esclusb', 'ica'):   # (5.31) anche eSCL di rete
                     h.set_status("The document feeder works with the WIA or the 64-bit TWAIN driver: choose one in SCANNER, or scan the pages FROM THE GLASS.", 'warn')
                     return self._send(200, {'ok': False, 'error': 'not wia'})
                 if src_ == 'glass' and be_ == 'cartella':

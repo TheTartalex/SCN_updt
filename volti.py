@@ -22,9 +22,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DIR_M = os.path.join(HERE, 'modelli', 'volti')
 MODELS = {
     'det': ('face_detection_yunet_2023mar.onnx',
-            'https://huggingface.co/opencv/face_detection_yunet/resolve/main/face_detection_yunet_2023mar.onnx', 232589),
+            'https://huggingface.co/opencv/face_detection_yunet/resolve/3cc26e7f1014a5ee5d74a42acee58bafc9d0a310/face_detection_yunet_2023mar.onnx', 232589),
     'rec': ('face_recognition_sface_2021dec.onnx',
-            'https://huggingface.co/opencv/face_recognition_sface/resolve/main/face_recognition_sface_2021dec.onnx', 38696353),
+            'https://huggingface.co/opencv/face_recognition_sface/resolve/3d7082438a6e4551e840c9b2bb60b71e8da4b524/face_recognition_sface_2021dec.onnx', 38696353),
 }
 SIDE = 1600            # lato lungo a cui si cercano le facce
 MIN_PX = 30            # faccia piu' piccola che si tiene (lato corto, sull'immagine ridotta a SIDE)
@@ -68,22 +68,15 @@ def ready():
 
 
 def ensure(logf=lambda m: None):
-    """scarica i due modelli se mancano (una volta sola, ~39 MB)"""
+    """scarica i due modelli se mancano (una volta sola, ~39 MB). (5.31) versione fissa e impronta SHA-256 controllata
+    (verifica.py): un file a meta' o diverso non viene tenuto."""
+    import verifica
     os.makedirs(DIR_M, exist_ok=True)
     for k, (name, url, size) in MODELS.items():
-        p = _path(k)
-        if os.path.exists(p) and os.path.getsize(p) == size: continue
+        p = _path(k); pin = verifica.expected(name)
+        if verifica.is_good(p, pin): continue
         logf(f'volti: scarico {name}')
-        tmp = p + '.part'
-        req = urllib.request.Request(url, headers={'User-Agent': 'SCN'})
-        with urllib.request.urlopen(req, timeout=120) as r, open(tmp, 'wb') as fh:
-            while True:
-                b = r.read(1 << 20)
-                if not b: break
-                fh.write(b)
-        if os.path.getsize(tmp) != size:
-            os.remove(tmp); raise RuntimeError(f'{name}: download incomplete')
-        os.replace(tmp, p)
+        verifica.download(url, p, pin, timeout=120, ua='SCN')
     return True
 
 

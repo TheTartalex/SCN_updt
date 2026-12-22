@@ -11,6 +11,26 @@ PRIMA VOLTA (pacchetto autonomo per Windows 10/11 a 64 bit)
   Problemi? In SCN: LOG > "report a problem" e manda lo zip che crea. Se SCN non si apre: DIAGNOSI.bat.
   Mac e Linux, e come fare il beta test: BETA.txt.
 
+NOVITA' 5.31 · LE CORREZIONI DELLA PRIMA SEGNALAZIONE
+  - PELLICOLA CON PIU' DI UN EPSON (primo report di un utente: V850 Pro + stampante Epson): SCN apriva il primo driver
+    Epson dell'elenco, che poteva essere quello della stampante, e la scansione non partiva. Adesso apre il driver dello
+    scanner scelto e mai quello di un altro modello; se i driver dello stesso scanner sono due, prova anche il secondo.
+    Se il vetro funziona e il driver della pellicola no, SCN lo dice e spiega cosa controllare (prima diceva "scanner
+    bloccato" e continuava a chiedere conferme di Windows); in AUTO e nelle stampe a 48 bit si va avanti lo stesso.
+    Il registro scrive quali driver ha trovato e quale ha provato. Da confermare con chi ha mandato il report.
+  - Pellicola, ROTAZIONE: girare un fotogramma non lo peggiora piu'. TIFF e JPG tengono il profilo colore e i dpi, il
+    JPG si rifa' dal TIFF (nessuna perdita che si somma a ogni giro) e i file si scrivono accanto e poi prendono il posto
+    di quelli di prima: se il PC si spegne a meta', la foto c'e' ancora. I JPG nuovi della pellicola hanno anche i dpi.
+  - DOWNLOAD: un modello o un programma scaricato a meta' non viene piu' preso per buono. Tutto si scarica a versione
+    fissa e si controlla (misura e impronta SHA-256): se non e' quello giusto si butta e si riscarica. I modelli gia'
+    scaricati restano validi. Su Linux le librerie Python hanno la versione fissa (serve Python 3.12 o 3.13; se non c'e',
+    SCN scarica il suo).
+  - SCANNER DI RETE (eSCL): si aspetta finche' lo scanner lavora (prima ci si arrendeva dopo 2 minuti); stampe a 48 bit
+    se lo scanner le da'; l'alimentatore di fogli funziona anche quando c'e' il vetro, pure fronte/retro; https anche
+    attraverso Tailscale (100.64.0.0/10). Provato con uno scanner simulato, non ancora con uno vero.
+  - REPORT: nome dell'account e del computer si tolgono da tutti i file, log compresi. La chiave del postino non sta piu'
+    nel codice pubblico e il postino scarta i report che non sono di SCN, i doppioni e gli invii a raffica.
+
 NOVITA' 5.30 · I REPORT ARRIVANO
   - Il tasto REPORT spedisce davvero: il report (log, sistema, scanner, impostazioni, niente foto) va al postino dei
     report e arriva per mail al team di SCN. Senza internet resta in coda e parte al prossimo avvio. L'indirizzo

@@ -122,6 +122,8 @@ INTERNET
     llama.cpp from github.com (ggml-org) and the reader's model from huggingface.co, from about 1 GB to
     7 GB, the first time you choose it.
   - REPORT: see PROBLEMS below.
+  Programs and models are downloaded at fixed versions and checked (size and SHA-256): an interrupted or
+  different file is discarded, never used.
   Scanners on your home network (AirScan / eSCL, WSD) are looked for on the local network only.
 
 

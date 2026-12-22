@@ -132,8 +132,17 @@ MODELS['auto'] = MODELS['ita']
 MODELS['deu'] = ('b-straub/LightOnOCR-3-1B-Historic-German-Handwriting:direct', 'German HW', 1.5)
 MODELS['pad'] = ('PaddlePaddle/PaddleOCR-VL-1.6-GGUF:direct', 'PaddleOCR-VL', 2.0)
 DIRECT = {
-    MODELS['deu'][0]: {'files': ('text-q8_0.gguf', 'mmproj-bf16.gguf'), 'tag': 'b12110'},
-    MODELS['pad'][0]: {'files': ('PaddleOCR-VL-1.6-GGUF.gguf', 'PaddleOCR-VL-1.6-GGUF-mmproj.gguf', 'chat_template.jinja'), 'tag': None},
+    MODELS['deu'][0]: {'files': ('text-q8_0.gguf', 'mmproj-bf16.gguf'), 'tag': 'b12110', 'commit': '88e5812e76894e89d95595ba67f5111661407726'},
+    MODELS['pad'][0]: {'files': ('PaddleOCR-VL-1.6-GGUF.gguf', 'PaddleOCR-VL-1.6-GGUF-mmproj.gguf', 'chat_template.jinja'), 'tag': None,
+                       'commit': '511b09642bb324401f15f97cc23bc67e8f0a291d'},
+    # (5.31) anche questi file per file, a un commit fisso e con l'impronta SHA-256 (verifica.py): prima li scaricava
+    # llama-server da solo (-hf) dall'ultima versione caricata dall'autore, senza nessun controllo
+    MODELS['max'][0]: {'files': ('Qwen3.5-9B-UD-Q4_K_XL.gguf', 'mmproj-BF16.gguf'), 'tag': None,
+                       'commit': '3885219b6810b007914f3a7950a8d1b469d598a5'},
+    MODELS['ita'][0]: {'files': ('glm-ocr-ocr-ita-v8-native-3ep-clean-q8_0.gguf', 'glm-ocr-base-mmproj-q8_0.gguf'), 'tag': None,
+                       'commit': 'f01db12cc7e316459d7675a907082ef00cea2ac0'},
+    MODELS['olm'][0]: {'files': ('olmOCR-2-7B-1025-Q4_K_M.gguf', 'mmproj-olmOCR-2-7B-1025-F16.gguf'), 'tag': None,
+                       'commit': '9191740ee2b180bd47741c588d71fcacb40cf200'},
 }
 AUTO_ROUTE = {'de': 'deu'}                              # per lingua: tedesco -> German HW; le altre -> olmOCR
 LANG_OF = {'ita': ['it'], 'deu': ['de'], 'auto': ['it', 'de', 'multi'], 'pad': ['multi'], 'olm': ['multi']}
@@ -278,20 +287,18 @@ def _set(phase=None, detail=None, progress=None, **kw):
 
 
 # ----------------------------------------------------------------------------- download
-def _download(url, dst, label, expect_mb=None):
-    tmp = dst + '.part'
-    req = urllib.request.Request(url, headers={'User-Agent': 'CRIT-SCAN'})
-    with urllib.request.urlopen(req, timeout=60) as r, open(tmp, 'wb') as fh:
-        total = int(r.headers.get('Content-Length') or 0) or (expect_mb or 0) * 2 ** 20
-        done = 0; t0 = time.time()
-        while True:
-            chunk = r.read(1 << 20)
-            if not chunk: break
-            fh.write(chunk); done += len(chunk)
-            if total: _set(detail=f'{label}: {done / 2 ** 20:.0f} / {total / 2 ** 20:.0f} MB', progress=min(0.99, done / total))
-            else: _set(detail=f'{label}: {done / 2 ** 20:.0f} MB', progress=None)
-    os.replace(tmp, dst)
-    _log(f'scaricato {os.path.basename(dst)} ({done / 2 ** 20:.0f} MB in {time.time() - t0:.0f} s)')
+def _download(url, dst, label, expect_mb=None, pin=None):
+    """(5.31) da verifica.download: il file compare solo se e' arrivato intero e con l'impronta giusta"""
+    import verifica
+    t0 = time.time(); got = [0]
+    def prog(done, total):
+        got[0] = done
+        if total: _set(detail=f'{label}: {done / 2 ** 20:.0f} / {total / 2 ** 20:.0f} MB', progress=min(0.99, done / total))
+        else: _set(detail=f'{label}: {done / 2 ** 20:.0f} MB', progress=None)
+    pin = pin or verifica.expected(os.path.basename(dst))
+    if pin is None: _log(f'attenzione: nessuna impronta nota per {os.path.basename(dst)}, controllo solo che arrivi intero')
+    verifica.download(url, dst, pin, prog, ua='CRIT-SCAN')
+    _log(f'scaricato e controllato {os.path.basename(dst)} ({got[0] / 2 ** 20:.0f} MB in {time.time() - t0:.0f} s)')
 
 
 def _bin_dir(kind, tag=None):
@@ -306,7 +313,9 @@ def _ensure_binaries(kind, tag=None):
     os.makedirs(DIR, exist_ok=True)
     z = d + _EXT
     _set('download_bin', f'downloading llama.cpp ({kind}{" " + tag if tag else ""})…', 0)
-    _download(_build_url(kind, tag), z, f'llama.cpp {kind}')
+    import verifica
+    u = _build_url(kind, tag)
+    _download(u, z, f'llama.cpp {kind}', pin=verifica.expected(u.rsplit('/', 1)[1]))    # (5.31) la build esatta del tag
     tmpd = d + '_tmp'
     shutil.rmtree(tmpd, ignore_errors=True)
     if _EXT == '.zip':
@@ -421,12 +430,43 @@ def _direct_dir(model):
     return os.path.join(CACHE, 'direct', model.partition(':')[0].replace('/', '--'))
 
 
-def _direct_files(model):
+def _direct_files(model, full=False):
     """(4.10) i file di un lettore scaricato file per file, se ci sono tutti -> lista di percorsi, altrimenti None"""
     spec = DIRECT.get(model)
     if not spec: return None
-    ps = [os.path.join(_direct_dir(model), f) for f in spec['files']]
-    return ps if all(os.path.exists(x) and os.path.getsize(x) > 0 for x in ps) else None
+    import verifica
+    out = []
+    for f in spec['files']:
+        pin = _pin(model, f)
+        p = os.path.join(_direct_dir(model), f)
+        if not verifica.is_good(p, pin) if full else not _size_ok(p, pin):
+            p = _legacy_file(model, f, pin, full)              # (5.31) gia' scaricato da llama-server (-hf) prima della 5.31
+        if not p: return None
+        out.append(p)
+    return out
+
+
+def _pin(model, f):
+    import verifica
+    return verifica.expected(f, model.partition(':')[0].replace('/', '--') + '/' + f)
+
+
+def _size_ok(p, pin):
+    try: sz = os.path.getsize(p)
+    except OSError: return False
+    return sz > 0 and (not pin or not pin[0] or sz == pin[0])
+
+
+def _legacy_file(model, f, pin, full):
+    """lo stesso file nella cache di llama-server (versioni prima della 5.31), se e' quello giusto"""
+    import verifica
+    d = _repo_dir(model)
+    if not pin or not os.path.isdir(d): return None
+    for root, _dd, files in os.walk(d):
+        if f in files:
+            p = os.path.join(root, f)
+            if (verifica.is_good(p, pin) if full else _size_ok(p, pin)): return p
+    return None
 
 
 def _download_direct(model, name, gen=None):
@@ -435,10 +475,12 @@ def _download_direct(model, name, gen=None):
     files = DIRECT[model]['files']
     for i, f in enumerate(files, 1):
         if gen is not None and gen != _GEN[0]: raise _Superseded()
-        dst = os.path.join(d, f)
-        if os.path.exists(dst) and os.path.getsize(dst) > 0: continue
+        dst = os.path.join(d, f); pin = _pin(model, f)
+        import verifica
+        if verifica.is_good(dst, pin) or _legacy_file(model, f, pin, True): continue
         _set('download_model', f'downloading {name} {i}/{len(files)}…', 0.0)
-        _download(f'https://huggingface.co/{repo}/resolve/main/{f}', dst, f'downloading {name} {i}/{len(files)}')
+        rev = DIRECT[model].get('commit') or 'main'          # (5.31) sempre la stessa versione dei file
+        _download(f'https://huggingface.co/{repo}/resolve/{rev}/{f}', dst, f'downloading {name} {i}/{len(files)}', pin=pin)
 
 
 def _tag_for(model):
@@ -447,7 +489,7 @@ def _tag_for(model):
 
 def _local_files(model):
     if model in DIRECT:
-        ps = _direct_files(model)
+        ps = _direct_files(model, full=True)
         return (ps[0], ps[1]) if ps else None
     """(modello.gguf, mmproj.gguf) gia' sul disco per quel modello, oppure None. Con i file locali llama-server parte
     con -m/--mmproj: niente controllo su internet a ogni risveglio (prima ogni risveglio chiedeva a Hugging Face e
@@ -483,6 +525,10 @@ def _launch(exe, model, ngl, ctx=6144):
         k_ = 'DYLD_LIBRARY_PATH' if sys.platform == 'darwin' else 'LD_LIBRARY_PATH'
         env[k_] = os.path.dirname(exe) + (os.pathsep + env[k_] if env.get(k_) else '')
     loc = _local_files(model)
+    if not loc and model in DIRECT:                    # (5.31) mai -hf per i lettori con l'impronta: si riscaricano i file giusti
+        _download_direct(model, MODELS_NAME.get(model, model))
+        loc = _local_files(model)
+        if not loc: raise RuntimeError('model files missing or damaged')
     src = ['-m', loc[0], '--mmproj', loc[1]] if loc else ['--hf-repo', model]
     for f in (_direct_files(model) or []):
         if f.endswith('.jinja'): src += ['--chat-template-file', f]          # (4.10) PaddleOCR-VL: il suo modello di chat

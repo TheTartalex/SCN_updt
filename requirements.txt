@@ -1,6 +1,8 @@
 # SCN su Linux e macOS (su Windows non serve: il pacchetto porta gia' il suo Python con tutto dentro)
-numpy
-opencv-python-headless
-Pillow
-onnxruntime
-# facoltativi (SCN.sh li prova da solo): rawpy (RAW delle fotocamere) · pyusb (scanner eSCL sul cavo USB, vuole libusb) · pyobjc-framework-ImageCaptureCore (solo macOS)
+# (5.31) versioni fisse, le stesse dei pacchetti Windows/Mac. Serve Python 3.12 o 3.13.
+numpy==2.5.5
+opencv-python-headless==5.0.0.93
+pillow==13.0.0
+onnxruntime==1.32.0
+# facoltativi (SCN.sh li prova da solo): rawpy==0.28.0 (RAW delle fotocamere) · pyusb==1.3.1 (scanner eSCL sul cavo USB,
+# vuole libusb) · zeroconf==0.154.0 (trova gli scanner di rete) · pywebview==6.2.1 e pyobjc-framework-ImageCaptureCore==13.1 (solo macOS)

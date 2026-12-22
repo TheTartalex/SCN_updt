@@ -60,7 +60,9 @@ def ensure(log=lambda m: None):
     import subprocess
     py = sys.executable.replace('pythonw.exe', 'python.exe')
     try:
-        r = subprocess.run([py, '-m', 'pip', 'install', '--disable-pip-version-check', '-q', 'rapidocr', 'onnxruntime'],
+        # (5.31) versioni fisse, le stesse dei pacchetti Windows/Mac (un ambiente vecchio con Python 3.10/3.11 non le ha: li' com'era)
+        want = ['rapidocr==3.10.0', 'onnxruntime==1.32.0', 'opencv-python-headless==5.0.0.93'] if sys.version_info >= (3, 12) else ['rapidocr', 'onnxruntime']
+        r = subprocess.run([py, '-m', 'pip', 'install', '--disable-pip-version-check', '-q'] + want,
                            capture_output=True, text=True, creationflags=0x08000000 if os.name == 'nt' else 0, timeout=900)
         log('lettura retro: motore OCR installato' if r.returncode == 0 else f'lettura retro: installazione fallita {r.stderr[-300:]}')
     except Exception as e:

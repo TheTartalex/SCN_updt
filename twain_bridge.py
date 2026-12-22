@@ -197,16 +197,47 @@ def _popup_guard(only_comm=False):
             sweep()                                                              # rete di sicurezza
     threading.Thread(target=loop, daemon=True).start()
 
-def pick_source(sm, want=None):
+def _models(name):
+    """i numeri di modello in un nome: 'EPSON Perfection V800/V850' -> {'800', '850'}"""
+    import re
+    return {m for m in re.findall(r'(?<![\d.])\d{2,}(?![\d.])', name or '')}
+
+
+def rank_sources(names, want=None, last=None):
+    """(5.31) quali driver TWAIN provare, in ordine, per lo scanner scelto in SCN (want = il suo nome in Windows).
+    Prima si prendeva il primo con 'epson' nel nome: con una stampante Epson collegata insieme allo scanner si apriva
+    quello della stampante. Adesso: quelli con lo stesso modello; se nessuno ha il modello nel nome, quello che ha gia'
+    funzionato (last) e quelli generici. MAI il driver di un altro modello."""
+    real = [n for n in names if 'wia' not in n.lower() and 'freeimage' not in n.lower() and 'software scanner' not in n.lower()]
+    def order(n):
+        l = n.lower()
+        return (0 if want and l == want.lower() else 1, 0 if 'perfection' in l else 1, 0 if 'epson' in l else 1)
+    mod = _models(want)
+    if not mod: return sorted(real, key=order) or list(names)
+    same = [n for n in real if _models(n) & mod]
+    if same: return sorted(same, key=order)
+    out = [last] if last and last in real else []
+    return out + sorted((n for n in real if not _models(n) and n not in out), key=order)
+
+
+def open_best(sm, want=None):
+    """apre il driver giusto -> (sorgente, nome, tutti i nomi). Se due driver sono dello stesso scanner (Epson Scan ed
+    Epson Scan 2) e il primo non riesce ad aprirlo, si prova l'altro."""
     names = list(sm.source_list)
-    if want:
-        for n in names:
-            if want.lower() in n.lower(): return n, names
-    for n in names:                                   # il driver del produttore, non il ponte WIA di Windows
-        if 'wia' not in n.lower() and ('epson' in n.lower() or 'perfection' in n.lower()): return n, names
-    for n in names:
-        if 'wia' not in n.lower(): return n, names
-    return (names[0] if names else None), names
+    cand = rank_sources(names, want or os.environ.get('SCN_TWAIN_WANT'), os.environ.get('SCN_TWAIN_LAST'))
+    GUARD['sources'] = names; GUARD['tried'] = []
+    err = None
+    for n in cand:
+        GUARD['tried'].append(n)
+        try:
+            src = sm.open_source(n)
+            if err is not None:                       # il primo non rispondeva, questo si': l'avviso di prima non conta piu'
+                GUARD['no_comm'] = None; del GUARD['popups'][:]
+            return src, n, names
+        except Exception as e:
+            err = e
+    if err is not None: raise err
+    return None, None, names
 
 
 def cur(src, cap):
@@ -429,8 +460,7 @@ def read_private(src):
 def learn(sm, T, out_path, base_out):
     """Impara dal driver: leggo le funzioni private, apro la finestra Epson (tu accendi DIGITAL ICE e premi Scansione),
     le rileggo. Quella che cambia e' l'interruttore. Nessun reverse engineering: solo osservare le impostazioni."""
-    name, names = pick_source(sm, None)
-    src = sm.open_source(name)
+    src, name, names = open_best(sm)
     log = []
     rep = {'ok': False, 'source': name}
     try:
@@ -529,8 +559,9 @@ def main():
             learn(sm, T, sys.argv[2], sys.argv[3]); return
         if mode == 'limits':
             # limite VERO della risoluzione: il driver lo calcola in base alla zona (tetto di pixel per passata)
-            name, names = pick_source(sm, sys.argv[2] if len(sys.argv) > 2 else None)
-            src = sm.open_source(name)
+            src, name, names = open_best(sm, sys.argv[2] if len(sys.argv) > 2 else None)
+            if src is None:
+                print(json.dumps({'ok': False, 'error': 'no TWAIN source', 'sources': names})); return
             try:
                 setcap(src, T.ICAP_UNITS, T.TWTY_UINT16, T.TWUN_INCHES, log)
                 out = {'ok': True, 'source': name}
@@ -557,7 +588,7 @@ def main():
                 src.close()
             return
         out, want, film = sys.argv[2], float(sys.argv[3]), sys.argv[4] == '1'
-        name, names = pick_source(sm, sys.argv[5] if len(sys.argv) > 5 and sys.argv[5] else None)
+        src, name, names = open_best(sm, sys.argv[5] if len(sys.argv) > 5 and sys.argv[5] else None)
         if not name:
             print(json.dumps({'ok': False, 'error': 'no TWAIN source', 'sources': names})); return   # (5.01) testo in inglese (nessuno lo confronta)
         ui = len(sys.argv) > 6 and sys.argv[6] == '1'
@@ -566,7 +597,6 @@ def main():
             for part in sys.argv[7].split(';'):
                 try: areas.append(tuple(float(v) for v in part.split(',')))
                 except Exception as e: log.append(f'zona {part}: {e}')
-        src = sm.open_source(name)
         try:
             uictl = cur(src, T.CAP_UICONTROLLABLE)
             log.append(f'controllabile senza finestra: {uictl}')
@@ -821,4 +851,5 @@ if __name__ == '__main__':
         main()
     except Exception as e:
         print(json.dumps({'ok': False, 'error': str(e), 'trace': traceback.format_exc()[-1500:], 'no_comm': GUARD.get('no_comm'),
-                          'popups': GUARD['popups'], 'stopped': 'richiesta' if STOP['level'] else None}))
+                          'popups': GUARD['popups'], 'stopped': 'richiesta' if STOP['level'] else None,
+                          'tried': GUARD.get('tried'), 'sources': GUARD.get('sources')}))      # (5.31) quale driver si e' provato

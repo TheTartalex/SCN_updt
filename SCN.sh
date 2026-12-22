@@ -8,6 +8,10 @@ cd "$(dirname "$0")" || exit 1
 OS=${SCN_OS:-$(uname -s)}; ARCH=${SCN_ARCH:-$(uname -m)}
 # (4.17) Python portatile: python-build-standalone (lo stesso che usa uv), versione e impronte fisse
 PBS_TAG=20261026; PBS_VER=3.13.18
+# (5.31) librerie a versione fissa: le stesse dei pacchetti Windows/Mac. Un aggiornamento fatto da altri non cambia SCN.
+REQ="numpy==2.5.5 opencv-python-headless==5.0.0.93 pillow==13.0.0"
+OPT_ORT="onnxruntime==1.32.0"; OPT_WEB="pywebview==6.2.1"
+OPT_EXTRA="pyusb==1.3.1 rawpy==0.28.0 zeroconf==0.154.0"; OPT_MAC="pyobjc-framework-ImageCaptureCore==13.1"
 
 # file scaricati col browser: macOS li segna "in quarantena" e blocca il doppio clic. Sono i file di SCN: si toglie.
 [ "$OS" = Darwin ] && xattr -dr com.apple.quarantine . 2>/dev/null
@@ -38,8 +42,9 @@ else
   RUN=""; MARK=""
   if [ "$OS" = Linux ] && [ -z "$SCN_PROVA_PYTHON" ]; then   # Linux: se c'e' gia' un Python adatto si usa quello
     SYS=""
-    for v in 3.13 3.12 3.11 3.10; do command -v python$v >/dev/null 2>&1 && { SYS=python$v; break; }; done
-    [ -z "$SYS" ] && command -v python3 >/dev/null 2>&1 && python3 -c 'import sys; sys.exit(not ((3, 10) <= sys.version_info[:2] <= (3, 13)))' 2>/dev/null && SYS=python3
+    # (5.31) 3.12 o 3.13: le versioni fisse delle librerie (numpy 2.5) vogliono almeno la 3.12; se no il Python portatile
+    for v in 3.13 3.12; do command -v python$v >/dev/null 2>&1 && { SYS=python$v; break; }; done
+    [ -z "$SYS" ] && command -v python3 >/dev/null 2>&1 && python3 -c 'import sys; sys.exit(not ((3, 12) <= sys.version_info[:2] <= (3, 13)))' 2>/dev/null && SYS=python3
     if [ -n "$SYS" ]; then
       rm -rf .venv
       $SYS -m venv .venv >/dev/null 2>&1 && RUN=.venv/bin/python && MARK=.venv/.ok
@@ -51,19 +56,17 @@ else
     RUN=.python/bin/python3; MARK=.python/.ok
   fi
   echo "Python: $($RUN --version 2>&1) · installing the libraries / installo le librerie..."
-  $RUN -m pip install --disable-pip-version-check --upgrade pip >/dev/null 2>&1
-  $RUN -m pip install --disable-pip-version-check numpy opencv-python-headless Pillow || { echo "Install failed: check the internet connection and run SCN again / Installazione non riuscita: controlla internet e riapri SCN."; exit 1; }
-  $RUN -m pip install --disable-pip-version-check onnxruntime || echo "WARNING / ATTENZIONE: onnxruntime not installed: no reading of the backs and no automatic orientation, SCN still works / onnxruntime non installato: niente lettura dei retro e verso automatico, SCN funziona lo stesso."
+  $RUN -m pip install --disable-pip-version-check --only-binary=:all: $REQ || { echo "Install failed: check the internet connection and run SCN again / Installazione non riuscita: controlla internet e riapri SCN."; exit 1; }
+  $RUN -m pip install --disable-pip-version-check --only-binary=:all: $OPT_ORT || echo "WARNING / ATTENZIONE: onnxruntime not installed: no reading of the backs and no automatic orientation, SCN still works / onnxruntime non installato: niente lettura dei retro e verso automatico, SCN funziona lo stesso."
   # (4.18) Mac: la finestra di SCN (come su Windows), non il browser
-  [ "$OS" = Darwin ] && { $RUN -m pip install --disable-pip-version-check pywebview || echo "WARNING / ATTENZIONE: pywebview not installed: SCN opens in the browser / pywebview non installato: SCN si apre nel browser."; }
+  [ "$OS" = Darwin ] && { $RUN -m pip install --disable-pip-version-check $OPT_WEB || echo "WARNING / ATTENZIONE: pywebview not installed: SCN opens in the browser / pywebview non installato: SCN si apre nel browser."; }
   touch "$MARK"
 fi
 # facoltativi, una volta sola: scanner del Mac (ImageCaptureCore), scanner eSCL sul cavo USB, foto RAW. Se non vanno, SCN parte lo stesso.
 EXTRA="$(dirname "$RUN")/../.extra_ok"
 if [ ! -f "$EXTRA" ]; then
-  $RUN -m pip install --disable-pip-version-check pyusb >/dev/null 2>&1
-  $RUN -m pip install --disable-pip-version-check rawpy >/dev/null 2>&1
-  [ "$OS" = Darwin ] && $RUN -m pip install --disable-pip-version-check pyobjc-framework-ImageCaptureCore >/dev/null 2>&1
+  for P in $OPT_EXTRA; do $RUN -m pip install --disable-pip-version-check --only-binary=:all: "$P" >/dev/null 2>&1; done
+  [ "$OS" = Darwin ] && $RUN -m pip install --disable-pip-version-check --only-binary=:all: $OPT_MAC >/dev/null 2>&1
   touch "$EXTRA"
 fi
 [ "$1" = "--prepara" ] && exit 0                             # SCN.app: prima prepara (con l'avviso), poi avvia

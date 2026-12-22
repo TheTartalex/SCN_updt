@@ -6743,7 +6743,7 @@ def _tight_corners(D, dpi, pad):
 # Se i due giudici non bastano (margine basso) la foto resta com'e' e viene segnata "da controllare".
 _face = None
 _scene = {}
-ORIENT_URL = 'https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/image_classification_ppresnet/image_classification_ppresnet50_2022jan.onnx'
+ORIENT_URL = 'https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/image_classification_ppresnet/image_classification_ppresnet50_2022jan.onnx'   # (5.31) commit fisso
 ORIENT_ONNX = os.path.join(HERE, 'modelli', 'resnet50_imagenet.onnx')
 _MEAN = np.array([0.485, 0.456, 0.406], np.float32); _STD = np.array([0.229, 0.224, 0.225], np.float32)
 LAST_ORIENT = {}
@@ -6751,18 +6751,12 @@ LAST_ORIENT = {}
 
 def ensure_orient_model(log=lambda m: None):
     """Scarica una volta la rete per il verso (~100 MB). In background all'avvio."""
-    if os.path.exists(ORIENT_ONNX) and os.path.getsize(ORIENT_ONNX) > 50e6: return True
+    import verifica
+    pin = verifica.expected('image_classification_ppresnet50_2022jan.onnx')
+    if verifica.is_good(ORIENT_ONNX, pin): return True            # (5.31) intera e con l'impronta giusta, se no si riscarica
     try:
-        import urllib.request
-        tmp = ORIENT_ONNX + '.part'
-        with urllib.request.urlopen(ORIENT_URL, timeout=60) as r, open(tmp, 'wb') as f:
-            while True:
-                b = r.read(1 << 20)
-                if not b: break
-                f.write(b)
-        if os.path.getsize(tmp) > 50e6:
-            os.replace(tmp, ORIENT_ONNX); log('verso delle foto: rete scaricata'); return True
-        os.remove(tmp)
+        verifica.download(ORIENT_URL, ORIENT_ONNX, pin)
+        log('verso delle foto: rete scaricata e controllata'); return True
     except Exception as e:
         log(f'verso delle foto: download non riuscito ({e})')
     return False
