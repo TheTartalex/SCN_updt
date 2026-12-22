@@ -1,6 +1,6 @@
 """SCN - aggiornamento automatico: la versione nuova si scarica, si controlla e si installa da sola.
 
-Solo se chi usa SCN l'ha acceso (SCANNER > updates > install by itself; all'inizio e' spento). Fa quello che si farebbe a
+Solo se chi usa SCN l'ha acceso (SETTINGS > updates > install by itself; all'inizio e' spento). Fa quello che si farebbe a
 mano - scaricare lo zip, scompattarlo sopra la cartella di SCN - con in piu' i controlli e il ritorno indietro:
   1. con SCN aperto, in sottofondo: scarica lo zip di questo sistema in .aggiorna/, ne controlla l'impronta SHA-256 (quella
      che GitHub scrive accanto al file, o SHA256SUMS.txt nella Release: se non c'e' nessuna delle due NON si installa),
@@ -10,6 +10,9 @@ mano - scaricare lo zip, scompattarlo sopra la cartella di SCN - con in piu' i c
   3. prova che la versione nuova si carica. Qualunque errore: rimette i file di prima. Archivio e impostazioni non si toccano.
 Una versione che non si e' installata non si riprova da sola: resta l'avviso, col download a mano come sempre.
 L'impronta viene dallo stesso posto dello zip: ferma un file rovinato o cambiato per strada, non un account GitHub rubato.
+
+(5.33) SCN installato in Programmi con l'installer: stessa cosa, ma si scarica SCN_<versione>_win64_setup.exe e la seconda parte
+la fa lui, in silenzio, dopo il permesso di Windows. Se il permesso non arriva o qualcosa va storto resta la versione di prima.
 
 Usa solo la libreria standard: la seconda parte gira con SCN chiuso, copiata in .aggiorna/."""
 import os, re, sys, json, time, stat, shutil, hashlib, zipfile, tarfile, filecmp, tempfile, threading, subprocess, urllib.request, urllib.parse
@@ -45,6 +48,10 @@ def posto(here=HERE, exe=None):
     if sys.platform == 'darwin':
         m = re.match(r'(.*?/[^/]+\.app)/Contents/Resources/python-', exe)
         return {'tipo': 'mac', 'radice': m.group(1), 'lavoro': os.path.join(here, '.aggiorna')} if m else None
+    if os.name == 'nt':                                    # (5.33) installato in Programmi: qui c'e' la copia di chi usa SCN
+        import installato
+        m = installato.leggi(here)
+        if m.get('programmi'): return {'tipo': 'installato', 'radice': m['programmi'], 'lavoro': os.path.join(fuori, '.aggiorna')}
     if os.path.basename(here).lower() != 'programma': return None
     if os.path.isdir(os.path.join(fuori, '.git')): return None
     if os.name == 'nt':
@@ -61,6 +68,7 @@ def puo(p=None):
     if p['tipo'] == 'mac':
         if '/AppTranslocation/' in p['radice']: return 'Move SCN to Applications first (Install SCN does it): from here macOS does not let it update itself.'
         d = os.path.dirname(p['radice'])
+    elif p['tipo'] == 'installato': d = os.path.dirname(p['lavoro'])      # in Programmi scrive l'installer, col permesso di Windows
     else:
         d = p['radice']
     try:                                                   # si prova a scrivere davvero: os.access su Windows non basta
@@ -140,7 +148,7 @@ def prepara(rel, asset, versione, attuale, p=None, log=print, progresso=None, pr
     p = p or posto(); perche = puo(p)
     if perche: raise NonSiPuo(perche)
     lav = p['lavoro']; pronto = _json(os.path.join(lav, 'pronto.json'))
-    if pronto.get('versione') == versione and os.path.isdir(pronto.get('nuovo') or ''): return pronto
+    if pronto.get('versione') == versione and os.path.exists(pronto.get('nuovo') or ''): return pronto
     url = asset.get('browser_download_url') or ''
     if not _url_ok(url, prova): raise NonSiPuo('the download address is not on GitHub')
     sha = impronta(rel, asset, prova)
@@ -149,10 +157,14 @@ def prepara(rel, asset, versione, attuale, p=None, log=print, progresso=None, pr
     mb = int(asset.get('size') or 0)
     libero = shutil.disk_usage(lav).free
     if libero < mb * 5 + 300 * 2 ** 20: raise NonSiPuo(f'not enough free disk space for the update ({libero // 2 ** 20} MB free)')
-    zp = os.path.join(lav, 'nuovo.zip')
+    zp = os.path.join(lav, 'SCN_setup.exe' if p['tipo'] == 'installato' else 'nuovo.zip')
     try:
         log(f'aggiornamento: scarico SCN {versione} ({mb // 2 ** 20} MB)')
         verifica.download(url, zp, (mb or None, sha), progresso, ua=UA)
+        if p['tipo'] == 'installato':
+            r = {'versione': versione, 'da': attuale, 'tipo': 'installato', 'nuovo': zp, 'radice': p['radice'], 'here': HERE, 'sha': sha}
+            _json(os.path.join(lav, 'pronto.json'), r)
+            log(f'aggiornamento: installer di SCN {versione} scaricato e controllato, parte alla chiusura'); return r
         dove = os.path.join(lav, 'nuovo')
         os.makedirs(dove)
         if p['tipo'] == 'mac':
@@ -176,7 +188,34 @@ def prepara(rel, asset, versione, attuale, p=None, log=print, progresso=None, pr
 def pronto(p=None):
     p = p or posto()
     r = _json(os.path.join(p['lavoro'], 'pronto.json')) if p else {}
-    return r if r.get('versione') and os.path.isdir(r.get('nuovo') or '') and vtuple(r['versione']) > vtuple(versione_di(HERE)) else {}
+    return r if r.get('versione') and os.path.exists(r.get('nuovo') or '') and vtuple(r['versione']) > vtuple(versione_di(HERE)) else {}
+
+
+def _setup(r, lav, riapri, log):
+    """(5.33) l'installer nuovo, in silenzio, col permesso di Windows. Aspetta lui che SCN sia chiuso; com'e' andata si vede al
+    prossimo avvio (esito). -> True se e' partito"""
+    import ctypes
+    from ctypes import wintypes as T
+
+    class Info(ctypes.Structure):
+        _fields_ = [('cbSize', T.DWORD), ('fMask', T.ULONG), ('hwnd', T.HWND), ('lpVerb', T.LPCWSTR), ('lpFile', T.LPCWSTR), ('lpParameters', T.LPCWSTR),
+                    ('lpDirectory', T.LPCWSTR), ('nShow', ctypes.c_int), ('hInstApp', T.HINSTANCE), ('lpIDList', ctypes.c_void_p), ('lpClass', T.LPCWSTR),
+                    ('hkeyClass', T.HKEY), ('dwHotKey', T.DWORD), ('hIcon', T.HANDLE), ('hProcess', T.HANDLE)]
+    h = hashlib.sha256()
+    with open(r['nuovo'], 'rb') as fh:                     # di nuovo, un attimo prima di dargli i permessi
+        for b in iter(lambda: fh.read(1 << 20), b''): h.update(b)
+    ok, err = False, 'the installer was changed after the download'
+    if h.hexdigest() == r.get('sha'):
+        i = Info(cbSize=ctypes.sizeof(Info), fMask=0x40 | 0x100, lpVerb='runas', lpFile=r['nuovo'], lpParameters='/S /AGGIORNA' + (' /RIAPRI' if riapri else ''), lpDirectory=lav, nShow=0)
+        S = ctypes.WinDLL('shell32', use_last_error=True).ShellExecuteExW; S.argtypes = [ctypes.POINTER(Info)]
+        ok = bool(S(ctypes.byref(i))); e = ctypes.get_last_error()
+        err = 'Windows did not get the permission to install it' if e == 1223 else f'the installer did not start: Windows error {e}'
+    if not ok:
+        os.remove(os.path.join(lav, 'pronto.json'))
+        _json(os.path.join(lav, 'esito.json'), {'versione': r['versione'], 'da': r['da'], 'ok': False, 'errore': err}); log('aggiornamento: ' + err); return False
+    _json(os.path.join(lav, 'provato.json'), {'versione': r['versione'], 'da': r['da'], 't': time.time()})
+    os.remove(os.path.join(lav, 'pronto.json'))
+    log(f'aggiornamento: parte l\'installer di SCN {r["versione"]}'); return True
 
 
 def lancia(riapri, pids, log=print):
@@ -184,6 +223,7 @@ def lancia(riapri, pids, log=print):
     p = posto(); r = pronto(p)
     if not r: return False
     lav = p['lavoro']; me = os.path.join(lav, 'esegui.py')
+    if p['tipo'] == 'installato': return _setup(r, lav, riapri, log)
     shutil.copyfile(os.path.join(HERE, 'aggiorna.py'), me)
     env = {k: v for k, v in os.environ.items() if not k.startswith(('PYTHON', '_PYI'))}
     if p['tipo'] == 'win64':
@@ -239,6 +279,11 @@ def esito():
     p = posto()
     if not p: return {}
     f = os.path.join(p['lavoro'], 'esito.json'); r = _json(f)
+    t = _json(os.path.join(p['lavoro'], 'provato.json'))   # (5.33) l'installer e' partito: SCN adesso e' quello nuovo?
+    if t.get('versione') and not r:
+        r = {'versione': t['versione'], 'da': t.get('da'), 'ok': vtuple(versione_di(HERE)) >= vtuple(t['versione'])}
+        if not r['ok']: r['errore'] = 'the installer did not finish'
+        os.remove(os.path.join(p['lavoro'], 'provato.json')); _json(f, r)
     if not r:
         if os.path.isdir(p['lavoro']) and not pronto(p) and not _json(os.path.join(p['lavoro'], 'in_corso.json')): _butta(p['lavoro'])
         return {}

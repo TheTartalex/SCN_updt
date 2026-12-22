@@ -671,7 +671,7 @@ D. INSTALLED OR DOWNLOADED AT RUN TIME (not inside the release zip unless stated
                  inside the rapidocr wheel (see C-rapidocr)
     Text:        licenze/Apache-2.0.txt
 
-[D8] llama.cpp (llama-server and its libraries; release builds b11669 and b12110)
+[D8] llama.cpp (llama-server and its libraries; release build b12110)
     Copyright:   Copyright (c) 2023-2026 The ggml authors
     Author:      ggml-org / Georgi Gerganov and contributors
     URL:         https://github.com/ggml-org/llama.cpp

@@ -12,7 +12,8 @@ SICUREZZA (stessa idea di LanUSB: si abbina una volta, poi solo chi e' abbinato 
   - il server crea un codice di 12 caratteri, valido 10 minuti e per una postazione sola. La postazione lo scrive una volta
     e riceve una chiave sua, casuale, di 256 bit: da li' in poi si presenta con quella. Ogni postazione si toglie da sola;
   - tutto passa in TLS 1.2 con chiave condivisa (ECDHE-PSK, ChaCha20-Poly1305): cifrato, e ognuno dei due sa che l'altro ha
-    la chiave. Niente certificati e niente librerie in piu', ma serve Python 3.13 (ssl.HAS_PSK): i pacchetti ce l'hanno;
+    la chiave. Niente certificati e niente librerie in piu'. Il modulo ssl la offre da Python 3.13; il pacchetto Windows ha
+    il 3.12: li' le stesse funzioni si chiamano direttamente nella OpenSSL che Python ha gia' caricato (_psk_ctypes);
   - la porta della pagina di SCN (8765) resta chiusa dentro il computer: qui c'e' un altro server, con sei richieste in tutto.
 
 Il protocollo (porta TCP 8790, corpo JSON):
@@ -23,7 +24,7 @@ Il protocollo (porta TCP 8790, corpo JSON):
   GET    /passata/<id>/<n>       -> l'immagine n
   DELETE /passata/<id>           -> buttata via
 La ricerca dei server: domanda UDP in broadcast sulla porta 8791 (dice solo nome e porta: le chiavi non c'entrano)."""
-import os, re, ssl, sys, json, time, socket, shutil, socketserver, hashlib, secrets, threading, http.client
+import os, re, ssl, sys, json, time, socket, shutil, socketserver, hashlib, secrets, threading, http.client, ctypes
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -36,7 +37,7 @@ DOMANDA = b'SCN-CERCA-1'
 ALFABETO = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'              # Crockford: senza I L O U, che si confondono
 CODICE_S = 600                                             # secondi di vita del codice
 ABBINA = 'abbina'
-NO_PSK = 'Sharing a scanner needs Python 3.13 or newer: this copy of SCN runs on Python ' + sys.version.split()[0] + '.'
+NO_PSK = 'This copy of SCN cannot share a scanner: use the ready-made package (zip or installer).'
 
 
 class Rifiutato(RuntimeError):
@@ -47,8 +48,100 @@ class NonRaggiungibile(ConnectionError):
     pass
 
 
+# ---- chiave condivisa con Python 3.12: le stesse funzioni di OpenSSL che ssl usa dal 3.13
+_CB_SERVER = ctypes.CFUNCTYPE(ctypes.c_uint, ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_ubyte), ctypes.c_uint)
+_CB_CLIENT = ctypes.CFUNCTYPE(ctypes.c_uint, ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_char), ctypes.c_uint,
+                              ctypes.POINTER(ctypes.c_ubyte), ctypes.c_uint)
+_SSL = [None]
+
+
+def _libssl():
+    """la OpenSSL gia' caricata dal modulo ssl (mai un'altra), o None"""
+    if _SSL[0] is None:
+        _SSL[0] = False
+        for n, nc in ((('libssl-3-x64.dll', 'libcrypto-3-x64.dll'), ('libssl-3.dll', 'libcrypto-3.dll')) if os.name == 'nt'
+                      else (('libssl.so.3', 'libcrypto.so.3'),)):
+            try:
+                if os.name == 'nt':
+                    gm = ctypes.WinDLL('kernel32').GetModuleHandleW; gm.argtypes = [ctypes.c_wchar_p]; gm.restype = ctypes.c_void_p
+                    if not gm(n) or not gm(nc): continue
+                    l, lc = ctypes.CDLL(n), ctypes.CDLL(nc)
+                else: l, lc = (ctypes.CDLL(x, mode=os.RTLD_NOLOAD | os.RTLD_NOW) for x in (n, nc))
+                lc.OpenSSL_version.argtypes = [ctypes.c_int]; lc.OpenSSL_version.restype = ctypes.c_char_p
+                if lc.OpenSSL_version(0).decode() != ssl.OPENSSL_VERSION: continue       # ssl ne ha un'altra dentro di se'
+                l.SSL_CTX_get_options.argtypes = [ctypes.c_void_p]; l.SSL_CTX_get_options.restype = ctypes.c_uint64
+                l.SSL_CTX_set_psk_server_callback.argtypes = [ctypes.c_void_p, _CB_SERVER]; l.SSL_CTX_set_psk_server_callback.restype = None
+                l.SSL_CTX_set_psk_client_callback.argtypes = [ctypes.c_void_p, _CB_CLIENT]; l.SSL_CTX_set_psk_client_callback.restype = None
+                _SSL[0] = l; break
+            except (OSError, AttributeError): continue
+    return _SSL[0] or None
+
+
+def _ctx_ptr(ctx):
+    """l'SSL_CTX dentro un SSLContext: e' il primo campo dopo l'intestazione dell'oggetto. Solo su CPython 3.12, e solo se le
+    opzioni lette da li' sono proprio quelle del contesto (se no non si tocca niente)"""
+    if sys.implementation.name != 'cpython' or sys.version_info[:2] != (3, 12) or hasattr(sys, 'gettotalrefcount'): return None
+    l = _libssl()
+    if not l: return None
+    p = ctypes.c_void_p.from_address(id(ctx) + object.__basicsize__).value
+    if not p: return None
+    for o in (ssl.OP_NO_TICKET, ssl.OP_CIPHER_SERVER_PREFERENCE):      # si cambia di qui e si guarda di la', due volte
+        ctx.options ^= o
+        if l.SSL_CTX_get_options(p) & 0xFFFFFFFF != int(ctx.options) & 0xFFFFFFFF: return None
+    ctx.options |= ssl.OP_NO_TICKET
+    return p
+
+
+def _psk_ctypes(ctx, server=None, client=None):
+    p = _ctx_ptr(ctx)
+    if not p: raise RuntimeError(NO_PSK)
+    if server:
+        def cb(_s, ident, psk, massimo):
+            try: k = server((ident or b'').decode('utf-8', 'replace'))
+            except Exception: k = b''                      # mai un'eccezione dentro OpenSSL: 0 = sconosciuto
+            if not k or len(k) > massimo: return 0
+            ctypes.memmove(psk, k, len(k)); return len(k)
+        f = _CB_SERVER(cb); _libssl().SSL_CTX_set_psk_server_callback(p, f)
+    else:
+        def cb(_s, _h, ident, mi, psk, massimo):
+            try: i, k = client(None); i = i.encode() + b'\0'
+            except Exception: return 0
+            if len(i) > mi or len(k) > massimo: return 0
+            ctypes.memmove(ident, i, len(i)); ctypes.memmove(psk, k, len(k)); return len(k)
+        f = _CB_CLIENT(cb); _libssl().SSL_CTX_set_psk_client_callback(p, f)
+    ctx._scn_cb = f                                        # deve vivere quanto il contesto
+
+
+def metti_chiave(ctx, server=None, client=None):
+    if getattr(ssl, 'HAS_PSK', False):
+        if server: ctx.set_psk_server_callback(server, None)
+        else: ctx.set_psk_client_callback(client)
+    else: _psk_ctypes(ctx, server, client)
+
+
+_DISP = [None]
+
+
+def _prova_chiave(k):
+    """una stretta di mano in memoria, senza rete: riesce solo con la chiave giusta (b'k' * 32)?"""
+    a, b, s, c = ssl.MemoryBIO(), ssl.MemoryBIO(), _contesto(True), _contesto(False)
+    metti_chiave(s, server=lambda i: b'k' * 32 if i == 'prova' else b''); metti_chiave(c, client=lambda _: ('prova', k))
+    capi = {'s': s.wrap_bio(a, b, server_side=True), 'c': c.wrap_bio(b, a)}; fatti = set()
+    try:
+        for _ in range(6):
+            for n, o in capi.items():
+                try: o.do_handshake(); fatti.add(n)
+                except ssl.SSLWantReadError: pass
+    except ssl.SSLError: return False
+    return len(fatti) == 2 and capi['c'].cipher()[0] == CIFRE
+
+
 def disponibile():
-    return bool(getattr(ssl, 'HAS_PSK', False))
+    if getattr(ssl, 'HAS_PSK', False): return True
+    if _DISP[0] is None:
+        try: _DISP[0] = _prova_chiave(b'k' * 32) and not _prova_chiave(b'x' * 32)
+        except Exception: _DISP[0] = False
+    return _DISP[0]
 
 
 def locale(ip):
@@ -161,7 +254,7 @@ class Server:
         self.errore = ''
         if not disponibile(): self.errore = NO_PSK; return False
         shutil.rmtree(TMP, ignore_errors=True)
-        ctx = _contesto(True); ctx.set_psk_server_callback(self._psk, None)
+        ctx = _contesto(True); metti_chiave(ctx, server=self._psk)
         fuori = self
 
         class H(_Richiesta):
@@ -184,9 +277,12 @@ class Server:
                 try:                                       # la stretta di mano TLS qui, nel suo thread: chi non la finisce non blocca gli altri
                     fuori._qui.chi = None
                     try:
-                        req.settimeout(20); req = ctx.wrap_socket(req, server_side=True)
-                        req.settimeout(60)
+                        req.settimeout(20); req = ctx.wrap_socket(req, server_side=True, do_handshake_on_connect=False)
+                        req.do_handshake(); req.settimeout(60)
                     except (OSError, ValueError):
+                        try:                               # il rifiuto deve arrivare: chiudendo di colpo Windows lo butta, e la postazione
+                            req.shutdown(socket.SHUT_WR); req.settimeout(1); req.recv(1)     # direbbe "non risponde" invece di "abbinala di nuovo"
+                        except (OSError, ValueError): pass
                         try: req.close()
                         except OSError: pass
                         return
@@ -442,7 +538,7 @@ def cerca(secondi=1.5):
 def _chiedi(indirizzo, porta, ident, chiave, metodo, via, corpo=None, timeout=15, su=None):
     """una richiesta -> dict (o, con su=percorso, il file scritto li')"""
     if not disponibile(): raise RuntimeError(NO_PSK)
-    ctx = _contesto(False); ctx.set_psk_client_callback(lambda _: (ident, chiave))
+    ctx = _contesto(False); metti_chiave(ctx, client=lambda _: (ident, chiave))
     c = http.client.HTTPSConnection(indirizzo, porta, timeout=min(timeout, 5), context=ctx)      # 5 s per rispondere al primo contatto
     try:
         try:

@@ -15,23 +15,25 @@ import numpy as np
 import cv2
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DIR = os.path.join(HERE, 'modelli', 'llama')          # binari
-CACHE = os.path.join(HERE, 'modelli', 'gguf')         # modelli scaricati (LLAMA_CACHE)
+import modelli                                        # (5.32) la cartella dei modelli si puo' scegliere (SETTINGS)
+
+
+def _cache(): return os.path.join(modelli.cartella(), 'gguf')         # modelli scaricati (LLAMA_CACHE)
+def _caches(): return [os.path.join(r, 'gguf') for r in modelli.radici()]
 LOGF = os.path.join(HERE, 'lettura_profonda_log.txt')
 PORT = 8766
 VERSION = 8            # (8 = 3.42: verso scelto dalla sicurezza del modello, zoom sulla scritta, campionamento da trascrizione; 7 = le domande della 5) versione della lettura profonda
 FRONT_VERSION = 3      # versione della descrizione dei fronti (3 = indizi prima delle conclusioni, eta' apparente per persona, piu' risoluzione)
 REDO = (6,)            # letture fatte con le domande della versione 6 (peggiori): si rifanno da sole
-TAG = 'b11669'
-BUILDS = {'vulkan': f'https://github.com/ggml-org/llama.cpp/releases/download/{TAG}/llama-{TAG}-bin-win-vulkan-x64.zip',
-          'cpu': f'https://github.com/ggml-org/llama.cpp/releases/download/{TAG}/llama-{TAG}-bin-win-cpu-x64.zip'}
+TAG = 'b12110'         # (5.33) una llama.cpp sola per tutti i lettori (prima b11669, e questa a parte per German HW)
 
 
 # (4.15) i lettori anche su macOS e Linux: la stessa llama.cpp, nella build del sistema. 'vulkan' = quella con la scheda
 # video (su Mac la build arm64 usa Metal da sola), 'cpu' = senza.
-import platform as _pf
-_ARM = _pf.machine().lower() in ('arm64', 'aarch64')
-if os.name == 'nt': _OSB = {'vulkan': 'win-vulkan-x64', 'cpu': 'win-cpu-x64'}; _EXT = '.zip'
+# (5.33) il processore vero, non quello del Python: su Windows ARM SCN e' x64 emulato ma il lettore puo' essere nativo
+import macchina
+_ARM = macchina.ARM
+if os.name == 'nt': _OSB = {'vulkan': 'win-cpu-arm64' if _ARM else 'win-vulkan-x64', 'cpu': 'win-cpu-arm64' if _ARM else 'win-cpu-x64'}; _EXT = '.zip'
 elif sys.platform == 'darwin': _OSB = {'vulkan': 'macos-arm64' if _ARM else 'macos-x64', 'cpu': 'macos-arm64' if _ARM else 'macos-x64'}; _EXT = '.tar.gz'
 else: _OSB = {'vulkan': 'ubuntu-vulkan-arm64' if _ARM else 'ubuntu-vulkan-x64', 'cpu': 'ubuntu-arm64' if _ARM else 'ubuntu-x64'}; _EXT = '.tar.gz'
 EXE_NAME = 'llama-server.exe' if os.name == 'nt' else 'llama-server'
@@ -103,7 +105,8 @@ _RUN = [None]                   # quale file gira adesso in llama-server
 
 def _repo_dir(model):
     org, _, rest = model.partition('/')
-    return os.path.join(CACHE, 'models--%s--%s' % (org, rest.partition(':')[0]))
+    n = 'models--%s--%s' % (org, rest.partition(':')[0])
+    return next((os.path.join(c, n) for c in _caches() if os.path.isdir(os.path.join(c, n))), os.path.join(_cache(), n))
 
 
 VRAM_GB = gpu_vram_gb()
@@ -126,13 +129,13 @@ MODELS['auto'] = MODELS['ita']
 #   deu = LightOnOCR-3-1B Historic German Handwriting (b-straub, pesi CC BY-SA 4.0, base LightOnOCR-3-1B Apache 2.0):
 #         corsivo tedesco, Kurrent e scrittura latina, 1790-meta' '900; CER 4,7% sulle sue 610 pagine di prova. Vuole
 #         l'immagine sola, senza testo, temperatura 0, penalita' 1,1 sugli ultimi 20 gettoni. Non addestrato su righe
-#         sciolte e cartoncini: sui retro e' da provare. Gira con una build di llama.cpp piu' nuova (b12110), tenuta a parte.
+#         sciolte e cartoncini: sui retro e' da provare. Vuole una llama.cpp recente (la b11669 non lo conosce).
 #   pad = PaddleOCR-VL 1.6 (PaddlePaddle, Apache 2.0): 0,9B, 109 lingue, stampa e scritto a mano. Prompt "OCR:".
 # MAI AVVIATI DA CHI LI HA SCRITTI QUI: la prima prova vera e' sul PC.
 MODELS['deu'] = ('b-straub/LightOnOCR-3-1B-Historic-German-Handwriting:direct', 'German HW', 1.5)
 MODELS['pad'] = ('PaddlePaddle/PaddleOCR-VL-1.6-GGUF:direct', 'PaddleOCR-VL', 2.0)
 DIRECT = {
-    MODELS['deu'][0]: {'files': ('text-q8_0.gguf', 'mmproj-bf16.gguf'), 'tag': 'b12110', 'commit': '88e5812e76894e89d95595ba67f5111661407726'},
+    MODELS['deu'][0]: {'files': ('text-q8_0.gguf', 'mmproj-bf16.gguf'), 'tag': None, 'nuova': True, 'commit': '88e5812e76894e89d95595ba67f5111661407726'},
     MODELS['pad'][0]: {'files': ('PaddleOCR-VL-1.6-GGUF.gguf', 'PaddleOCR-VL-1.6-GGUF-mmproj.gguf', 'chat_template.jinja'), 'tag': None,
                        'commit': '511b09642bb324401f15f97cc23bc67e8f0a291d'},
     # (5.31) anche questi file per file, a un commit fisso e con l'impronta SHA-256 (verifica.py): prima li scaricava
@@ -302,20 +305,42 @@ def _download(url, dst, label, expect_mb=None, pin=None):
 
 
 def _bin_dir(kind, tag=None):
-    return os.path.join(DIR, kind if not tag or tag == TAG else f'{kind}-{tag}')
+    n = f'{kind}-{tag or TAG}'
+    return next((d for d in (os.path.join(r, 'llama', n) for r in modelli.radici()) if os.path.exists(os.path.join(d, EXE_NAME))), os.path.join(modelli.cartella(), 'llama', n))
 
 
-def _ensure_binaries(kind, tag=None):
+def _vecchia(kind):
+    """la llama.cpp delle versioni di SCN fino alla 5.32 (cartella senza numero): serve ancora se la nuova non si puo' scaricare"""
+    return next((p for p in (os.path.join(r, 'llama', kind, EXE_NAME) for r in modelli.radici()) if os.path.exists(p)), None)
+
+
+def _motore(kind, model):
+    """il motore per quel lettore: la build di adesso; senza rete quella di prima, se il lettore ci gira. Con la nuova a posto la vecchia si toglie"""
+    try: exe = _ensure_binaries(kind, _tag_for(model))
+    except _Superseded: raise
+    except Exception:
+        v = _vecchia(kind)
+        if not v or (DIRECT.get(model) or {}).get('nuova'): raise
+        _log(f'llama.cpp {TAG} non scaricata: per ora uso quella di prima'); return v
+    v = os.path.join(modelli.cartella(), 'llama', kind)
+    if os.path.exists(os.path.join(v, EXE_NAME)):
+        shutil.rmtree(v, ignore_errors=True); _log(f'tolta la llama.cpp di prima ({v})')
+    return exe
+
+
+def _ensure_binaries(kind, tag=None, scarica=None):
     """-> llama-server.exe per quel backend (scaricata se manca). tag: una build diversa per un lettore che la vuole."""
     d = _bin_dir(kind, tag)
     exe = os.path.join(d, EXE_NAME)
     if os.path.exists(exe): return exe
-    os.makedirs(DIR, exist_ok=True)
+    os.makedirs(os.path.dirname(d), exist_ok=True)
     z = d + _EXT
-    _set('download_bin', f'downloading llama.cpp ({kind}{" " + tag if tag else ""})…', 0)
+    if not scarica: _set('download_bin', f'downloading llama.cpp ({kind}{" " + tag if tag else ""})…', 0)
     import verifica
     u = _build_url(kind, tag)
-    _download(u, z, f'llama.cpp {kind}', pin=verifica.expected(u.rsplit('/', 1)[1]))    # (5.31) la build esatta del tag
+    pin = verifica.expected(u.rsplit('/', 1)[1])
+    if scarica: scarica(u, z, pin)                      # (5.32) dalla finestra SETTINGS: lo stato del lettore non cambia
+    else: _download(u, z, f'llama.cpp {kind}', pin=pin)    # (5.31) la build esatta del tag
     tmpd = d + '_tmp'
     shutil.rmtree(tmpd, ignore_errors=True)
     if _EXT == '.zip':
@@ -399,8 +424,10 @@ def kill_orphans():
     la porta e la memoria della scheda video, e il nuovo non parte. Chiudo solo quelli della nostra cartella."""
     if os.name != 'nt':
         try:                                            # (4.15) macOS / Linux: i llama-server partiti dalla nostra cartella
-            r = subprocess.run(['pgrep', '-f', os.path.join(DIR, '')], capture_output=True, text=True, timeout=10)
-            pids = [int(x) for x in (r.stdout or '').split() if x.strip().isdigit() and int(x) != os.getpid()]
+            pids = []
+            for d in (os.path.join(r_, 'llama', '') for r_ in modelli.radici()):
+                r = subprocess.run(['pgrep', '-f', re.escape(d)], capture_output=True, text=True, timeout=10)
+                pids += [int(x) for x in (r.stdout or '').split() if x.strip().isdigit() and int(x) != os.getpid()]
             for pid in pids:
                 try: os.kill(pid, 15)
                 except OSError: pass
@@ -409,8 +436,9 @@ def kill_orphans():
             _log(f'pulizia llama-server: {e}')
         return
     try:
-        ps = ("Get-CimInstance Win32_Process -Filter \"Name='llama-server.exe'\" | "
-              f"Where-Object {{ $_.ExecutablePath -like '{DIR}*' }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force; $_.ProcessId }}")
+        noi = ','.join("'" + os.path.join(r_, 'llama', '').replace("'", "''") + "'" for r_ in modelli.radici())
+        ps = (f"$n = @({noi}); Get-CimInstance Win32_Process -Filter \"Name='llama-server.exe'\" | "
+              "Where-Object { $e = [string]$_.ExecutablePath; @($n | Where-Object { $e.StartsWith($_, 'OrdinalIgnoreCase') }).Count } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force; $_.ProcessId }")
         r = subprocess.run(['powershell', '-NoProfile', '-Command', ps], capture_output=True, text=True, timeout=30,
                            creationflags=0x08000000)
         pids = [x for x in (r.stdout or '').split() if x.strip().isdigit()]
@@ -427,7 +455,7 @@ def _port_free():
 
 
 def _direct_dir(model):
-    return os.path.join(CACHE, 'direct', model.partition(':')[0].replace('/', '--'))
+    return os.path.join(_cache(), 'direct', model.partition(':')[0].replace('/', '--'))
 
 
 def _direct_files(model, full=False):
@@ -438,7 +466,7 @@ def _direct_files(model, full=False):
     out = []
     for f in spec['files']:
         pin = _pin(model, f)
-        p = os.path.join(_direct_dir(model), f)
+        p = modelli.trova('gguf', 'direct', model.partition(':')[0].replace('/', '--'), f)
         if not verifica.is_good(p, pin) if full else not _size_ok(p, pin):
             p = _legacy_file(model, f, pin, full)              # (5.31) gia' scaricato da llama-server (-hf) prima della 5.31
         if not p: return None
@@ -477,7 +505,7 @@ def _download_direct(model, name, gen=None):
         if gen is not None and gen != _GEN[0]: raise _Superseded()
         dst = os.path.join(d, f); pin = _pin(model, f)
         import verifica
-        if verifica.is_good(dst, pin) or _legacy_file(model, f, pin, True): continue
+        if verifica.is_good(modelli.trova('gguf', 'direct', repo.replace('/', '--'), f), pin) or _legacy_file(model, f, pin, True): continue
         _set('download_model', f'downloading {name} {i}/{len(files)}…', 0.0)
         rev = DIRECT[model].get('commit') or 'main'          # (5.31) sempre la stessa versione dei file
         _download(f'https://huggingface.co/{repo}/resolve/{rev}/{f}', dst, f'downloading {name} {i}/{len(files)}', pin=pin)
@@ -519,8 +547,8 @@ def _local_files(model):
 def _launch(exe, model, ngl, ctx=6144):
     """avvia llama-server: dai file sul disco se ci sono, altrimenti -hf (scarica modello + mmproj in CACHE). -> Popen"""
     global _PROC
-    os.makedirs(CACHE, exist_ok=True)
-    env = dict(os.environ, LLAMA_CACHE=CACHE)
+    os.makedirs(_cache(), exist_ok=True)
+    env = dict(os.environ, LLAMA_CACHE=_cache())
     if os.name != 'nt':                                 # (4.15) le librerie della build stanno accanto al programma
         k_ = 'DYLD_LIBRARY_PATH' if sys.platform == 'darwin' else 'LD_LIBRARY_PATH'
         env[k_] = os.path.dirname(exe) + (os.pathsep + env[k_] if env.get(k_) else '')
@@ -576,7 +604,7 @@ class _Superseded(Exception):
 
 def _cache_bytes():
     n = 0
-    for root, _d, files in os.walk(CACHE):
+    for root, _d, files in os.walk(_cache()):
         for f in files:
             try: n += os.path.getsize(os.path.join(root, f))
             except OSError: pass
@@ -619,8 +647,8 @@ def _model_cached(model):
     name = repo.split('/')[-1].lower()                       # qwen3.8-27b-gguf
     stem = name[:-5] if name.endswith('-gguf') else name     # qwen3.8-27b
     try:
-        for root, _dirs, files in os.walk(CACHE):
-            here = (os.path.relpath(root, CACHE) + '/').replace('\\', '/').lower()
+        for root, _dirs, files in (x for c in _caches() for x in os.walk(c)):
+            here = (os.path.relpath(root, os.path.dirname(os.path.dirname(root))) + '/').replace('\\', '/').lower()
             for f in files:
                 fl = f.lower()
                 if not fl.endswith('.gguf') or 'mmproj' in fl: continue
@@ -653,7 +681,7 @@ def _start(level, gen=None, wake=False, mt=None):
     for kind, ngl in ladder:
         if gen is not None and gen != _GEN[0]: raise _Superseded()
         try:
-            exe = _ensure_binaries(kind, _tag_for(model))
+            exe = _motore(kind, model)
         except Exception as e:
             _log(f'binari {kind}: {e}'); continue
         if not _port_free():
@@ -830,7 +858,7 @@ def enable(level, log=lambda m: None):
         return                                      # gia' scelto quel modello
     _kill()                                         # ferma subito il modello vecchio (anche se stava caricando)
     _FAILS[0] = 0; _BACKEND[0] = None
-    if _model_cached(model) and any(os.path.exists(_exe_path(k, _tag_for(model))) for k in ('vulkan', 'cpu')):
+    if _model_cached(model) and any(os.path.exists(_exe_path(k, _tag_for(model))) or _vecchia(k) for k in ('vulkan', 'cpu')):
         # gia' scaricato: a disposizione subito, SENZA caricarlo. Entra in memoria alla prima cosa da analizzare.
         _set('ready', '', None, model=name, backend='', error='')
         STATE['detail'] = _asleep_detail()

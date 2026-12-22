@@ -218,7 +218,7 @@ One scanner on one computer, used by several SCN on the same network, whatever t
 
 The pass is made by the SCN that has the scanner, with its own driver, and the finished image is sent over: no USB driver to install and no raw USB over the network. Glass, document feeder and 48-bit prints; one pass at a time, the others wait in a queue. Film is still scanned from the computer with the scanner.
 
-Security: off until you turn it on; local network and Tailscale-like addresses only; a code works once and for 10 minutes, then each computer has its own random 256-bit key that you can **REMOVE**; everything runs in TLS 1.2 with a pre-shared key (ECDHE-PSK, ChaCha20-Poly1305). It needs Python 3.13, which the packages include. Ports: TCP 8790, UDP 8791 (search). The main page of SCN stays closed inside the computer.
+Security: off until you turn it on; local network and Tailscale-like addresses only; a code works once and for 10 minutes, then each computer has its own random 256-bit key that you can **REMOVE**; everything runs in TLS 1.2 with a pre-shared key (ECDHE-PSK, ChaCha20-Poly1305). It works with the Python inside every package (3.12 on Windows, 3.13 on Mac and Linux). Ports: TCP 8790, UDP 8791 (search). The main page of SCN stays closed inside the computer.
 
 **With LAN USB and other USB/IP programs** (`vicini.py`): if [LAN USB](https://github.com/TheTartalex/USB_SHARE_ON_LAN) shares the same scanner, SCN asks it for the scanner, waits for its turn and gives it back when it has finished. If the scanner is lent through USB/IP (LAN USB, usbipd-win, Linux usbip), SCN says to whom. A scanner that arrives through USB/IP is used like one plugged in here.
 
@@ -240,7 +240,7 @@ SCANS/
   .scn/         thumbnails, faces and names, cut settings, unrestored copies — keep it with the archive
 ```
 
-- Windows and Linux: `SCANS` is next to the program. macOS: in the folder chosen on first start. The archive folder can be moved from **SCANNER → archive → CHOOSE FOLDER**.
+- Windows and Linux: `SCANS` is next to the program. macOS: in the folder chosen on first start. The archive folder can be moved from **FOLDER → archive → CHOOSE FOLDER**.
 - `log.txt` (program folder) is the technical log.
 
 ---
@@ -249,7 +249,7 @@ SCANS/
 
 Your photos, scans, faces and text are **never uploaded**. SCN works offline and sends **no statistics**. It goes online only in these cases:
 
-- **New versions**: at start SCN asks GitHub once (`api.github.com/repos/criticalhitclub/SCN/releases/latest`) which is the latest release and shows a notice if there is a newer one. Nothing about you or your photos is sent; **DOWNLOAD** opens the zip in your browser. Nothing installs by itself unless you choose **BY ITSELF** (see [Updating](#updating)): then the zip is downloaded from the same release. Turn the check off in **SCANNER → updates → OFF**.
+- **New versions**: at start SCN asks GitHub once (`api.github.com/repos/criticalhitclub/SCN/releases/latest`) which is the latest release and shows a notice if there is a newer one. Nothing about you or your photos is sent; **DOWNLOAD** opens the zip in your browser. Nothing installs by itself unless you choose **BY ITSELF** (see [Updating](#updating)): then the zip is downloaded from the same release. Turn the check off in **SETTINGS → updates → OFF**.
 - **Linux** (and Mac when SCN.sh is run by hand), first start: Python 3.13 from python-build-standalone (~25 MB) if needed, and numpy, opencv-python-headless, Pillow, onnxruntime from PyPI (optional pyusb, rawpy).
 - **Photo orientation model** (~100 MB, OpenCV Zoo on GitHub): inside the Windows and Mac packages; downloaded in the background on Linux.
 - **Reading** engine (rapidocr, onnxruntime) from PyPI if missing; **optional readers**: llama.cpp from GitHub and the chosen model from Hugging Face (1–7 GB), only when you choose one.
@@ -334,7 +334,7 @@ Packages never contain the builder's archive, logs or personal corrections. `str
 
 SCN tells you when a new release is out (see [Privacy and network](#privacy-and-network)).
 
-**By itself** (`aggiorna.py`): choose **SCANNER → updates → BY ITSELF**. SCN downloads the zip in the background, checks its SHA-256 (the one GitHub shows next to the file, or a `SHA256SUMS.txt` in the release), and installs it when you close SCN, or at once with **RESTART AND UPDATE**; never during a scan. Only the changed files are replaced; if the new version does not load, the previous one is put back. A release without a SHA-256 is never installed by itself. The checksum stops a damaged file, not a stolen GitHub account.
+**By itself** (`aggiorna.py`): choose **SETTINGS → updates → BY ITSELF**. SCN downloads the zip in the background, checks its SHA-256 (the one GitHub shows next to the file, or a `SHA256SUMS.txt` in the release), and installs it when you close SCN, or at once with **RESTART AND UPDATE**; never during a scan. Only the changed files are replaced; if the new version does not load, the previous one is put back. A release without a SHA-256 is never installed by itself. The checksum stops a damaged file, not a stolen GitHub account.
 
 To try it without publishing: `strumenti/prova_aggiornamento.py` makes a fake newer release on this computer and opens SCN with it.
 

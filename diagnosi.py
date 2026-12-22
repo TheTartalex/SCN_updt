@@ -22,8 +22,8 @@ w(f'DIAGNOSI SCN  {datetime.datetime.now():%Y-%m-%d %H:%M:%S}')
 w(f'python {sys.version}')
 w(f'eseguibile {sys.executable}')
 w('\n== componenti del pacchetto')
-import platform
-w(f'windows {platform.platform()}  cpu {platform.machine()}  core {os.cpu_count()}')
+import platform, macchina
+w(f'windows {platform.platform()}  cpu {macchina.descrivi()}  core {os.cpu_count()}')
 for mod, what in (('numpy', 'calcolo'), ('cv2', 'immagini (OpenCV)'), ('PIL', 'file PNG/TIFF'), ('onnxruntime', 'reti neurali'),
                   ('win32com.client', 'driver WIA'), ('rapidocr', 'lettura retro (PP-OCRv6)'), ('rapidocr_onnxruntime', 'lettura retro (vecchio motore)'),
                   ('tkinter', 'finestre di scelta file')):

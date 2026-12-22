@@ -6744,7 +6744,13 @@ def _tight_corners(D, dpi, pad):
 _face = None
 _scene = {}
 ORIENT_URL = 'https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/image_classification_ppresnet/image_classification_ppresnet50_2022jan.onnx'   # (5.31) commit fisso
-ORIENT_ONNX = os.path.join(HERE, 'modelli', 'resnet50_imagenet.onnx')
+
+
+def orient_onnx():
+    import modelli                                    # (5.32) la cartella dei modelli si puo' scegliere
+    return modelli.trova('resnet50_imagenet.onnx')
+
+
 _MEAN = np.array([0.485, 0.456, 0.406], np.float32); _STD = np.array([0.229, 0.224, 0.225], np.float32)
 LAST_ORIENT = {}
 
@@ -6753,9 +6759,10 @@ def ensure_orient_model(log=lambda m: None):
     """Scarica una volta la rete per il verso (~100 MB). In background all'avvio."""
     import verifica
     pin = verifica.expected('image_classification_ppresnet50_2022jan.onnx')
-    if verifica.is_good(ORIENT_ONNX, pin): return True            # (5.31) intera e con l'impronta giusta, se no si riscarica
+    p = orient_onnx()
+    if verifica.is_good(p, pin): return True            # (5.31) intera e con l'impronta giusta, se no si riscarica
     try:
-        verifica.download(ORIENT_URL, ORIENT_ONNX, pin)
+        verifica.download(ORIENT_URL, p, pin)
         log('verso delle foto: rete scaricata e controllata'); return True
     except Exception as e:
         log(f'verso delle foto: download non riuscito ({e})')
@@ -6768,10 +6775,10 @@ def _scene_model():
     _scene['t'] = time.time(); _scene['sess'] = None
     try:
         import onnxruntime as ort
-        if os.path.exists(ORIENT_ONNX):
+        if os.path.exists(orient_onnx()):
             w = np.load(os.path.join(HERE, 'modelli', 'verso.npz'))
             _scene['w'] = {k: w[k] for k in w.files}
-            _scene['sess'] = ort.InferenceSession(ORIENT_ONNX, providers=['CPUExecutionProvider'])
+            _scene['sess'] = ort.InferenceSession(orient_onnx(), providers=['CPUExecutionProvider'])
     except Exception:
         _scene['sess'] = None
     return _scene['sess']

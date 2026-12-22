@@ -65,6 +65,26 @@ def _tiff_plain(path):
         return None
 
 
+def tiff_grigio(path):
+    """(5.33) TIFF in scala di grigi scritto da write_tiff -> (H,W) o (H,W,2) con la trasparenza, 8 o 16 bit; altrimenti None"""
+    import struct
+    try:
+        with open(path, 'rb') as fh:
+            hd = fh.read(8)
+            if hd[:4] != b'II*\0': return None
+            fh.seek(struct.unpack('<I', hd[4:])[0]); T = {}
+            for _ in range(struct.unpack('<H', fh.read(2))[0]):
+                t, typ, cnt, val = struct.unpack('<HHI4s', fh.read(12)); T[t] = (cnt, struct.unpack('<H', val[:2])[0] if typ == 3 else struct.unpack('<I', val)[0])
+            W, H, spp = T[256][1], T[257][1], T.get(277, (1, 1))[1]
+            if spp not in (1, 2) or T.get(259, (1, 1))[1] != 1 or T[262][1] != 1 or T[273][0] != 1: return None
+            bps = T[258][1]
+        if bps not in (8, 16): return None
+        a = np.fromfile(path, '<u2' if bps == 16 else np.uint8, W * H * spp, offset=T[273][1])
+        return a.reshape((H, W) if spp == 1 else (H, W, spp))
+    except Exception:
+        return None
+
+
 def load_raw(path):
     """-> (array RGB uint16/uint8 come nel file, valore massimo, dpi o None)."""
     a = _tiff_plain(path)
@@ -88,8 +108,8 @@ def load_raw(path):
     return a, mx, dpi
 
 
-def write_tiff(path, rgb, dpi=None, icc=None):
-    """TIFF non compresso a una striscia (8 o 16 bit, RGB): si scrive alla velocita' del disco, senza comprimere.
+def write_tiff(path, rgb, dpi=None, icc=None, xmp=None):
+    """TIFF non compresso a una striscia (8 o 16 bit; RGB, grigio, o uno dei due con la trasparenza in coda): si scrive alla velocita' del disco, senza comprimere.
     Va su un nome temporaneo e poi prende il nome vero: un file a meta' non sembra mai finito."""
     import struct
     a = rgb if rgb.ndim == 3 else rgb[..., None]
@@ -103,7 +123,7 @@ def write_tiff(path, rgb, dpi=None, icc=None):
         data_len = W * H * spp * bps // 8
         ifd = fh.tell()
         if ifd % 2: fh.write(b'\0'); ifd += 1
-        n_tags = 13 if icc else 12; extra = bytearray(); extra_off = ifd + 2 + n_tags * 12 + 4
+        n_tags = 12 + bool(icc) + (spp in (2, 4)) + bool(xmp); extra = bytearray(); extra_off = ifd + 2 + n_tags * 12 + 4
 
         def add_extra(b):
             off = extra_off + len(extra); extra.extend(b)
@@ -111,10 +131,12 @@ def write_tiff(path, rgb, dpi=None, icc=None):
             return off
         r = int(round(float(dpi or 300) * 10000))
         tags = [(256, 4, 1, W), (257, 4, 1, H),
-                (258, 3, spp, add_extra(struct.pack('<' + 'H' * spp, *([bps] * spp))) if spp > 2 else bps),
+                (258, 3, spp, add_extra(struct.pack('<' + 'H' * spp, *([bps] * spp))) if spp > 2 else bps | bps << 16 if spp == 2 else bps),
                 (259, 3, 1, 1), (262, 3, 1, 2 if spp >= 3 else 1), (273, 4, 1, 8), (277, 3, 1, spp), (278, 4, 1, H),
                 (279, 4, 1, data_len), (282, 5, 1, add_extra(struct.pack('<II', r, 10000))),
                 (283, 5, 1, add_extra(struct.pack('<II', r, 10000))), (296, 3, 1, 2)]
+        if spp in (2, 4): tags.append((338, 3, 1, 2))                        # l'ultimo canale e' trasparenza
+        if xmp: tags.append((700, 1, len(xmp), add_extra(bytes(xmp))))
         if icc: tags.append((34675, 7, len(icc), add_extra(bytes(icc))))      # profilo colore dentro il file
         out = struct.pack('<H', len(tags))
         for t, typ, cnt, val in sorted(tags):
@@ -123,6 +145,26 @@ def write_tiff(path, rgb, dpi=None, icc=None):
         fh.write(out + struct.pack('<I', 0)); fh.write(bytes(extra))
         fh.seek(4); fh.write(struct.pack('<I', ifd))
     os.replace(tmp, path)
+
+
+def bit_veri(a):
+    """(5.33) quanti bit porta davvero una lettura: 8 per uint8; per uint16 si guarda se i bit bassi sono sempre zero (12 o 14 bit
+    spostati in alto) o solo la copia di quelli alti (8 bit allargati a 16 dal driver). -> 8..16"""
+    if a.dtype != np.uint16: return 8
+    s = max(1, int((a.size / 3e6) ** 0.5)); v = a[::s, ::s].ravel()
+    if not v.size or v.max() == v.min(): return 16                    # tutta uguale: non si puo' dire
+    b = int(np.bitwise_or.reduce(v)); z = 0
+    while z < 8 and not (b >> z) & 1: z += 1
+    if z >= 2: return 16 - z
+    for n in (8, 10, 12, 14):
+        t = (v >> (16 - n)).astype(np.uint32)
+        if np.array_equal((t << (16 - n)) | (t >> (2 * n - 16)), v): return n
+    return 16
+
+
+def otto(a):
+    """uint16 -> uint8 arrotondato (0..65535 -> 0..255)"""
+    return a if a.dtype == np.uint8 else ((np.arange(65536, dtype=np.uint32) * 255 + 32767) // 65535).astype(np.uint8)[a]
 
 
 def tiff_dpi(path):

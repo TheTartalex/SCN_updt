@@ -351,7 +351,20 @@ svg.ov{position:absolute;inset:0;width:100%;height:100%}
 .card .label .rb button.ai{color:var(--ink)}
 .mbox.dbox{width:min(760px,94vw);height:auto;max-height:90vh}
 /* (5.32) la finestra SCANNER e' piu' alta di molti schermi: scorre il centro, titolo e tasti restano fermi */
-#devm .dbox{grid-template-rows:auto minmax(0,1fr) auto auto}#devm .dbox>div:nth-child(2){overflow-y:auto;overscroll-behavior:contain}
+#setm .dbox,#foldm2 .dbox{grid-template-rows:auto minmax(0,1fr)}#foldm2 .dbox>div:nth-child(2){overflow-y:auto;overscroll-behavior:contain}
+#bFold{padding-right:4px!important}#bFoldM{padding:0 9px 0 5px!important;border-left:0!important;min-width:24px;justify-content:center}#bFoldM svg{width:8px;height:5px;fill:currentColor}
+.fdc{display:grid;grid-template-columns:1fr 1fr 1.25fr 1.5fr 34px;gap:6px;margin:0 0 6px}.fdc .cndin{min-width:0;width:100%;margin:0}.fdc button{border:2px solid var(--ink);background:none;color:inherit;cursor:pointer;font:700 12px/1 var(--mono)}.fdc button:hover{background:var(--red);color:#fff}
+.fdc.h{font:700 9px/1.2 var(--mono);letter-spacing:.08em;opacity:.7;margin-bottom:3px}
+.foldm{min-width:300px;max-width:min(560px,94vw)}.foldm button{white-space:nowrap}.foldm .rl{font:700 8.5px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;padding:11px 12px 6px;opacity:.7;border-top:1px solid currentColor}
+.foldm .rr button{font-family:var(--sans,inherit);text-transform:none!important;letter-spacing:0!important;justify-content:flex-start!important}.foldm .rr{display:flex}.foldm .rr button:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}.foldm .rr button+button{flex:none;width:auto}.foldm .rr.ko{opacity:.45}
+.fdf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:12px;align-items:center;margin:0 0 8px}.fdf label{font:700 9.5px var(--mono);letter-spacing:.12em;text-transform:lowercase;color:var(--ink2)}.fdf .cndin{width:100%;box-sizing:border-box;margin:0}
+.chipz{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 12px}.chipz button{border:1px solid #000;padding:4px 8px;font:600 10px var(--mono);background:var(--cap)}.chipz button:hover{background:var(--ink);color:var(--white)}
+.fdes{border:2px solid #000;padding:9px 12px;margin:4px 0 10px}#fdEs{font:600 11.5px/1.6 var(--mono);margin-top:5px;overflow-wrap:anywhere;user-select:text}#fdOn.spento{display:none}
+#setm .dbox{grid-template-rows:auto minmax(0,1fr)}
+.mdl{border:2px solid #000}.mdl>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:9px 12px;align-items:center}.mdl>div+div{border-top:1px solid rgba(0,0,0,.35)}
+.mdl b{font:700 12px var(--mono)}.mdl small{display:block;font-size:11.5px;line-height:1.45;color:var(--ink2);overflow-wrap:anywhere}.mdl em{font:600 10px var(--mono);font-style:normal;color:var(--ink2);margin-left:8px}
+.mdl .bt{display:flex;gap:8px}.mdl .dcb{flex:none;padding:6px 10px;font-size:9.5px}.mdl .dcb:disabled{opacity:.45;cursor:default}.mdl .ko{color:var(--red);font-weight:700}.mdl .dlbar{grid-column:1/-1;margin:5px 0 0}
+#devm .dbox{grid-template-rows:auto minmax(0,1fr) auto auto}#devm .dbox>div:nth-child(2),#setm .dbox>div:nth-child(2){overflow-y:auto;overscroll-behavior:contain}
 /*PRIV*/
 /* (4.10) lettori OCR come piastrelle con le bandiere delle lingue */
 .sw.ocrg{display:grid;grid-template-columns:repeat(3,1fr);margin:4px 0 14px}
@@ -1630,9 +1643,9 @@ body.docs #bRecut,body.docs #bPdf,body.docs #bPpl{display:none}
 header .ubtn,header .tabs button{text-transform:none!important}
 header .ubtn svg.ic16{width:14px;height:14px;stroke-width:1.35}
 header .ubtn svg.ic16 *{vector-effect:non-scaling-stroke}
-@media (min-width:1151px){ header .utils .ubtn:not(#bLang):not(#bSnd):not(#bMode):not(.dlb) svg.ic{display:none!important} header .utils .ubtn:not(#bMode):not(#bLang):not(#bSnd){gap:0!important} }
+@media (min-width:1151px){ header .utils .ubtn:not(#bLang):not(#bSnd):not(#bSet):not(#bMode):not(.dlb) svg.ic{display:none!important} header .utils .ubtn:not(#bMode):not(#bLang):not(#bSnd){gap:0!important} }
 #bRep svg.ic{display:none!important}
-#bMode,#bLang,#bSnd{width:46px!important;min-width:46px!important;padding:0!important;justify-content:center!important;gap:0!important}
+#bMode,#bLang,#bSnd,#bSet{width:46px!important;min-width:46px!important;padding:0!important;justify-content:center!important;gap:0!important}
 #bSnd #sndL,#bLang #langL{display:none!important}
 #bLang .flag{width:16px!important;height:11px!important;background-size:cover!important}
 #bMode{color:var(--bart);cursor:pointer;display:flex;align-items:center}
@@ -1800,7 +1813,46 @@ header .tabs button{height:auto!important;align-self:stretch!important;display:f
 /* (5.28) schermi stretti: le frasette grigie dentro i tasti (es. "by infrared", "faded colours") vanno via invece di finire coi puntini; la spiegazione resta nel suggerimento */
 @media (max-width:1440px){ .tog small,#fDustSub{display:none!important} }
 @media (max-height:890px){ .key.primary .lbl{font-size:22px!important} .key.secondary .lbl{font-size:15px!important;line-height:1!important;white-space:normal} .key.primary .in,.key.secondary .in{justify-content:center!important} }
+/* (5.32) i comandi tradotti sono piu' lunghi: nelle altre lingue le scritte dei due tasti grandi sono un filo piu' piccole */
+html:not([lang=en]) .key.secondary .lbl{letter-spacing:0}
+@media (max-width:1440px){ html:not([lang=en]) .key.primary .lbl{font-size:17px!important;letter-spacing:0} html:not([lang=en]) .key.secondary .lbl{font-size:12px!important} html:not([lang=en]) .tog{letter-spacing:0;font-size:10px} #fRestSub{display:none!important} }
 @media (max-height:745px){ .key.primary .lbl{font-size:19px!important} .key.secondary .lbl{font-size:13px!important} }
+
+/* (5.33) schermi particolari. 1) finestre basse (portatili con lo zoom di Windows al 125-175%): tutto in vista, fader compreso */
+@media (max-height:800px){
+  #modMode .fr{grid-template-columns:62px minmax(0,1fr)!important}
+  #modMode .fr.two{grid-template-columns:62px minmax(0,1fr) 54px minmax(0,1fr)!important}
+  #modMode #photoRows .fr .fl{font-size:9.5px!important;letter-spacing:.02em!important}#modMode #photoRows .fr .fl::before{display:none}
+  #modMode .frows .sw .opt{font-size:11px!important;letter-spacing:0!important}
+}
+@media (max-height:660px){
+  .scr{padding:5px 12px!important}.scr .vbig{display:none}.scr .vrow{margin-top:0!important}
+  .panel>.mod{padding-top:5px!important;padding-bottom:5px!important}
+  #modMode .frows,#modMode #prRow{gap:3px!important}
+  #modRes .mhead{display:none}#modRes .dpirow{margin-bottom:0!important}#modRes .dpibig{font-size:26px!important;height:28px!important}
+  .fader{height:74px!important}
+  .key .in,.key.primary .in{padding:8px 10px!important}
+}
+/* 2) finestre strette: la testata di OUTPUT va a capo invece di uscire dal bordo */
+@media (max-width:1180px){ .trayhead{padding:10px 12px!important;gap:6px;flex-wrap:wrap} .leds{display:none!important} }
+#modMode .frows .sw .opt{min-width:min-content;padding:0 3px}#modMode .frows .sw .opt small{display:block;max-width:44px;overflow:hidden;text-overflow:ellipsis}
+#prRow .togs{grid-template-columns:minmax(0,5fr) minmax(0,8fr)!important}#prRow .togs .tog{padding:0 5px!important;gap:5px}#modMode #photoRows .tog[data-k=svg]{padding:0 2px;gap:4px;font-size:11px!important}
+.bedfoot{width:0;min-width:100%}   /* la riga di aiuto sotto il vetro non allarga piu' la colonna */
+@media (max-width:1070px) and (min-aspect-ratio:1/1){
+  main{grid-template-columns:minmax(0,1fr) 390px 224px}.utils .ubtn{padding:0 9px}.bedwrap{min-width:0;padding-left:12px;padding-right:12px}
+  .tray .cards{--cw:180px!important;padding-left:12px;padding-right:12px}
+}
+/* 3) monitor in verticale: vetro e comandi sopra, le foto pronte sotto per tutta la larghezza */
+@media (max-aspect-ratio:1/1) and (min-height:1000px){
+  main{grid-template-columns:minmax(0,1fr) 410px!important;grid-template-rows:minmax(min(970px,79vh),1.5fr) minmax(0,1fr)}
+  main>.tray{grid-column:1/-1;border-top:2px solid var(--ink);min-height:0}
+}
+/* (5.33) menu di FOLDER: percorsi recenti tutti allineati a sinistra; se sono lunghi si taglia l'inizio, non il nome */
+.foldm .rr button:first-child{display:block!important;direction:rtl;text-align:left!important;width:100%}
+.foldm .rr button:first-child bdi{direction:ltr;unicode-bidi:isolate}
+/* tasti della barra in alto: chi arriva col tabulatore (o chiude una finestra con Esc) vede il tasto acceso, non due righe ai lati */
+header .ubtn:focus-visible,header .tabs button:focus-visible{outline:0!important;background:var(--tab)!important}
+#dpiHint{-webkit-line-clamp:4!important}
 </style>
 <!-- (3.80) TEMA: l'aspetto si cambia in temi/<nome>.css (pochi valori: vedi temi/classico.css). Il tasto THEME li scorre. -->
 <link rel="stylesheet" id="temaCss">
@@ -1813,8 +1865,9 @@ header .tabs button{height:auto!important;align-self:stretch!important;display:f
   const LANGS = {en:'English', it:'Italiano', fr:'Français', es:'Español', de:'Deutsch'};
   L.LANGS = LANGS;
   let saved = null; try{ saved = localStorage.getItem('scn_lang') }catch(e){}
-  // (5.05) al primo avvio sempre in inglese (non la lingua del sistema): la lingua si sceglie con la bandierina in alto
-  L.lang = (saved && LANGS[saved]) ? saved : 'en';
+  // (5.32) la lingua scelta con la bandierina (SCN se la ricorda: data-lingua); se non si e' mai scelta, quella del sistema
+  const dl = document.documentElement.dataset;
+  L.lang = [dl.lingua, saved, dl.sistema, (navigator.language || '').slice(0, 2).toLowerCase()].find(c => c && LANGS[c]) || 'en';
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const NUM = /\d+(?:[.,]\d+)?/g;
   function setDict(d){
@@ -1897,23 +1950,15 @@ header .tabs button{height:auto!important;align-self:stretch!important;display:f
     }
     return false;
   }
-  // (5.05) I NOMI DEI COMANDI RESTANO IN INGLESE in tutte le lingue: tasti, interruttori, scelte, schede, titoli delle
-  // sezioni e delle finestre, nomi dei campi. Si traduce tutto il resto: spiegazioni (anche quelle sotto un tasto),
-  // messaggi, stati, frasi delle finestre e i suggerimenti che compaiono passando col mouse (title: sempre tradotti).
-  const CMD = 'button,.opt,[role=tab],select,option,label,.fsec > b,.frow2 > span,.mhead b,.ttl > b,.lsh span,.fl,.otl,.sublab,.led .t,.dev .tag,.lrow > span:first-child,.csh > b,.rg > span:first-child';   // (5.08) pannello del restauro: titoli e nomi dei cursori in inglese
-  const DESC = '.sub,.st,small,em,.hint,.ohint,.dnote,.note,[data-tr],.dev .tx > span';
-  function isCmd(el){
-    const c = el.closest(CMD); if (!c) return false;
-    const d = el.closest(DESC); return !(d && c.contains(d));
-  }
-  L.isCmd = isCmd;
+  // (5.32) si traduce TUTTO, anche i nomi dei comandi (dal 5.05 restavano in inglese: le frasi dei dizionari che li citano
+  // usano le stesse parole che si leggono sui tasti). Restano come sono i nomi propri: classe notr.
   function doText(n){
     if (!L.loaded) return;                                     // dizionario non ancora arrivato: ci pensa il giro completo dopo
     const v = n.nodeValue; if (!v) return;
     const core = v.trim(); if (!core) return;
     if (n.__tr !== undefined && core === n.__tr) return;          // l'ho scritto io
     if (n.__en === undefined || core !== n.__en) n.__en = core;  // testo nuovo (inglese)
-    if (n.parentElement && (skipEl(n.parentElement) || isCmd(n.parentElement))) return;
+    if (n.parentElement && skipEl(n.parentElement)) return;
     const y = tr(n.__en);
     const out = y == null ? n.__en : y;
     n.__tr = out;
@@ -1987,6 +2032,7 @@ header .tabs button{height:auto!important;align-self:stretch!important;display:f
     const ok = await load(code);
     L.lang = ok ? code : 'en';
     try{ localStorage.setItem('scn_lang', L.lang) }catch(e){}
+    fetch('/api/lingua', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({lingua:L.lang})}).catch(()=>{});
     document.documentElement.lang = L.lang;
     if (L.lang !== 'en'){ observe(); walk(document.documentElement) }
     if (L.onchange) try{ L.onchange(L.lang) }catch(e){}
@@ -2014,7 +2060,7 @@ header .tabs button{height:auto!important;align-self:stretch!important;display:f
     <div class="model"><span class="t blk" id="devName">SCANNER</span></div>
     <div class="hcount" title="Archive counter: total number of photos saved"><span class="t">archive</span><div class="flips" id="flips"><span class="pre">NO.</span></div></div>
     <div class="utils">
-      <button class="ubtn" data-open="cartella" title="Open the folder with your finished photos"><svg class="ic ic16" viewBox="0 0 16 16" aria-hidden="true"><g transform="translate(0 -1.0)"><path d="M1.5 4.5h4.8l1.5 1.8h6.7v7.2H1.5z"/></g></svg>Folder</button>
+      <button class="ubtn" data-open="cartella" id="bFold" title="Open the folder with your finished photos"><svg class="ic ic16" viewBox="0 0 16 16" aria-hidden="true"><g transform="translate(0 -1.0)"><path d="M1.5 4.5h4.8l1.5 1.8h6.7v7.2H1.5z"/></g></svg>Folder</button><button class="ubtn" id="bFoldM" aria-haspopup="true" aria-expanded="false" title="Folder: open, settings, recent folders" aria-label="Folder menu"><svg viewBox="0 0 10 6" aria-hidden="true"><path d="M0 0h10L5 6z"/></svg></button><div class="langm foldm" id="foldM" hidden></div>
       <button class="ubtn" id="bLog" title="The log of every scan: when, which photo, side, dpi, size, notes"><svg class="ic ic16" viewBox="0 0 16 16" aria-hidden="true"><g transform="translate(0 0)"><path d="M3 2.5h10v11H3zM5.5 6h5M5.5 8.6h5M5.5 11.2h3"/></g></svg>Log</button>
 <!--PRIV-->
       <button class="ubtn" id="bPpl" title="People: SCN finds the faces in your finished photos and puts together the ones that look alike, so you can sort the archive by person. Groups are proposals: you give the names. Nothing leaves this computer."><svg class="ic ic16" viewBox="0 0 16 16" aria-hidden="true"><g transform="translate(0 -0.29)"><path d="M6 7.3a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4zM1.8 13.5v-1.6c0-1.7 1.8-2.9 4.2-2.9s4.2 1.2 4.2 2.9v1.6M10.8 7.6a2 2 0 0 0 0-4M12 9.2c1.4.3 2.3 1.2 2.3 2.6v1.7"/></g></svg>People</button>
@@ -2029,6 +2075,7 @@ header .tabs button{height:auto!important;align-self:stretch!important;display:f
                                     <button class="ubtn mode" id="bMode" title="Light / dark look" aria-label="Light or dark look"><svg class="mi" viewBox="0 0 16 16" aria-hidden="true"></svg></button>
                                     <button class="ubtn lng notr" id="bLang" aria-label="Language"><i class="flag" id="langF"></i><span id="langL">EN</span></button><div class="langm notr" id="langM" hidden></div>
                                     <button class="ubtn snd" id="bSnd" title="Sound effects on / off"><svg class="ic ic16" viewBox="0 0 16 16" aria-hidden="true"><g transform="translate(0 0)"><path d="M1.8 6h2.9L8.5 2.8v10.4L4.7 10H1.8z"/><path class="w" d="M11 5.6a3.3 3.3 0 0 1 0 4.8M12.9 3.8a6 6 0 0 1 0 8.4"/><path class="x" d="M10.6 6l3.6 3.6M14.2 6l-3.6 3.6"/></g></svg><span id="sndL">ON</span></button>
+                                    <button class="ubtn" id="bSet" title="Settings of the program: language, look, AI models, updates" aria-label="Settings"><svg class="ic ic16" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.24 4.87L10.71 4.97L10.71 6.83L9.24 6.93L9.00 7.53L9.96 8.65L8.65 9.96L7.53 9.00L6.93 9.24L6.83 10.71L4.97 10.71L4.87 9.24L4.27 9.00L3.15 9.96L1.84 8.65L2.80 7.53L2.56 6.93L1.09 6.83L1.09 4.97L2.56 4.87L2.80 4.27L1.84 3.15L3.15 1.84L4.27 2.80L4.87 2.56L4.97 1.09L6.83 1.09L6.93 2.56L7.53 2.80L8.65 1.84L9.96 3.15L9.00 4.27z"/><circle cx="5.9" cy="5.9" r="1.5"/><path d="M14.6 9.3l-1.9 1.9-1.2-.3-.3-1.2 1.9-1.9a3 3 0 0 0-3.7 3.9l-2.6 2.6 1.4 1.4 2.6-2.6a3 3 0 0 0 3.8-3.8z" style="fill:var(--bar,#1b1b1a)"/></svg></button>
     </div>
     <div class="leds">
       <div class="led" id="ledPower" title="APP: lit = the window is talking to SCN"><i></i><span class="t">app</span></div>
@@ -2127,7 +2174,7 @@ header .tabs button{height:auto!important;align-self:stretch!important;display:f
             <div class="fr"><span class="fl">file</span><div class="fgrp"><div class="sw row" id="swFmt" style="--c:var(--ink)" data-k="formato" data-up="png" data-down="jpeg" title="PNG: SCN's own file, in {@cut} (transparent around oval and shaped photos) · TIFF / JPEG / JPEG XL: SCN keeps the PNG AND saves a copy of every photo and back in that format in {@export}, named from what is written on the back, with the date written on the back as the 'date taken' that photo programs and phones read. JPEG: white around shaped photos. JPEG XL: no quality loss, about half the size of PNG">
               <div class="opt" data-v="png"><i></i>png</div><div class="opt" data-v="tiff"><i></i>tiff</div><div class="opt" data-v="jpeg"><i></i>jpeg</div><div class="opt" data-v="jxl"><i></i>jxl</div></div>
               <button class="tog" data-k="svg" title="OUTLINE SVG: next to each cut photo SCN also saves its outline as a vector file (SVG), for printing, laser cutting or layout programs. OFF: no outline file is saved; the ones already saved stay where they are."><i class="bx"></i>outline svg</button></div></div>
-            <div class="fr two"><span class="fl" title="Colour depth of the fronts: 24-bit (8 bits per colour) or 48-bit (16 bits per colour: smoother shadows and skies)">depth</span><div class="sw row" id="swBit" style="--c:var(--orange)" data-k="pr48" title="24-BIT: normal colour, 8 bits per colour. 48-BIT: 16 bits per colour, read through the scanner's TWAIN driver: many more shades in shadows and skies, so even strong corrections do not make bands. With black &amp; white output: 16-bit grey. You also get a 48-bit TIFF in {@master16} (the PNG in {#cut} stays as always). Slower, bigger files. If the driver cannot do it, SCN scans at 24 bit and tells you.">
+            <div class="fr two"><span class="fl" title="Colour depth of the fronts: 24-bit (8 bits per colour) or 48-bit (16 bits per colour: smoother shadows and skies)">depth</span><div class="sw row" id="swBit" style="--c:var(--orange)" data-k="pr48" title="24-BIT: normal colour, 8 bits per colour. 48-BIT: 16 bits per colour, read through the scanner's TWAIN driver: many more shades in shadows and skies, so even strong corrections do not make bands. With black &amp; white output the choice is 8-bit or 16-bit GREY: one channel only, and 16 bits only if the scanner really reads them. You also get a 48-bit TIFF in {@master16} (the PNG in {#cut} stays as always). Slower, bigger files. If the driver cannot do it, SCN scans at 24 bit and tells you.">
               <div class="opt" data-v="false"><i></i>24-bit</div><div class="opt" data-v="true"><i></i>48-bit</div></div><span class="fl" title="Passes per front: the scanner reads the photo 1, 2 or 4 times and SCN averages them">passes</span><div class="sw row" id="swPass" style="--c:var(--ink)" data-k="prpass" title="PASSES: the scanner reads each photo 2 or 4 times and SCN averages the readings: less noise and cleaner detail in the dark areas. Each pass takes as long as one scan.">
               <div class="opt" data-v="1"><i></i>1×</div><div class="opt" data-v="2"><i></i>2×</div><div class="opt" data-v="4"><i></i>4×</div></div></div>
             <div class="fr"><span class="fl">clean</span><div class="togs">
@@ -2284,20 +2331,6 @@ header .tabs button{height:auto!important;align-self:stretch!important;display:f
         <div class="dcrow"><button class="dcb" id="bCheck" title="Check that the scanner is on, connected and not busy"><svg class="ic" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1h10v10H1zM3 6l2 2 4-4"/></svg>CHECK NOW</button>
           <button class="dcb" id="bUsb" title="One-time setup: keeps the scanner service running and stops Windows putting the scanner USB port to sleep"><svg class="ic" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1v5M3.2 3a4 4 0 1 0 5.6 0"/></svg>Always on</button></div>
         <div class="dnote" id="usbNote" style="padding:6px 0 14px">ALWAYS ON is a one-time setup (Windows asks once): the scanner service restarts by itself if it crashes and the scanner USB port never sleeps.</div>
-        <div class="sublab">archive</div>
-        <div class="dcrow"><span class="dcl">where your photos are saved</span><span class="dcv notr" id="outInfo" style="text-transform:none;text-align:right;word-break:break-all">—</span></div>
-        <div class="dcrow"><button class="dcb" id="outBtn" title="Choose the folder where SCN keeps your archive (it makes a {@newroot} folder inside). The photos already scanned stay where they are."><svg class="ic" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 3h4l1 1.5h5V10H1z"/></svg>CHOOSE FOLDER…</button>
-          <button class="dcb" id="outRst" title="Back to the {@root} folder next to SCN">STANDARD</button></div>
-        <div class="dnote" id="outNote" style="padding:6px 0 14px">The new folder is used from the next start of SCN. The photos already scanned stay in the old folder: to keep one archive, move its {@root} folder there yourself while SCN is closed.</div>
-        <div class="sublab">updates</div>
-        <div class="dcrow"><span class="dcl">new versions of SCN</span>
-          <div class="sw row" id="swUpd" data-k="aggiorna" data-up="on" data-down="off" title="CHECK: when SCN starts it asks GitHub once which is the latest version of SCN, and tells you if there is a newer one. Nothing about you or your photos is sent. OFF: SCN never asks.">
-            <div class="opt" data-v="on"><i></i>check</div><div class="opt" data-v="off"><i></i>off</div></div></div>
-        <div class="dcrow"><span class="dcl">install new versions</span>
-          <div class="sw row" id="swUpdAuto" data-k="aggiorna_auto" data-up="on" data-down="off" title="BY ITSELF: SCN downloads the new version in the background, checks it and installs it when you close SCN, never during a scan. If something goes wrong the version you have now stays. BY HAND: SCN only shows the notice.">
-            <div class="opt" data-v="on"><i></i>by itself</div><div class="opt" data-v="off"><i></i>by hand</div></div></div>
-        <div class="dcrow" id="aggRow" hidden><span class="dcv" id="aggTxt" style="text-transform:none"></span><button class="dcb" id="aggNow" style="flex:none" hidden>RESTART AND UPDATE</button></div>
-        <div class="dnote" id="aggNote" style="padding:6px 0 14px">BY HAND: SCN only shows the notice and DOWNLOAD gets the new zip in your browser. BY ITSELF: the new version is downloaded, checked and installed when you close SCN. Your archive is not touched.</div>
         <div class="sublab">shared scanner</div>
         <div class="dcrow"><span class="dcl">this scanner, for other SCN</span><button class="dcb" id="cndOn" style="flex:none;min-width:220px" title="Lets the SCN copies you pair on your network scan with the scanner of this computer, one at a time. Nobody else can: each one needs a code from here, and everything is encrypted.">SHARE THIS SCANNER</button></div>
         <div id="cndSrv" hidden>
@@ -2312,9 +2345,6 @@ header .tabs button{height:auto!important;align-self:stretch!important;display:f
         <div id="cndMine"></div>
         <div class="dnote" id="cndMsg" role="status" style="padding:6px 0 14px">Once paired it is in the list above, like any other scanner. The code is needed only the first time.</div>
         <div class="sublab">colour</div>
-        <div class="dcrow"><span class="dcl">file colour space</span>
-          <div class="sw row" id="swSpace" style="--c:var(--orange)" data-k="spazio" data-up="srgb" data-down="adobe" title="sRGB: for screens, web and phones (choose this if unsure) · ADOBE RGB: a wider range of colours, for printing and photo editing. The colour profile is saved inside every file">
-            <div class="opt" data-v="srgb"><i></i>sRGB</div><div class="opt" data-v="adobe"><i></i>Adobe RGB</div></div></div>
         <div class="dcrow"><span class="dcl">scanner calibration (IT8)</span><span class="dcv" id="calInfo">not calibrated</span></div>
         <div class="dcrow"><button class="dcb" id="calBtn" title="Scan the IT8 target first: on the glass like a photo, or the IT8 slide as SLIDE. Then press here and pick the reference file (.txt) that came with the target">CALIBRATE WITH IT8…</button>
           <button class="dcb" id="calRst" title="Forget the calibration of this scanner">REMOVE</button><input type="file" id="calFile" accept=".txt,.it8,.cie,.cgats,.cxf,text/plain" hidden></div>
@@ -2324,6 +2354,80 @@ header .tabs button{height:auto!important;align-self:stretch!important;display:f
     </div>
     <div class="dfoot"><button id="devRe">SEARCH AGAIN</button><button id="devTw">ALSO SEARCH TWAIN</button></div>
     <div class="dfoot" style="gap:0"><input id="esclIp" placeholder="network scanner not listed? type its IP address, e.g. 192.168.1.20" title="Any network scanner or multifunction printer that supports AirScan / eSCL / Mopria (most models from the last 10 years)" style="flex:1;min-width:0;font:600 12px var(--mono);padding:10px 12px;border:2px solid #000;background:#e8e6df;color:#111;letter-spacing:.04em"><button id="esclAdd">ADD NETWORK SCANNER</button></div>
+  </div>
+</div>
+<div class="modal" id="foldm2">
+  <div class="mbox dbox">
+    <div class="mtop"><div class="ttl"><b>FOLDER</b><span>names · subfolders · extra copies</span></div><button id="fdX" title="Close (Esc)">✕</button></div>
+    <div><div class="dcol" style="border-top:0">
+        <div class="sublab">my folder</div>
+        <div class="dcrow"><span class="dcl">copies with my names</span><div class="sw row" data-c="attivo" title="ON: SCN puts every finished photo in the folder below, with the names, the subfolders and the extra copies you choose. OFF: only the archive, as always."><div class="opt" data-v="1"><i></i>on</div><div class="opt" data-v="0"><i></i>off</div></div></div>
+        <div class="dnote" style="padding:2px 0 10px">SCN keeps working on its own files (CS_0001…) in the archive: here it makes tidy copies for you and keeps them up to date. Files that are not SCN's are never touched, and a copy you have edited is never overwritten.</div>
+        <div id="fdOn">
+        <div class="dcrow"><span class="dcl">destination folder</span><span class="dcv notr" id="fdDest" style="text-transform:none;text-align:right;word-break:break-all"></span></div>
+        <div class="dcrow"><button class="dcb" data-p="dest" title="Choose where the copies go">CHOOSE FOLDER…</button><button class="dcb" data-r="dest" title="Back to the {@export} folder of the archive">STANDARD</button></div>
+        <div class="sublab" style="margin-top:14px">names</div>
+        <div class="fdf"><label for="fdNome">name of the photos</label><input id="fdNome" class="cndin notr" spellcheck="false" autocomplete="off"></div>
+        <div class="chipz" data-in="fdNome"></div>
+        <div class="fdf"><label for="fdTit">title for the next scans</label><input id="fdTit" class="cndin notr" data-tr maxlength="80" autocomplete="off" placeholder="for example: Grandma's album"></div>
+        <div class="fdf"><label for="fdBk">word for the backs</label><input id="fdBk" class="cndin notr" maxlength="40" autocomplete="off"></div>
+        <div class="sublab" style="margin-top:14px">subfolders</div>
+        <div class="fdf"><label for="fdPre">make subfolders</label><select id="fdPre" class="cndin"><option value="">none</option><option value="{scan_year}/{scan_date}">by day of the scan</option><option value="{title}">by title</option><option value="{decade}/{year}">by year of the photo</option><option value="{place}">by place</option><option value="{person}">by person</option><option value="{kind}">prints and film apart</option><option value="*">my own…</option></select></div>
+        <div id="fdSubBox"><div class="fdf"><label for="fdSub">my subfolders</label><input id="fdSub" class="cndin notr" spellcheck="false" autocomplete="off"></div>
+        <div class="chipz" data-in="fdSub"></div>
+        <div class="fdf"><label for="fdVuo">when the information is missing</label><input id="fdVuo" class="cndin notr" maxlength="40" autocomplete="off"></div></div>
+        <div class="dcrow"><span class="dcl">backs of the photos</span><div class="sw row" data-c="retri"><div class="opt" data-v="accanto"><i></i>next to the photo</div><div class="opt" data-v="sotto"><i></i>own subfolder</div><div class="opt" data-v="no"><i></i>no copy</div></div></div>
+        <div class="sublab" style="margin-top:14px">extra copies</div>
+        <div class="dnote" style="padding:2px 0 8px">The photo itself is saved in the format chosen in the main window: <b class="notr" id="fdPr"></b>. Here you can add more copies of the same photo, each with its own format, resolution and subfolder.</div>
+        <div id="fdCopie"></div>
+        <div class="dcrow"><button class="dcb" id="fdPiu" title="For example: the TIFF stays as scanned, plus a JPEG at 300 dpi in a subfolder called jpg">+ ADD A COPY</button></div>
+        <div class="fdes"><span class="dcl">how your last photos are saved</span><div id="fdEs" class="notr"></div></div>
+        <div class="sublab" style="margin-top:14px">automation</div>
+        <div class="dcrow"><span class="dcl">copy after each scan</span><div class="sw row" data-c="auto" title="ON: the copies are made and updated by themselves when the scanner is free. OFF: only when you press COPY NOW."><div class="opt" data-v="1"><i></i>on</div><div class="opt" data-v="0"><i></i>off</div></div></div>
+        <div class="dcrow"><span class="dcl">open the folder at the end</span><div class="sw row" data-c="apri" title="ON: when new photos have been copied the destination folder opens."><div class="opt" data-v="1"><i></i>on</div><div class="opt" data-v="0"><i></i>off</div></div></div>
+        <div class="dcrow"><span class="dcl">remove copies of deleted photos</span><div class="sw row" data-c="togli" title="ON: if you delete a photo from the archive its copy goes too, unless you have edited it. OFF: the copy stays."><div class="opt" data-v="1"><i></i>on</div><div class="opt" data-v="0"><i></i>off</div></div></div>
+        <div class="dcrow"><span class="dcl">safety copy</span><span class="dcv notr" id="fdSic" style="text-transform:none;text-align:right;word-break:break-all"></span></div>
+        <div class="dcrow"><button class="dcb" data-p="sicurezza" title="A second folder kept the same as the first, for example on an external disk">CHOOSE FOLDER…</button><button class="dcb" data-r="sicurezza">NONE</button></div>
+        <div class="dcrow"><span class="dcv" id="fdSt" role="status" style="text-transform:none"></span><button class="dcb" id="fdFai" style="flex:none;min-width:220px">COPY NOW</button></div>
+        </div>
+        <div class="dnote" id="fdMsg" role="alert" style="padding:0 0 6px;color:var(--red);font-weight:700" hidden></div>
+        <div class="sublab" style="margin-top:14px">archive</div>
+        <div class="dcrow"><span class="dcl">where your photos are saved</span><span class="dcv notr" id="outInfo" style="text-transform:none;text-align:right;word-break:break-all">—</span></div>
+        <div class="dcrow"><button class="dcb" id="outBtn" title="Choose the folder where SCN keeps your archive (it makes a {@newroot} folder inside). The photos already scanned stay where they are."><svg class="ic" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 3h4l1 1.5h5V10H1z"/></svg>CHOOSE FOLDER…</button>
+          <button class="dcb" id="outRst" title="Back to the {@root} folder next to SCN">STANDARD</button></div>
+        <div class="dnote" id="outNote" style="padding:6px 0 14px">The new folder is used from the next start of SCN. The photos already scanned stay in the old folder: to keep one archive, move its {@root} folder there yourself while SCN is closed.</div>
+      </div></div>
+  </div>
+</div>
+<div class="modal" id="setm">
+  <div class="mbox dbox">
+    <div class="mtop"><div class="ttl"><b>SETTINGS</b><span>the program · the scanner has its own window</span></div><button id="setX" title="Close (Esc)">✕</button></div>
+    <div><div class="dcol" style="border-top:0">
+        <div class="sublab">language and appearance</div>
+        <div class="dcrow"><span class="dcl">language</span><div class="sw row notr" id="setLang"></div></div>
+        <div class="dcrow"><span class="dcl">appearance</span><button class="dcb" id="setTema" style="flex:none;min-width:220px" title="Click for the next look"></button></div>
+        <div class="dcrow"><span class="dcl">sound effects</span><div class="sw row" id="setSnd"><div class="opt" data-v="1"><i></i>on</div><div class="opt" data-v="0"><i></i>off</div></div></div>
+        <div class="sublab">saved files</div>
+        <div class="dcrow"><span class="dcl">file colour space</span>
+          <div class="sw row" id="swSpace" style="--c:var(--orange)" data-k="spazio" data-up="srgb" data-down="adobe" title="sRGB: for screens, web and phones (choose this if unsure) · ADOBE RGB: a wider range of colours, for printing and photo editing. The colour profile is saved inside every file">
+            <div class="opt" data-v="srgb"><i></i>sRGB</div><div class="opt" data-v="adobe"><i></i>Adobe RGB</div></div></div>
+        <div class="sublab" style="margin-top:14px">ai models</div>
+        <div class="dcrow"><span class="dcl">models folder</span><span class="dcv notr" id="mdlDir" style="text-transform:none;text-align:right;word-break:break-all">—</span></div>
+        <div class="dcrow"><button class="dcb" id="mdlPick" title="Choose where the AI models are kept, for example on a bigger disk. SCN makes its own SCN_models folder inside."><svg class="ic" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 3h4l1 1.5h5V10H1z"/></svg>CHOOSE FOLDER…</button>
+          <button class="dcb" id="mdlRst" title="Back to the models folder next to SCN">STANDARD</button></div>
+        <div class="dnote" id="mdlMsg" role="status" style="padding:6px 0 10px">The models you already have are not moved: they are still used from where they are.</div>
+        <div class="mdl" id="mdlList"></div>
+        <div class="dnote" style="padding:8px 0 14px">These are the versions SCN was tested with: new ones arrive with a new version of SCN. CHECK reads the whole file again and downloads it only if it is damaged. Which reader is used is chosen in READING.</div>
+        <div class="sublab">updates</div>
+        <div class="dcrow"><span class="dcl">new versions of SCN</span>
+          <div class="sw row" id="swUpd" data-k="aggiorna" data-up="on" data-down="off" title="CHECK: when SCN starts it asks GitHub once which is the latest version of SCN, and tells you if there is a newer one. Nothing about you or your photos is sent. OFF: SCN never asks.">
+            <div class="opt" data-v="on"><i></i>check</div><div class="opt" data-v="off"><i></i>off</div></div></div>
+        <div class="dcrow"><span class="dcl">install new versions</span>
+          <div class="sw row" id="swUpdAuto" data-k="aggiorna_auto" data-up="on" data-down="off" title="AUTOMATIC: SCN downloads the new version in the background, checks it and installs it when you close SCN, never during a scan. If something goes wrong the version you have now stays. MANUAL: SCN only shows the notice.">
+            <div class="opt" data-v="on"><i></i>automatic</div><div class="opt" data-v="off"><i></i>manual</div></div></div>
+        <div class="dcrow" id="aggRow" hidden><span class="dcv" id="aggTxt" style="text-transform:none"></span><button class="dcb" id="aggNow" style="flex:none" hidden>RESTART AND UPDATE</button></div>
+        <div class="dnote" id="aggNote" style="padding:6px 0 14px">MANUAL: SCN only shows the notice and DOWNLOAD gets the new zip in your browser. AUTOMATIC: the new version is downloaded, checked and installed when you close SCN. Your archive is not touched.</div>
+      </div></div>
   </div>
 </div>
 <!--PRIV-->
@@ -2627,6 +2731,8 @@ function handle(m){
         im.src=thumbSrc(r) }) } } break;
     case 'counter': if(m.backs!=null) S.backs=m.backs; setCounter(m.counter,true); break;
     case 'settings': S.settings=m.settings; paintSettings(); paintBusy(); paintFilmCtl(); paintDeep(); break;
+    case 'copie': fdStato(m.stato); break;
+    case 'modelli': mdlLavoro(m.lavoro); break;
     case 'deep': S.deep=m.deep; S.backfill=m.backfill; paintDeep(); break;
     case 'health': S.health=m.state; S.scanner=m.scanner; paintLeds(); break;
     case 'stopping': S.stopping=m.level; paintBusy(); break;
@@ -2756,7 +2862,8 @@ function fitBed(){
   const H=bf.clientHeight-18; if(H<50) return;
   let W = Math.round(H*w/h)+18, side = 0;
   try{ const wrap=bf.parentElement, cs=getComputedStyle(wrap), pad=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight);
-    const room0 = document.documentElement.clientWidth - document.querySelector('.panel').offsetWidth - 284 - pad;   // la finestra, non 'main' (che si allarga col contenuto)
+    const sotto = document.querySelector('.tray').offsetTop > bf.offsetTop + 300;                                   // (5.33) monitor in verticale: OUTPUT e' sotto
+    const room0 = document.documentElement.clientWidth - document.querySelector('.panel').offsetWidth - (sotto?0:Math.min(284, document.documentElement.clientWidth<=1070?224:284)) - pad;   // la finestra, non 'main' (che si allarga col contenuto)
     const film = p.classList.contains('on');
     if(film){
       p.classList.remove('two','scroll'); bf.classList.remove('two'); p.style.height='auto'; p.style.bottom='auto';
@@ -2916,7 +3023,7 @@ function loadPreview(v){
 }
 function layoutFctl(){ fitBed() }                              // (4.3) colonne del pannello e vetro li decide fitBed, insieme
 window.addEventListener('resize', ()=>setTimeout(()=>layoutFctl(true), 50));
-function paintFilmCtl(){
+function paintFilmCtl(){ paintBit();
   /* (4.3) il pannello della pellicola compare APPENA si sceglie una pellicola (col neg, b/w neg, slide), non solo dopo
      l'anteprima: formati, qualita', uscita si regolano prima. Le due parti che lavorano sull'anteprima (VIEW e FRAMES)
      restano spente finche' l'anteprima non c'e'. */
@@ -3106,9 +3213,10 @@ function paintLamp(){
 var LENS = {on:false, temp:false, z:3, x:0, y:0, inside:false, raf:0};
 try{ LENS.z = +(localStorage.getItem('critLenteZ')||3) || 3 }catch(e){}
 function lenteSet(on){
-  LENS.on=on; $('#bLente').classList.toggle('act', on); $('#glass').classList.toggle('lente', on);
+  LENS.on=on; $('#bLente').classList.toggle('act', on);
   click(on?1900:1300,.015); lenteDraw();
 }
+new MutationObserver(()=>{ if(LENS.on) lenteDraw() }).observe($('#prev'), {attributes:true, attributeFilter:['class','src']});   // l'anteprima compare o sparisce a mouse fermo
 $('#bLente').onclick = () => { LENS.temp=false; lenteSet(!LENS.on) };
 window.addEventListener('pointermove', e => { LENS.x=e.clientX; LENS.y=e.clientY; if(LENS.on) lenteDraw() }, {passive:true});
 $('#glass').addEventListener('wheel', e => {
@@ -3123,7 +3231,8 @@ function lentePaint(){
   const L=$('#loupe'), g=$('#glass'), im=$('#prev'), r=g.getBoundingClientRect();
   const inside = LENS.x>=r.left && LENS.x<=r.right && LENS.y>=r.top && LENS.y<=r.bottom;
   const show = LENS.on && inside && im.classList.contains('shown') && im.naturalWidth>0;
-  L.classList.toggle('on', show); if(!show) return;
+  L.classList.toggle('on', show); g.classList.toggle('lente', show);      // (5.33) il puntatore sparisce solo se al suo posto c'e' la lente
+  if(!show) return;
   L.style.left=LENS.x+'px'; L.style.top=LENS.y+'px';
   const D=L.clientWidth, dpr=window.devicePixelRatio||1, cv=$('#loupeC');
   if(cv.width!==Math.round(D*dpr)){ cv.width=cv.height=Math.round(D*dpr) }
@@ -3395,7 +3504,7 @@ function setOpt(k, v){
   S.settings[k]=val; clunk(); paintSettings(); paintBusy(); post('/api/settings',{[k]:val});
 }
 document.querySelectorAll('.tog').forEach(t=>t.addEventListener('click',()=>{ if(!S.settings) return; setOpt(t.dataset.k, String(!S.settings[t.dataset.k])) }));
-document.querySelectorAll('.sw').forEach(sw=>{
+document.querySelectorAll('.sw[data-k]').forEach(sw=>{
   sw.addEventListener('click', e=>{
     const o=e.target.closest('.opt'); const k=sw.dataset.k;
     if(sw.classList.contains('lock')){ click(900,.02); toast('CUT ONLY WITH PNG OR TIFF · CHOOSE PNG OR TIFF IN FILE TO TURN IT ON'); return }   // (4.54)
@@ -3415,7 +3524,7 @@ function paintInstall(st){
     if(busy){ const nm=(st.model||'reader').toUpperCase();
       const pc = p!=null? ' '+Math.round(p*100)+'%' : '';
       $('#dlTxt').textContent = st.phase==='download_bin'? 'llama.cpp'+pc : st.phase==='download_model'? nm+pc : nm;
-      badge.title = (st.phase==='starting'? 'Loading ' : 'Installing ') + (st.model||'the reader') + (pc? ' ·'+pc : '') + ': click to see it in the scanner settings';
+      badge.title = (st.phase==='starting'? 'Loading ' : 'Installing ') + (st.model||'the reader') + (pc? ' ·'+pc : '') + ': click to see it in READING';
       badge.style.setProperty('--p', p==null?0:p) } }
 }
 function paintDeep(){
@@ -3446,13 +3555,19 @@ function paintArch(st){
   b.textContent = on ? 'STOP' : 'RE-READ';
   b.onclick = e=>{ e.preventDefault(); S.backfill=Object.assign({}, bf, {rileggi:!on}); paintArch(st); post('/api/reread', {on:!on}) };
 }
-function paintSettings(){
+/* (5.33) in bianco e nero il file ha un canale solo: la profondita' e' 8 o 16 bit di grigio, non 24 o 48 */
+function paintBit(){
+  const s=S.settings||{}, pb=s.uscita==='bn', fb=((s.tipo&&s.tipo!=='auto')? s.tipo : (S.fkind||''))==='bn', set=(e,v)=>{ if(e && e.lastChild.textContent!==v) e.lastChild.textContent=v };
+  set(document.querySelector('#swBit .opt[data-v=false]'), pb?'8-bit':'24-bit'); set(document.querySelector('#swBit .opt[data-v=true]'), pb?'16-bit':'48-bit');
+  set(document.querySelector('.chips[data-k=bit16] [data-v=false]'), fb?'8-bit':'24-bit'); set(document.querySelector('.chips[data-k=bit16] [data-v=true]'), fb?'16-bit':'48-bit');
+}
+function paintSettings(){ paintBit();
   paintDeep();
   document.querySelectorAll('.tog').forEach(t=>t.classList.toggle('on', !!S.settings[t.dataset.k]));
   // (4.54) lo scontorno solo con PNG e TIFF: con JPEG / JXL il riquadro si salva com'e' (CUT bloccato su off)
   const noCut = !['png','tiff'].includes(S.settings.formato||'png'), swc=$('#swCut');
   if(swc){ swc.classList.toggle('lock', noCut); swc.title = noCut? 'CUT is off with JPEG and JPEG XL: no transparency, so nothing is cut out, the box on the glass is saved as it is. Choose PNG or TIFF in FILE to cut.' : swc.dataset.t0 || swc.title; if(!swc.dataset.t0 && !noCut) swc.dataset.t0=swc.title }
-  document.querySelectorAll('.sw').forEach(sw=>{
+  document.querySelectorAll('.sw').forEach(sw=>{ if(!sw.dataset.k) return;
     const v= sw.dataset.k==='medium'? medium() : (sw.id==='swCut' && noCut)? 'off' : String(S.settings[sw.dataset.k]);
     sw.querySelectorAll('.opt').forEach(l=>l.classList.toggle('act', l.dataset.v===v));
   });
@@ -3461,7 +3576,7 @@ function paintSettings(){
   $('#prRow').classList.toggle('hide', isFilm());
   const au=$('#swMed .opt[data-v="auto"]');
   if(au){ const got = S.settings.supporto!=='auto'? '' : S.film? ({colore:'col',bn:'b/w',diapo:'slide'}[S.fkind]||'film') : (S.boxes&&S.boxes.length? 'prints' : '');
-    au.innerHTML = '<i></i>auto' + (got? `<small>→ ${got}</small>` : '') }
+    au.innerHTML = '<i></i>auto' + (got? `<small>→ <span>${got}</span></small>` : '') }
   const jx=$('#swFmt .opt[data-v="jxl"]'); if(jx){ const ok=S.settings.jxl_ok!==false; jx.style.display= ok?'':'none';
     if(!ok) jx.title='JPEG XL needs the pillow-jxl component, not installed in this package' }
   paintDevice(); knobFilter(); rkPaint();
@@ -3474,10 +3589,13 @@ function fPos(f){ return `calc(${FPAD}px + ${f} * (100% - ${2*FPAD}px))` }
 /* (3.84) piatto: lungo la guida un solo tratto colorato, quello consigliato; il resto e' carta, oltre il vero dettaglio a righe */
 function zoneCol(d, film, docs){
   if(docs) return d<=150?'#3a3a37':d<=200?'#5f5e5a':d<=300?'var(--orange)':d<=400?'#8f8e89':'#bdbcb7';
-  if(film) return d<=600?'#3a3a37':d<=1600?'#5f5e5a':d<=2400?'#8f8e89':d<=3200?'var(--orange)':'over';
+  if(film){ const rc=recDpi(true); return d>rc?'over':d===rc?'var(--orange)':d<=600?'#3a3a37':d<=1600?'#5f5e5a':'#8f8e89' }
   return d<=200?'#3a3a37':d<=400?'#5f5e5a':d<=600?'var(--orange)':d<=800?'#8f8e89':d<=1200?'#bdbcb7':'over';
 }
-const recDpi = (film, docs) => docs? 300 : film? 3200 : 600;
+/* (5.33) pellicola: il consiglio segue lo scanner in uso, non un modello preciso. Un piano con la luce nel coperchio vede davvero
+   fino a circa 3200; uno scanner fatto per la pellicola arriva alla sua ottica (4000 o piu') */
+const FILM_SCAN=/coolscan|super ?coolscan|opticfilm|plustek.*(film|8[123]00|7[46]00|120)|reflecta|primefilm|pacific image|dimage|dual scan|flextight|filmscan|crystalscan|proscan|rps/i;
+const recDpi = (film, docs) => docs? 300 : film? (()=>{ const m=(S.settings&&S.settings.film_max)||6400, v=FILM_SCAN.test((S.device&&S.device.name)||'')? 4000 : 3200; return DETENTS_FILM.filter(d=>d<=Math.min(m,v)).pop()||m })() : 600;
 function buildSteps(){
   const docs=jobMode==='docs', film=!docs && isFilm(), mx=S.settings.film_max||6400, pmx=S.settings.print_max||1200;
   let want = docs? DETENTS_DOC.filter(d=>d<=pmx) : film? DETENTS_FILM.filter(d=>d<=mx) : DETENTS_PRINT.filter(d=>d<=pmx);
@@ -3500,10 +3618,10 @@ function buildSteps(){
     const x=fPos(i/(n-1));
     if(i>0){ const z=document.createElement('div'); const c=zoneCol(d,film,docs); z.className='fzone'+(c==='over'?' over':'')+(i===n-1?' last':'');
       z.style.left=fPos((i-1)/(n-1)); z.style.width=`calc(${1/(n-1)} * (100% - ${2*FPAD}px))`; if(c!=='over') z.style.background=c; f.appendChild(z) }
-    const t=document.createElement('div'); t.className='ftick'+(film&&d===3200?' big':''); t.style.left=x; f.appendChild(t);
+    const t=document.createElement('div'); t.className='ftick'+(film&&d===recDpi(true)?' big':''); t.style.left=x; f.appendChild(t);
     const l=document.createElement('div'); l.className='fled'; l.style.left=x; l.dataset.i=i; f.appendChild(l);
     const b=document.createElement('div'); b.className='flab'+(d===recDpi(film,docs)?' rec':''); b.style.left=x; b.textContent=d; b.dataset.i=i;
-    b.title = d===recDpi(film,docs) ? `${d} dpi · recommended` : film && d>3200 ? `${d} dpi · beyond the V600's real detail` : (!film && d===pmx ? `${d} dpi · the maximum of this scanner` : `${d} dpi`); f.appendChild(b);
+    b.title = d===recDpi(film,docs) ? `${d} dpi · recommended` : film && d>recDpi(film,docs) ? `${d} dpi · usually beyond the real detail` : (!film && d===pmx ? `${d} dpi · the maximum of this scanner` : `${d} dpi`); f.appendChild(b);
   });
   f.setAttribute('aria-valuemin', DETENTS[0]); f.setAttribute('aria-valuemax', DETENTS[n-1]);
   faderShow(curDpi(), false);
@@ -3525,7 +3643,7 @@ function faderShow(d, snap=true, pos=null){
   const f=$('#fader'); let drag=false, idx=-1;
   const posAt = e => { const r=f.getBoundingClientRect(), n=DETENTS.length;
     return Math.max(0, Math.min(1, (e.clientX-r.left-FPAD)/Math.max(1,r.width-2*FPAD))) * (n-1) };
-  const tick = i => { if(i!==idx){ idx=i; click(900+i*170, .012, .14); $('#dpiNum').textContent=DETENTS[i]; dpiShow(DETENTS[i]) } };
+  const tick = i => { if(i!==idx){ idx=i; click(900+i*170, .012, .14); $('#dpiNum').textContent=DETENTS[i]; dpiShow(DETENTS[i]); dpiHintShow(DETENTS[i]) } };
   f.addEventListener('pointerdown', e=>{
     if(e.button!==0) return; f.focus(); f.setPointerCapture(e.pointerId); drag=true; idx=-1;
     f.classList.add('drag'); const p=posAt(e); tick(Math.round(p)); faderShow(DETENTS[Math.round(p)], false, p);
@@ -3563,7 +3681,8 @@ try{ document.fonts.ready.then(dpiFit) }catch(e){}
 function setDpi(dpi){
   $('#dpiNum').textContent=dpi;
   dpiShow(dpi);
-  faderShow(dpi, true);
+  faderShow(dpi, true); dpiHintShow(dpi) }
+function dpiHintShow(dpi){                       // (5.33) anche mentre si trascina il cursore
   const um = 25.4/dpi*1000;
   if(jobMode==='docs'){
     const tip = dpi<150?'quick copy: small files, small print gets hard to read':dpi<300?'readable text, small files':dpi<=300?'the standard for documents — recommended, best for searchable text':dpi<=400?'small print, stamps, signatures':'fine print and drawings: big files, slower';
@@ -3575,14 +3694,16 @@ function setDpi(dpi){
     const w=Math.round(Math.max(Lm,Am)/25.4*dpi), h=Math.round(Math.min(Lm,Am)/25.4*dpi), mp=w*h/1e6, mb=w*h*6/1048576;
     const sec = frameSecs(dpi, Lm), nf = (S.boxes||[]).filter(b=>b.on).length;
     const tot = nf>1 ? ` · ${nf} frames ≈ ${fmtDur(sec*nf)}` : '';
-    const tip = dpi<=600?'quick proof: look and choose':dpi<=1600?'web and social':dpi<=2400?'prints up to 20×30 cm':dpi<=3200?'recommended: all the real detail the V600 can see':'beyond the V600\'s real detail: only finer grain, much slower';
+    const tip = dpi<=600?'quick proof: look and choose':dpi<=1600?'web and social':dpi<=2400?'prints up to 20×30 cm':dpi<=recDpi(true)?'recommended: all the detail most film holds':'usually beyond the real detail, much slower';
     $('#dpiHint').innerHTML = `${tip} <em>· ${nm} = ${w}×${h} px (${mp.toFixed(0)} Mpx, ${mb.toFixed(0)} MB at 16 bit) · ~${fmtDur(sec)} per frame${tot}</em>`;
     return;
   }
-  const tips = dpi<=200?'quick draft':dpi<=400?'small prints, fast archiving':dpi<=600?'best quality/time balance — recommended':dpi<=800?'enlargements up to 2×':dpi<=1200?'maximum detail of most prints, slow scans':'beyond the detail a print holds: for tiny originals (contact prints, stamps, CDV) and big enlargements · big files, slow';
+  const tips = dpi<=200?'quick draft':dpi<=400?'small prints, fast archiving':dpi<=600?'best quality/time balance — recommended':dpi<=800?'enlargements up to 2×':dpi<=1200?'maximum detail of most prints, slow scans':'only for tiny originals or big enlargements';
   const bud = (S.device||{}).budget_mp, top10 = bud ? Math.floor(Math.sqrt(bud*1e6/(3.94*5.91))/10)*10 : null;
   const lim = (bud && dpi>top10) ? ` · a 10×15 print goes up to ${top10} dpi (driver limit per pass): bigger ones get the most they can` : '';
-  $('#dpiHint').innerHTML = `${tips} <em>· 1 pixel = ${um.toFixed(0)} µm${lim}</em>`;
+  /* (5.33) sopra i 1200 si dice quanto pesa davvero: 10×15 cm a colori */
+  const gw=Math.round(150/25.4*dpi), gh=Math.round(100/25.4*dpi), peso = dpi>1200 ? `<em> · 10×15 cm = ${gw}×${gh} px, ~${mdlGb(gw*gh*3)}, slow</em>` : '';
+  $('#dpiHint').innerHTML = `${tips} <em>· 1 pixel = ${um<10?um.toFixed(1):um.toFixed(0)} µm${lim}</em>${peso}`;
 }
 function commitDpi(d){
   if(jobMode==='docs'){ d=Math.max(75,Math.min(Math.min(600,S.settings.print_max||1200),Math.round(+d||300))); feedDpi=d; try{ localStorage.setItem('scn_docdpi', d) }catch(e){} setDpi(d); return }
@@ -3913,7 +4034,7 @@ function paintArc(){ arcAllPaint(); const c=$('#cards'); c.querySelectorAll('.ar
   // (5.10) SHOW ALL / LAST 10 sta nella testata (resta su mentre l'elenco scorre); nell'elenco solo una scritta leggera
   // dove finisce la sessione e comincia l'archivio, e solo se sopra ci sono foto di questa sessione
   if([...c.querySelectorAll('.card:not(.arc)')].some(x=>x.offsetParent)){ const sep=document.createElement('div'); sep.className='arcsep arc';
-    sep.innerHTML=`<span>archive · ${S.arc.all? 'all' : 'last '+items.length}</span>`; c.appendChild(sep) }
+    sep.innerHTML=`<span>archive</span> · <span>${S.arc.all? 'all' : 'last '+items.length}</span>`; c.appendChild(sep) }
   const fr=document.createDocumentFragment(); items.forEach(r=>{ const el=cardEl(r); el.classList.add('arc'); el.style.animation='none'; fr.appendChild(el) }); c.appendChild(fr); chkSep() }
 
 /* scelta manuale del fronte per i retro incerti */
@@ -4132,14 +4253,17 @@ $('#bUsb').onclick=()=>{ click(1500,.02); post('/api/always') };
   };
   const paint = () => { $('#langL').textContent = I.lang.toUpperCase(); $('#langF').innerHTML = FL[I.lang] || '';
     m.innerHTML = Object.entries(I.LANGS).map(([c, n]) => `<button data-l="${c}" class="${c===I.lang?'on':''}"><i class="flag">${FL[c]}</i><b>${c.toUpperCase()}</b>${n}</button>`).join('') };
-  paint(); I.onchange = paint;
+  // (5.32) la stessa scelta nella finestra SETTINGS
+  const sl = $('#setLang'), paint2 = () => { paint(); sl.innerHTML = Object.entries(I.LANGS).map(([c, n]) => `<div class="opt${c===I.lang?' act':''}" data-v="${c}"><i></i>${n}</div>`).join(''); if (window.mdlPaint) mdlPaint() };
+  sl.onclick = e => { const o = e.target.closest('.opt'); if (o) { e.stopPropagation(); click(1500,.02); I.set(o.dataset.v) } };
+  paint2(); I.onchange = paint2;
   const close = () => { m.hidden = true };
   b.onclick = e => { e.stopPropagation(); if (!m.hidden) return close(); paint(); const r = b.getBoundingClientRect();
     m.hidden = false; m.style.top = (r.bottom) + 'px'; m.style.left = Math.max(4, Math.min(innerWidth - m.offsetWidth - 4, r.left)) + 'px' };
   m.onclick = e => { const x = e.target.closest('button[data-l]'); if (!x) return; e.stopPropagation(); close(); click(1500,.02); I.set(x.dataset.l) };
   document.addEventListener('click', close); addEventListener('keydown', e => { if (e.key === 'Escape') close() });
 })();
-// (4.96) cartella dell'archivio (SCANNER -> archive)
+// (4.96) cartella dell'archivio (5.32: FOLDER -> archive)
 async function outPaint(){
   try{ const j = await (await fetch('/api/outdir')).json();
     const same = j.next === j.now;
@@ -4164,10 +4288,100 @@ async function outPick(act){
 }
 $('#outBtn').onclick = () => outPick('pick');
 $('#outRst').onclick = () => outPick('reset');
-$('#bDev').addEventListener('click', () => setTimeout(outPaint, 50));
-function paintSnd(){ const b=$('#bSnd'); b.classList.toggle('mute',!SOUND); $('#sndL').textContent=SOUND?'ON':'OFF' }
+function paintSnd(){ document.querySelectorAll('#setSnd .opt').forEach(o=>o.classList.toggle('act',(o.dataset.v==='1')===!!SOUND)); const b=$('#bSnd'); b.classList.toggle('mute',!SOUND); $('#sndL').textContent=SOUND?'ON':'OFF' }
 $('#bSnd').onclick=()=>{ SOUND=!SOUND; try{ localStorage.setItem('critSound',SOUND?'1':'0') }catch(e){} paintSnd(); click(1500,.02) };
 paintSnd();
+
+/* (5.32) FOLDER: clic = apre; il triangolino = menu; dentro, nomi / sottocartelle / formati / automazioni */
+let FD=null, fdT=null;
+const FDP={number:'number',text:'what is written',date:'date of the photo',year:'year of the photo',decade:'decade',place:'place',person:'person',people:'all the people',title:'title',scan_date:'day of the scan',scan_year:'year of the scan',scan_month:'month of the scan',kind:'print or film',roll:'roll'};
+const fdApi=(action,extra)=>fetch('/api/cartella',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({action},extra||{}))}).then(r=>r.json()).catch(()=>null);
+function fdPreso(j,soloMsg){ if(!j) return toast('NO ANSWER FROM THE APP'); if(j.cfg){ FD=j; if(!soloMsg) fdPaint() } const m=$('#fdMsg'); m.hidden=!j.msg; m.textContent=j.msg||''; if(j.msg&&!$('#foldm2').classList.contains('on')) toast(j.msg) }
+function fdStato(st){ if(!st||!$('#foldm2').classList.contains('on')) return; $('#fdFai').disabled=!!st.fase;
+  $('#fdSt').textContent = st.fase? `copying · ${st.fatti} of ${st.totale}` : st.errore? 'error: '+st.errore : st.ultimo? `up to date at ${st.ultimo}` : ''; $('#fdSt').style.color = st.errore&&!st.fase? 'var(--red)' : '' }
+function fdPaint(){ if(!FD) return; const c=FD.cfg;
+  $('#fdOn').classList.toggle('spento',!c.attivo); $('#fdDest').textContent=FD.dest; $('#fdSic').textContent=c.sicurezza||SCN_I18N.t('none');
+  document.querySelector('#foldm2 [data-r=dest]').disabled=!c.dest; document.querySelector('#foldm2 [data-r=sicurezza]').disabled=!c.sicurezza;
+  for(const [i,k] of [['fdNome','nome'],['fdTit','titolo'],['fdBk','parola_retro'],['fdSub','sotto'],['fdVuo','vuoto']]) if(document.activeElement!==$('#'+i)) $('#'+i).value=c[k]||'';
+  const pre=$('#fdPre'), noto=[...pre.options].some(o=>o.value===c.sotto); if(document.activeElement!==$('#fdSub')) pre.value=noto&&pre.dataset.mio!=='1'? c.sotto : '*';
+  $('#fdSubBox').style.display = pre.value===''? 'none' : ''; 
+  document.querySelectorAll('#foldm2 .sw[data-c]').forEach(w=>{ const v=c[w.dataset.c]; w.querySelectorAll('.opt').forEach(o=>o.classList.toggle('act', o.dataset.v===(typeof v==='boolean'? (v?'1':'0') : v))) });
+  const F={png:'PNG',tiff:'TIFF',jpeg:'JPEG',jxl:'JXL'}, bn=S.settings&&S.settings.uscita==='bn', B=n=>SCN_I18N.t(bn? (n===16?'16-bit':'8-bit') : (n===16?'48-bit':'24-bit'));
+  $('#fdPr').textContent=F[FD.principale]+' · '+B(FD.principale==='tiff'&&FD.bit16?16:8);
+  if(!$('#fdCopie').contains(document.activeElement) || document.activeElement.tagName!=='INPUT') $('#fdCopie').innerHTML = (c.copie.length? `<div class="fdc h"><span>format</span><span>depth</span><span>resolution</span><span>subfolder</span><span></span></div>` : '') + c.copie.map((r,n)=>`<div class="fdc" data-n="${n}"><select class="cndin notr" data-c2="fmt" aria-label="format">${Object.keys(F).filter(k=>k!=='jxl'||FD.jxl).map(k=>`<option value="${k}"${k===r.fmt?' selected':''}>${F[k]}</option>`).join('')}</select>`+
+    `<select class="cndin notr" data-c2="bit" title="48-bit: only for TIFF, and only for photos scanned at 48-bit"${r.fmt==='tiff'?'':' disabled'}><option value="8"${r.bit===8?' selected':''}>${B(8)}</option>${r.fmt==='tiff'? `<option value="16"${r.bit===16?' selected':''}>${B(16)}</option>` : ''}</select>`+
+    `<select class="cndin" data-c2="dpi" title="Never enlarged: a photo scanned lower stays as it is. Film frames keep all their pixels."><option value="0">as scanned</option>${[1200,800,600,400,300,200,150,96,72].concat([1200,800,600,400,300,200,150,96,72,0].includes(r.dpi)?[]:[r.dpi]).map(d=>`<option value="${d}"${d===r.dpi?' selected':''}>${d} dpi</option>`).join('')}</select>`+
+    `<input class="cndin notr" data-c2="cart" value="${mdlEsc(r.cart)}" placeholder="${mdlEsc(SCN_I18N.t('same folder'))}" maxlength="120" spellcheck="false"><button data-via="${n}" title="Remove this copy. The files already made stay where they are.">✕</button></div>`).join('');
+  fdEs(FD.esempi); fdStato(FD.stato) }
+const fdEs=v=>{ $('#fdEs').innerHTML=(v||[]).map(x=>mdlEsc(x)).join('<br>') };
+const fdSalva=async cfg=>fdPreso(await fdApi('salva',{cfg}));
+async function fdLoad(){ try{ FD=await (await fetch('/api/cartella')).json(); return FD }catch(e){ return null } }
+async function openFold(){ $('#foldM').hidden=true; $('#fdMsg').hidden=true; $('#fdPre').dataset.mio=''; $('#foldm2').classList.add('on'); outPaint(); await fdLoad(); fdPaint() }
+document.querySelectorAll('.chipz').forEach(z=>{ z.innerHTML=Object.entries(FDP).map(([k,l])=>`<button type="button" data-k="${k}">${l}</button>`).join('');
+  z.onclick=e=>{ const b=e.target.closest('button'); if(!b) return; const i=$('#'+z.dataset.in), x='{'+b.dataset.k+'}', a=i.selectionStart==null? i.value.length : i.selectionStart, z2=i.selectionEnd==null? a : i.selectionEnd;
+    const pr=i.value.slice(0,a), sep=pr && !/[\s\/\\_\-(]$/.test(pr)? (z.dataset.in==='fdSub'? '/' : ' - ') : ''; i.value=pr+sep+x+i.value.slice(z2); i.focus(); i.selectionStart=i.selectionEnd=(pr+sep+x).length; i.dispatchEvent(new Event('input')) } });
+[['fdNome','nome'],['fdSub','sotto'],['fdTit','titolo'],['fdBk','parola_retro'],['fdVuo','vuoto']].forEach(([i,k])=>{ const el=$('#'+i);
+  el.addEventListener('input',()=>{ clearTimeout(fdT); fdT=setTimeout(async()=>{ const j=await fdApi('anteprima',{cfg:{[k]:el.value}}); if(!j) return; const m=$('#fdMsg'); m.hidden=!j.msg; m.textContent=j.msg||''; if(j.ok) fdEs(j.esempi) },250) });
+  el.addEventListener('change',()=>{ clearTimeout(fdT); fdSalva({[k]:el.value}) });
+  el.addEventListener('keydown',e=>{ if(e.key==='Enter') el.blur(); e.stopPropagation() }) });
+$('#fdPre').onchange=e=>{ const v=e.target.value; e.target.dataset.mio = v==='*'?'1':''; if(v==='*'){ $('#fdSubBox').style.display=''; $('#fdSub').focus() } else fdSalva({sotto:v}) };
+$('#foldm2').addEventListener('click',async e=>{ if(e.target.id==='foldm2') return $('#foldm2').classList.remove('on');
+  const o=e.target.closest('.opt'); if(o && FD){ const w=o.parentElement; click(1500,.02);
+    if(w.dataset.c){ const v=o.dataset.v; fdSalva({[w.dataset.c]: v==='1'? true : v==='0'? false : v}) } return }
+  const b=e.target.closest('[data-p],[data-r]'); if(!b||b.disabled) return; click(1500,.02);
+  if(b.dataset.r) return fdSalva({[b.dataset.r]:''});
+  let j=await fdApi('pick',{cosa:b.dataset.p}); if(j&&j.nodialog){ const p=prompt(SCN_I18N.t('Type the full path of the folder:'),''); if(!p) return; return fdSalva({[b.dataset.p]:p}) }
+  if(j&&!j.cancel) fdPreso(j) });
+$('#fdPiu').onclick=()=>{ if(!FD||FD.cfg.copie.length>=8) return; click(1500,.02); fdSalva({copie:FD.cfg.copie.concat({fmt:'jpeg',bit:8,dpi:300,cart:'jpg'})}) };
+$('#fdCopie').addEventListener('change',e=>{ const k=e.target.dataset.c2; if(!k||!FD) return; const n=+e.target.closest('.fdc').dataset.n, v=FD.cfg.copie.map(x=>Object.assign({},x)), r=v[n], E={png:'png',tiff:'tif',jpeg:'jpg',jxl:'jxl'};
+  if(k==='fmt'){ if(!r.cart || r.cart===E[r.fmt]) r.cart=E[e.target.value]; r.fmt=e.target.value; r.bit = r.fmt==='tiff'? 16 : 8 } else r[k]= k==='cart'? e.target.value : +e.target.value;
+  e.target.blur(); fdSalva({copie:v}) });
+$('#fdCopie').addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT'){ if(e.key==='Enter') e.target.blur(); if(e.key!=='Escape') e.stopPropagation() } });
+$('#fdCopie').addEventListener('click',e=>{ const b=e.target.closest('[data-via]'); if(!b||!FD) return; click(900,.02); fdSalva({copie:FD.cfg.copie.filter((x,n)=>n!==+b.dataset.via)}) });
+$('#fdFai').onclick=()=>{ click(1500,.02); fdApi('fai').then(j=>fdPreso(j)) };
+$('#fdX').onclick=()=>$('#foldm2').classList.remove('on');
+$('#bFoldM').onclick=async e=>{ e.stopPropagation(); const m=$('#foldM'); click(1500,.02); if(!m.hidden){ m.hidden=true; return } if(!await fdLoad()) return;
+  m.innerHTML=`<button data-a="apri">open folder</button><button data-a="imp">settings…</button><div class="rl">recent folders</div>`+FD.recenti.map((r,i)=>`<div class="rr notr${r.ok?'':' ko'}"><button data-i="${i}" title="${mdlEsc(r.p)}"><bdi>${mdlEsc(r.p)}</bdi></button>${r.p!==FD.dest&&r.p!==FD.archivio? `<button data-u="${i}">${mdlEsc(SCN_I18N.t('use'))}</button>` : ''}</div>`).join('');
+  const r=$('#bFold').getBoundingClientRect(); m.hidden=false; m.style.top=r.bottom+'px'; m.style.left=Math.max(4,Math.min(innerWidth-m.offsetWidth-4,r.left))+'px'; $('#bFoldM').setAttribute('aria-expanded','true') };
+$('#foldM').onclick=async e=>{ const b=e.target.closest('button'); if(!b) return; e.stopPropagation(); click(1500,.02); $('#foldM').hidden=true;
+  if(b.dataset.a==='imp') return openFold(); if(b.dataset.u) return fdPreso(await fdApi('usa',{path:FD.recenti[+b.dataset.u].p}));
+  fdPreso(await fdApi('apri', b.dataset.i? {path:FD.recenti[+b.dataset.i].p} : {}), true) };
+document.addEventListener('click',()=>{ $('#foldM').hidden=true; $('#bFoldM').setAttribute('aria-expanded','false') });
+
+/* (5.32) SETTINGS: le impostazioni del programma, fuori dalla finestra SCANNER */
+let MDL=null;
+const mdlEsc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const mdlGb=b=>b>=1e9? (b/1e9).toFixed(1)+' GB' : Math.max(1,Math.round(b/1e6))+' MB';
+const mdlApi=(action,extra)=>fetch('/api/modelli',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({action},extra||{}))}).then(r=>r.json()).catch(()=>null);
+function openSet(){ $('#setm').classList.add('on'); paintSettings(); mdlLoad(); $('#setTema').textContent=$('#temaL').textContent||'SCN' }
+$('#bSet').onclick=()=>{ click(1500,.02); openSet() };
+$('#setX').onclick=()=>$('#setm').classList.remove('on');
+$('#setm').addEventListener('click', e=>{ if(e.target.id==='setm') $('#setm').classList.remove('on') });
+$('#setTema').onclick=()=>{ $('#bTema').click(); setTimeout(()=>{ $('#setTema').textContent=$('#temaL').textContent||'SCN' },60) };
+$('#setSnd').onclick=e=>{ const o=e.target.closest('.opt'); if(o && (o.dataset.v==='1')!==!!SOUND) $('#bSnd').click() };
+async function mdlLoad(){ try{ MDL=await (await fetch('/api/modelli')).json(); mdlPaint() }catch(e){} }
+window.mdlPaint=function(){ if(!MDL) return; const L=MDL.lavoro||{};
+  $('#mdlDir').textContent = MDL.cartella + (MDL.libero? ` · ${mdlGb(MDL.libero)} free` : ''); $('#mdlRst').disabled=!MDL.scelta;
+  $('#mdlDir').style.color = MDL.staccata? 'var(--red)' : '';
+  $('#mdlList').innerHTML = MDL.modelli.map(m=>{ const qui=L.id===m.id, coda=(L.coda||[]).includes(m.id);
+    const st = qui? (L.fase==='controllo'? 'checking the file…' : L.totale? `downloading · ${mdlGb(L.fatti)} of ${mdlGb(L.totale)}` : 'downloading…') : coda? 'waiting' :
+      m.stato==='ok'? (m.in_uso? 'installed · in use' : 'installed') : m.stato==='guasto'? 'incomplete or old' : 'not downloaded';
+    const er = L.errore_id===m.id && L.errore? `<small class="ko">${mdlEsc(L.errore)}</small>` : '';
+    const bt = qui||coda? `<button class="dcb" data-f="ferma">STOP</button>` :
+      `<button class="dcb" data-f="scarica" data-id="${m.id}">${m.stato==='ok'? 'CHECK' : m.stato==='guasto'? 'REPAIR' : 'DOWNLOAD'}</button>` + (m.stato!=='manca' && !m.fisso? `<button class="dcb" data-f="elimina" data-id="${m.id}"${m.in_uso?' disabled':''}>DELETE</button>` : '');
+    return `<div><span><b class="notr">${mdlEsc(m.nome)}</b><em class="notr">${mdlEsc(m.versione)}</em><small>${mdlEsc(m.uso)}</small><small><span>${st}</span> · <span class="notr">${mdlGb(m.byte)} · ${mdlEsc(m.fonte)} · ${mdlEsc(m.licenza)}</span></small>${m.altrove? `<small class="notr">${mdlEsc(m.dove)}</small>` : ''}${er}</span><span class="bt">${bt}</span>${qui&&L.totale? `<div class="dlbar" style="--p:${Math.min(1,L.fatti/L.totale)}"><b></b></div>` : ''}</div>` }).join('') +
+    MDL.motori.map(m=>`<div><span><b class="notr">${mdlEsc(m.nome)}</b><em class="notr">${mdlEsc(m.versione)}</em><small>${mdlEsc(m.uso)}</small><small>${m.stato==='dentro'? 'comes with SCN' : m.stato==='ok'? 'installed' : 'downloads with the first reader'}</small></span></div>`).join('') };
+function mdlLavoro(l){ if(!$('#setm').classList.contains('on')) return; const prima=MDL&&MDL.lavoro; if(MDL){ MDL.lavoro=l; mdlPaint() } if(!prima || prima.id!==l.id) mdlLoad() }
+const mdlDice=t=>{ $('#mdlMsg').textContent=t };
+function mdlPreso(j){ if(!j) return toast('NO ANSWER FROM THE APP'); if(j.modelli){ MDL=j; mdlPaint() } if(j.msg) mdlDice(j.msg) }
+$('#mdlList').onclick=async e=>{ const b=e.target.closest('button[data-f]'); if(!b||b.disabled) return; click(1500,.02);
+  const m=MDL.modelli.find(x=>x.id===b.dataset.id);
+  if(b.dataset.f==='elimina' && !confirm(SCN_I18N.t(`Delete ${m.nome} from this computer? You can download it again.`))) return;
+  mdlPreso(await mdlApi(b.dataset.f,{id:b.dataset.id})) };
+$('#mdlPick').onclick=async()=>{ click(1500,.02); let j=await mdlApi('pick');
+  if(j && j.nodialog){ const p=prompt(SCN_I18N.t('Type the full path of the folder for the AI models:'),''); if(!p) return; j=await mdlApi('set',{path:p}) }
+  if(j && j.cancel) return; mdlPreso(j) };
+$('#mdlRst').onclick=async()=>{ click(1500,.02); mdlPreso(await mdlApi('reset')) };
 
 /* spiegazioni al passaggio del mouse: subito chiare, in stile pannello (al posto del tooltip lento di Windows) */
 (function(){
@@ -4192,7 +4406,7 @@ document.addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT') return;
   if($('#cmp').classList.contains('on')){ if(/INPUT|TEXTAREA/.test(document.activeElement.tagName)&&document.activeElement.type!=='range') return; if(e.key==='Escape'){ cmpAskOpen()? cmpAskCancel() : closeCmp(); return } if(cmpAskOpen()) return; if(e.key===' '||e.key==='\\'){ e.preventDefault(); $('#cmpFlip').click() } else if(e.key==='1'||e.key==='2'||e.key==='3'){ e.preventDefault(); cmpModeSet(['before','after','compare'][+e.key-1]) } return }
   if($('#pick').classList.contains('on')){ if(e.key==='Escape') closePick(); if(e.key==='Enter') confirmPick(); return }
-  for(const id of ['logm','readm']) if($('#'+id).classList.contains('on')){ if(e.key==='Escape') $('#'+id).classList.remove('on'); return }
+  for(const id of ['logm','readm','setm','foldm2']) if($('#'+id).classList.contains('on')){ if(e.key==='Escape') $('#'+id).classList.remove('on'); return }
   if($('#devm').classList.contains('on')){ if(e.key==='Escape' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) closeDevs(); return }   // (4.99) Esc chiude anche SCANNER
   if($('#repm').classList.contains('on')){ if(e.key==='Escape') closeRep(); return }
   if(modalOpen()) return;                                     // (4.55) laboratorio e altre finestre: niente scansione
@@ -4208,13 +4422,13 @@ document.addEventListener('keydown',e=>{
   const mo=new MutationObserver(rs=>rs.forEach(r=>{ const m=r.target, was=/(^|\s)on(\s|$)/.test(r.oldValue||'');
     if(m.classList.contains('on') && !was) m.style.zIndex=++zN; else if(!m.classList.contains('on')) m.style.zIndex='' }));
   document.querySelectorAll('.modal').forEach(m=>mo.observe(m,{attributes:true,attributeFilter:['class'],attributeOldValue:true}));
-  const CLOSE={cmp:()=>{ if(cmpAskOpen()) cmpAskCancel(); else closeCmp() },   /* (5.02) prima la domanda, poi la finestra */ pick:()=>closePick(), logm:()=>$('#logm').classList.remove('on'), readm:()=>$('#readm').classList.remove('on'),
+  const CLOSE={cmp:()=>{ if(cmpAskOpen()) cmpAskCancel(); else closeCmp() },   /* (5.02) prima la domanda, poi la finestra */ pick:()=>closePick(), logm:()=>$('#logm').classList.remove('on'), readm:()=>$('#readm').classList.remove('on'), setm:()=>$('#setm').classList.remove('on'), foldm2:()=>$('#foldm2').classList.remove('on'),
     devm:()=>closeDevs(), repm:()=>closeRep(), tool:()=>closeTool(),
     ppl:()=>{ if(typeof pplFrom!=='undefined' && pplFrom){ pplFrom=null; pplPaint() } else $('#ppl').classList.remove('on') },
     labm:()=>{ if($('#labAsk').classList.contains('on')) labAskCancel(); else if(LAB.picking){ LAB.picking=false; labPaint() } else labAskClose() } };
   window.addEventListener('keydown', e=>{
     if(e.key!=='Escape') return;
-    const lm=$('#langM'); if(lm && !lm.hidden){ lm.hidden=true; e.stopPropagation(); e.preventDefault(); return }
+    const lm=[$('#langM'),$('#foldM')].find(x=>x&&!x.hidden); if(lm){ lm.hidden=true; e.stopPropagation(); e.preventDefault(); return }
     const ms=[...document.querySelectorAll('.modal.on')]; if(!ms.length) return;
     const top=ms.reduce((a,m)=>(+m.style.zIndex||50)>=(+a.style.zIndex||50)? m : a);
     const el=e.target, field=el && el.matches && el.matches('input:not([type=range]):not([type=checkbox]):not([type=radio]),textarea,select');

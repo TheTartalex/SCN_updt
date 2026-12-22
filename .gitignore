@@ -36,3 +36,6 @@ _video_interfacce/
 *.lnk
 _sorgenti_sane/
 .icona_vista
+lingua.txt
+cartella_modelli.txt
+cartelle_recenti.json

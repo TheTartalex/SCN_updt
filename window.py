@@ -141,6 +141,13 @@ def _shortcuts():
     Se c'e' gia' non lo tocco (il nome o la posizione li puo' cambiare chi lo usa); lo rifaccio solo se manca, se punta
     a un'icona che non c'e' piu' o (3.69) se avvia ancora il file di avvio di prima."""
     if os.name != 'nt': return
+    import installato
+    if installato.PROGRAMMI:                               # (5.33) l'icona l'ha messa l'installer: qui si toglie solo il doppione
+        try:
+            import pythoncom; pythoncom.CoInitialize()
+            for p in installato.doppioni(installato.PROGRAMMI): _log(f'collegamento doppio tolto dal desktop: {p}')
+        except Exception as e: _log(f'collegamenti doppi: {e}')
+        _icona_nuova(); return
     try:
         import win32com.client
         sh = win32com.client.Dispatch('WScript.Shell')
@@ -152,7 +159,7 @@ def _shortcuts():
         icon = exe or ICON
         if not (os.path.exists(target) and os.path.exists(icon)): return
         desk = sh.SpecialFolders('Desktop')
-        prova = '\\_pacchetto\\' in os.path.normcase(HERE) + '\\'   # (4.24) copia di prova dentro _pacchetto: non tocca il desktop
+        prova = installato.icona_comune() or '\\_pacchetto\\' in os.path.normcase(HERE) + '\\'   # (4.24) copia di prova dentro _pacchetto: non tocca il desktop
         folders = ((desk,) if not prova else ()) + (() if exe else (HERE,))
         for folder in folders:
             if not folder or not os.path.isdir(folder): continue
@@ -423,7 +430,18 @@ def _mac_chiedi_cartella():
     _log('cartella delle scansioni: tre tentativi non riusciti (restano in ' + HERE + ')')
 
 
+def _lingua():
+    try: import lingua; return lingua.attuale()      # (5.32)
+    except Exception: return 'en'
+
+
 def main():
+    try:                                                   # (5.33) installato in Programmi: parte la copia di chi usa SCN
+        import installato
+        if installato.avvia('window.py'): return
+    except Exception as e:
+        if os.name == 'nt' and installato.INFO and not installato.PROGRAMMI: installato.errore(e); return
+        _log(f'installato: {e}')
     try:                                                   # (5.32) aperto mentre si aggiorna: si riapre da solo alla fine
         import aggiorna
         if aggiorna.in_corso(): _log('SCN si sta aggiornando: si riapre da solo appena finito'); return
@@ -457,7 +475,7 @@ def main():
         with open(os.path.join(HERE, 'splash.html'), encoding='utf-8') as fh: html = fh.read()
     except Exception:
         html = '<body style="background:#0e0e0d"></body>'
-    html = html.replace("new URLSearchParams(location.search)", f"new URLSearchParams('ports={PORT}-{PORT + 9}&v={ver}')")
+    html = html.replace("new URLSearchParams(location.search)", f"new URLSearchParams('ports={PORT}-{PORT + 9}&v={ver}&l={_lingua()}')")
     title = 'SCN'
     W, H, big = _fit_size(1560, 980)
     try:

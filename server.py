@@ -7,7 +7,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 T_START = time.time()
-VERSION = '5.32'
+VERSION = '5.33'
 JXL_OK = None                 # JPEG XL: componente pillow-jxl presente? (si controlla all'avvio)
 
 
@@ -100,6 +100,7 @@ except Exception:
            'Manca un componente o un file e\' danneggiato. Esegui DIAGNOSI.bat e manda diagnosi.txt.\n\n'
            f'Python: {sys.executable}\n\n' + traceback.format_exc())
 
+import macchina
 import layout as LY                                                     # (5.03) i nomi dell'archivio
 DIR_MINI = core.DIR_MINI; os.makedirs(DIR_MINI, exist_ok=True)          # (5.03) quella di core (era definita due volte)
 
@@ -215,6 +216,7 @@ class Hub:
                 # (solo verso il basso: il massimo di un driver puo' essere interpolato, quindi non si sale oltre 6400)
                 info = self.state.get('scanner_info') or {}
                 rm = float(info.get('res_max') or (max(info.get('resolutions') or [0]) if len(info.get('resolutions') or []) < 60 else 0) or 0)
+                rm = max(rm, float(info.get('ottica') or 0))
                 if 0 < rm < top: top = int(rm)
         except Exception:
             pass
@@ -227,7 +229,10 @@ class Hub:
         if not (3 <= len(raw) < 60): return None
         try: r = sorted({int(float(x)) for x in raw if float(x) >= 50})
         except Exception: return None
-        return r if len(r) >= 3 else None
+        if len(r) < 3: return None
+        # (5.33) l'elenco del driver puo' valere per il vetro intero e fermarsi prima dell'ottica: sopra si aggiungono gli scatti tondi
+        m = self.print_max()
+        return r + [d for d in (1600, 2400, 3200, 4800, 6400, 9600, 12800) if r[-1] < d < m] + ([m] if m > r[-1] else [])
 
     def print_max(self):
         """il massimo VERO dello scanner per le stampe: risoluzione ottica dal driver (TWAIN), se no la piu' alta che
@@ -236,7 +241,9 @@ class Hub:
         opt = lim.get('ottica') if isinstance(lim.get('ottica'), (int, float)) and lim.get('ottica') > 0 else None
         top = info.get('res_max') or (max(info.get('resolutions') or [0]) if len(info.get('resolutions') or []) < 60 else 0)
         try:
-            v = int(float(opt or top or 1200))      # l'ottica (TWAIN) vince: il massimo WIA vale per il vetro intero
+            ott = float(info.get('ottica') or 0); top = float(top or 0)
+            if ott < 2400: ott = max(ott, top)          # (5.33) un'ottica cosi' bassa puo' essere un driver che non la sa: vale il massimo
+            v = int(float(opt or ott or 1200))      # l'ottica (TWAIN) vince: il massimo WIA vale per il vetro intero
         except Exception:
             v = 1200
         return max(300, min(12800, v))
@@ -417,6 +424,7 @@ class Hub:
         self.busy = on
         self.job_t0 = time.time() if on else None
         self.push('busy', on=on, t0=self.job_t0, reviewed=self.reviewed)
+        if not on: import copie; copie.sveglia()              # (5.32) finito un lavoro: le copie di FOLDER
 
     # --- comandi
     def cmd_preview(self, auto=False, path=None):
@@ -1241,7 +1249,7 @@ def make_report(dest=None, commento=None):
     import zipfile, platform
     out = os.path.join(dest or os.path.dirname(core.OUT), f'SCN_report_{datetime.datetime.now():%Y%m%d_%H%M%S}.zip')   # (4.24) accanto a SCANSIONI
     info = [f'SCN {VERSION}  codice {CODE}', f'creato {datetime.datetime.now():%Y-%m-%d %H:%M:%S}',
-            f'sistema {platform.platform()}  {platform.machine()}  core {os.cpu_count()}',
+            f'sistema {platform.platform()}  {macchina.descrivi()}  core {os.cpu_count()}',
             f'python {sys.version.split()[0]}  {sys.executable}', f'cartella {HERE}']
     for mod in ('numpy', 'cv2', 'PIL', 'onnxruntime', 'webview', 'rapidocr'):
         try: info.append(f'  {mod} {getattr(__import__(mod), "__version__", "ok")}')
@@ -1338,7 +1346,7 @@ def send_report(commento, contatto='', crash=False):
     os.makedirs(REPORT_DIR, exist_ok=True)
     with _REP_LOCK:
         f = make_report(REPORT_DIR, head + '\n\n' + (commento or '(nessun commento)') + '\n')
-        meta = {'version': VERSION, 'os': platform.platform(), 'machine': platform.machine(), 'comment': commento,
+        meta = {'version': VERSION, 'os': platform.platform(), 'machine': macchina.descrivi(), 'comment': commento,
                 'contact': contatto, 'crash': bool(crash), 'when': datetime.datetime.now().isoformat(timespec='seconds')}
         with open(f[:-4] + '.json', 'w', encoding='utf-8') as fh: json.dump(meta, fh, ensure_ascii=False)
         ok, err = _report_post(meta, f)
@@ -1358,7 +1366,7 @@ def send_report(commento, contatto='', crash=False):
 # un avviso con DOWNLOAD (lo zip giusto per questo sistema, nel browser) e LATER. Si spegne nella finestra SCANNER (updates).
 UPDATE_API = os.environ.get('SCN_UPDATE_API') or 'https://api.github.com/repos/criticalhitclub/SCN/releases/latest'
 UPDATE = {}
-# (5.32) INSTALLAZIONE DA SOLA (aggiorna.py), solo se accesa in SCANNER > updates. AGG: a che punto e', per la finestra.
+# (5.32) INSTALLAZIONE DA SOLA (aggiorna.py), solo se accesa in SETTINGS > updates. AGG: a che punto e', per la finestra.
 AGG = {'fase': '', 'perc': None, 'testo': ''}
 
 
@@ -1380,9 +1388,11 @@ def check_update():
     if not tag or j.get('draft') or j.get('prerelease') or _vtuple(tag) <= _vtuple(VERSION): return
     key = 'mac' if sys.platform == 'darwin' else ('win64' if os.name == 'nt' else 'linux')
     url = ''
+    import installato
+    coda = '.zip' if not installato.PROGRAMMI else '_light_setup.exe' if str(installato.INFO.get('id')).endswith('-light') else '_win64_setup.exe'   # (5.33)
     for a_ in j.get('assets') or []:
         n = str(a_.get('name') or '').lower()
-        if n.endswith('.zip') and ('_' + key) in n and 'sane' not in n: url = a_.get('browser_download_url') or ''; break
+        if n.endswith(coda) and ('_' + key) in n and 'sane' not in n: url = a_.get('browser_download_url') or ''; break
     page = j.get('html_url') or 'https://github.com/criticalhitclub/SCN/releases/latest'
     UPDATE.clear(); UPDATE.update(version=re.sub(r'^[vV]', '', tag), url=url or page, page=page)
     log_line('aggiornamenti: c\'e\' SCN ' + UPDATE['version'])
@@ -1672,7 +1682,10 @@ class Handler(BaseHTTPRequestHandler):
             except Exception: pass
         try:
             if p in ('/', '/index.html'):
-                return self._send(200, open(os.path.join(HERE, 'ui.html'), 'rb').read(), 'text/html; charset=utf-8')
+                import lingua
+                pagina = open(os.path.join(HERE, 'ui.html'), 'rb').read()      # (5.32) con la lingua scelta e quella del sistema
+                return self._send(200, pagina.replace(b'<html lang="en">', f'<html lang="en" data-lingua="{lingua.scelta()}" data-sistema="{lingua.sistema()}">'.encode(), 1),
+                                  'text/html; charset=utf-8')
             if p == '/events':
                 return self.events()
             if p == '/api/temi':
@@ -1720,6 +1733,12 @@ class Handler(BaseHTTPRequestHandler):
                     res = {'devices': [{'backend': 'cartella', 'id': None, 'name': 'FOLDER · any scanner and any program'}],
                            'twain_installed': False, 'current': HUB.state.get('scanner'), 'error': True}
                 return self._send(200, res)
+            if p == '/api/cartella':                         # (5.32) FOLDER: menu e impostazioni
+                import copie
+                return self._send(200, copie.info())
+            if p == '/api/modelli':                          # (5.32) finestra SETTINGS
+                import modelli
+                return self._send(200, modelli.elenco())
             if p == '/api/deep':
                 return self._send(200, dict(deep.status(), backfill=core.BACKFILL))
             if p == '/api/sane':
@@ -1810,6 +1829,8 @@ class Handler(BaseHTTPRequestHandler):
             elif p == '/api/scan': h.cmd_scan()
             elif p == '/api/rescan': h.cmd_rescan()
             elif p == '/api/stop': h.cmd_stop()
+            elif p == '/api/lingua':                         # (5.32) la bandierina in alto
+                import lingua; lingua.scegli(data.get('lingua'))
             elif p == '/api/settings':
                 if 'aggiorna_auto' in data:                       # (5.32) la versione nuova si installa da sola
                     h.state['aggiorna_auto'] = data['aggiorna_auto'] in (True, 'on')
@@ -1872,6 +1893,7 @@ class Handler(BaseHTTPRequestHandler):
                 if any(k_ in data for k_ in ('pr48', 'prpass', 'polvere', 'restauro')):
                     q = core.QUALITY
                     h.set_status(' · '.join(x for x in (
+                        (f'16-BIT GREY: TIFF master in {LY.display_path("master16")}' if q['bit16'] else '8-bit grey') if h.state['uscita'] == 'bn' else
                         f'48-BIT COLOUR: TIFF master in {LY.display_path("master16")}' if q['bit16'] else '24-bit colour',   # (5.03)
                         f'{q["passate"]} passes per photo' if q['passate'] > 1 else '',
                         'dust removal' if q['polvere'] else '', 'faded colours restored' if q['restauro'] else '') if x)
@@ -1962,6 +1984,47 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(400, {'error': 'bad action'})
                 h.set_status(msg, 'ok' if ok else 'warn')
                 return self._send(200, {'ok': ok, 'msg': msg, 'next': nxt, 'now': core.OUT})
+            elif p == '/api/cartella':
+                # (5.32) FOLDER: apri, cartelle recenti, nomi / sottocartelle / formati / automazioni
+                import copie
+                act = data.get('action'); msg = ''
+                try:
+                    if act == 'salva': copie.salva(data.get('cfg') or {}); copie.sveglia()
+                    elif act == 'anteprima':
+                        c = copie.controlla({k: v for k, v in (data.get('cfg') or {}).items() if k not in ('dest', 'sicurezza')})
+                        return self._send(200, {'ok': True, 'esempi': copie.anteprima(c)})
+                    elif act == 'fai': threading.Thread(target=copie.giro, args=(True,), daemon=True).start()
+                    elif act == 'apri':
+                        t = data.get('path') or copie.da_aprire()
+                        if t not in copie.recenti(): return self._send(400, {'error': 'bad folder'})
+                        if os.path.isdir(t): core.open_path(t)
+                        else: msg = 'Folder not found: maybe its disk is not connected.'
+                    elif act == 'usa': copie.salva({'dest': data.get('path') or '', 'attivo': True}); copie.sveglia()
+                    elif act == 'pick':
+                        k = data.get('cosa') if data.get('cosa') in ('dest', 'sicurezza') else 'dest'; c = copie.leggi()
+                        got = core.pick_folder_native(c[k] or copie.dest(c), 'SCN: choose the folder')
+                        if got is None: return self._send(200, {'ok': False, 'nodialog': True})
+                        if not got: return self._send(200, {'ok': False, 'cancel': True})
+                        copie.salva({k: got}); copie.sveglia()
+                    else: return self._send(400, {'error': 'bad action'})
+                except ValueError as e: return self._send(200, dict(copie.info(), ok=False, msg=str(e)))
+                return self._send(200, dict(copie.info(), ok=not msg, msg=msg))
+            elif p == '/api/modelli':
+                # (5.32) i modelli AI: scarica / controlla / ferma / elimina, e la cartella
+                import modelli
+                act = data.get('action'); ok, msg = True, ''
+                if act == 'scarica': ok, msg = modelli.scarica(str(data.get('id')))
+                elif act == 'elimina': ok, msg = modelli.elimina(str(data.get('id')))
+                elif act == 'ferma': modelli.ferma()
+                elif act == 'reset': ok, msg = modelli.scegli('')
+                elif act == 'set': ok, msg = modelli.scegli(data.get('path') or '')
+                elif act == 'pick':
+                    got = core.pick_folder_native(modelli.scelta() or modelli.cartella(), 'SCN: choose the folder for the AI models')
+                    if got is None: return self._send(200, {'ok': False, 'nodialog': True})
+                    if not got: return self._send(200, {'ok': False, 'cancel': True})
+                    ok, msg = modelli.scegli(got)
+                else: return self._send(400, {'error': 'bad action'})
+                return self._send(200, dict(modelli.elenco(), ok=ok, msg=msg))
             elif p == '/api/quit':
                 # (4.33) la X della finestra: risponde subito e si spegne in sottofondo
                 threading.Thread(target=quit_now, args=('finestra chiusa con la X',), daemon=True).start()
@@ -2035,7 +2098,8 @@ class Handler(BaseHTTPRequestHandler):
             elif p == '/api/open':
                 what = data.get('what')
                 nm = os.path.basename(data.get('name', '')); fp = film_paths(nm)
-                target = {'cartella': DIR_PRONTE, 'registro': core.REGISTRO, 'arrivo': core.DIR_ARRIVO}.get(what) or \
+                import copie
+                target = {'cartella': copie.da_aprire() if what == 'cartella' else '', 'registro': core.REGISTRO, 'arrivo': core.DIR_ARRIVO}.get(what) or \
                     (fp[1] if fp else os.path.join(DIR_PRONTE, nm + '.png'))
                 rp = os.path.join(core.DIR_REST, nm + '.png')          # (3.59) c'e' la copia restaurata: si apre quella
                 if not what and not fp and os.path.exists(rp): target = rp
@@ -2825,6 +2889,11 @@ if __name__ == '__main__':
     if condivisione.leggi()['attivo']: threading.Thread(target=COND.avvia, daemon=True).start()
     threading.Thread(target=lambda: (time.sleep(20), flush_reports()), daemon=True).start()   # (4.31) report rimasti in coda
     threading.Thread(target=lambda: (time.sleep(8), check_update()), daemon=True).start()     # (5.29) c'e' una versione nuova?
+    import copie                                         # (5.32) FOLDER
+    copie.OCCUPATO = lambda: HUB.busy; copie.AVVISA = lambda: HUB.push('copie', stato=dict(copie.STATO))
+    threading.Thread(target=copie.ciclo, daemon=True).start()
+    import modelli                                       # (5.32) i download dei modelli si vedono nella finestra SETTINGS
+    modelli.log = log_line; modelli._AVVISA[0] = lambda: HUB.push('modelli', lavoro=modelli.stato())
     threading.Thread(target=first_run_tuning, daemon=True).start()
     threading.Thread(target=lambda: (core.flatten_film_folders(), core.prune_previews()) if not HUB.busy else None, daemon=True).start()
     # lettura dei retro: il motore si installa da solo la prima volta (serve internet), poi legge anche i retro vecchi

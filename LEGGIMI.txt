@@ -12,7 +12,7 @@ PRIMA VOLTA (pacchetto autonomo per Windows 10/11 a 64 bit)
   Mac e Linux, e come fare il beta test: BETA.txt.
 
 NOVITA' 5.32 · AGGIORNAMENTO DA SOLO E SCANNER CONDIVISO
-  - AGGIORNAMENTO DA SOLO: in SCANNER > updates si puo' scegliere BY ITSELF (all'inizio e' BY HAND, come prima). SCN
+  - AGGIORNAMENTO DA SOLO: in SETTINGS > updates si puo' scegliere BY ITSELF (all'inizio e' BY HAND, come prima). SCN
     scarica la versione nuova in sottofondo, ne controlla l'impronta SHA-256 e la installa quando si chiude, o subito con
     RESTART AND UPDATE; mai durante una scansione. Se la versione nuova non si carica torna quella di prima e SCN lo dice.
     Archivio e impostazioni non si toccano. Senza impronta nella Release non installa: resta il download a mano.
@@ -59,7 +59,7 @@ NOVITA' 5.29 · AVVISO DELLE VERSIONI NUOVE
     riquadro in alto a destra: DOWNLOAD scarica nel browser lo zip giusto per questo computer, WHAT'S NEW apre la
     pagina della versione (cosa cambia e come aggiornare), LATER lo nasconde fino al prossimo avvio. Niente si
     installa da solo e non si manda niente su di te o sulle foto.
-  - Si spegne nella finestra SCANNER > updates > OFF.
+  - Si spegne nella finestra SETTINGS > updates > OFF.
 
 NOVITA' 5.28 · SCHERMI PICCOLI
   - Sugli schermi bassi (portatili 1366x768, dove i tasti si mettono in fila) SCAN ALL e PREVIEW ONLY mostrano solo
@@ -350,7 +350,7 @@ NOVITA' 4.96 · LINGUE, CARTELLA DELL'ARCHIVIO, LIVELLA
     Al primo avvio sceglie da sola la lingua del computer; la scelta resta. Si traducono anche i suggerimenti e i
     messaggi che arrivano durante il lavoro. I dizionari sono in programma\lingue (it.json, fr.json, es.json, de.json:
     chiave = la frase inglese). I nomi delle cartelle (SCANSIONI\pronte...) restano quelli veri.
-  - CARTELLA DELL'ARCHIVIO: SCANNER -> archive -> CHOOSE FOLDER: si sceglie dove SCN salva le foto (dentro ci fa la sua
+  - CARTELLA DELL'ARCHIVIO: FOLDER -> archive -> CHOOSE FOLDER: si sceglie dove SCN salva le foto (dentro ci fa la sua
     SCANSIONI). Vale dal prossimo avvio; la scelta sta in cartella_archivio.txt accanto a SCN. STANDARD torna alla
     SCANSIONI accanto a SCN. Se la cartella scelta non c'e' (disco staccato) SCN usa quella standard e lo segna in rosso.
   - LABORATORIO, LIVELLA (A): si tira una linea lungo qualcosa che deve stare dritto (un bordo, l'orizzonte, un muro) e

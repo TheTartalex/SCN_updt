@@ -601,8 +601,14 @@ class WiaScanner:
         img.SaveFile(path)                            # cv2 riconosce il formato dal contenuto
         return {'dpi': real, 'bed': [bw, bh], 'name': self.name, 'id': self.id, 'backend': 'wia',
                 'area': [x_in, y_in, w_in, h_in], 'resolutions': self.resolutions()[:60],
-                'res_max': max(self.resolutions() or [int(real)])}
+                'res_max': max(self.resolutions() or [int(real)]), 'ottica': self.optical()}
 
+    def optical(self):
+        """(5.33) la risoluzione ottica dichiarata dallo scanner (WIA_DPS_OPTICAL_XRES/YRES), o None. Il massimo dell'elemento
+        (6147) in molti driver vale per il vetro intero: 1200 anche su scanner da 4800 o 6400"""
+        try: v = [int(self._prop(self.dev, i).Value) for i in (3090, 3091)]
+        except Exception: return None
+        return min(v) if min(v) >= 150 else None
 
     # --- (3.78) ALIMENTATORE (ADF), anche fronte/retro: documenti a piu' pagine dai multifunzione
     # WIA 2: l'alimentatore e' un elemento a parte (categoria FEEDER); WIA 1: lo stesso elemento, scelto sulla radice con
@@ -956,6 +962,7 @@ def ensure_twain():
                           creationflags=0x08000000 if os.name == 'nt' else 0).returncode == 0: return True
     except Exception:
         pass
-    r = subprocess.run([py, '-m', 'pip', 'install', '--disable-pip-version-check', 'pytwain==2.3.0'],     # (5.31) versione fissa
+    import installato                                              # (5.33) in Programmi non si scrive: accanto alla copia di SCN
+    r = subprocess.run([py, '-m', 'pip', 'install', '--disable-pip-version-check'] + (['--target', HERE] if installato.PROGRAMMI else []) + ['pytwain==2.3.0'],     # (5.31) versione fissa
                        capture_output=True, text=True, creationflags=0x08000000 if os.name == 'nt' else 0, timeout=300)
     return r.returncode == 0

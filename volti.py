@@ -19,7 +19,6 @@ import upath
 import layout                                                             # (5.03)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DIR_M = os.path.join(HERE, 'modelli', 'volti')
 MODELS = {
     'det': ('face_detection_yunet_2023mar.onnx',
             'https://huggingface.co/opencv/face_detection_yunet/resolve/3cc26e7f1014a5ee5d74a42acee58bafc9d0a310/face_detection_yunet_2023mar.onnx', 232589),
@@ -60,7 +59,9 @@ def _index():
     return layout.path(core.OUT, 'people_index')
 
 
-def _path(k): return os.path.join(DIR_M, MODELS[k][0])
+def _path(k):
+    import modelli                                                         # (5.32) la cartella dei modelli si puo' scegliere
+    return modelli.trova('volti', MODELS[k][0])
 
 
 def ready():
@@ -71,7 +72,6 @@ def ensure(logf=lambda m: None):
     """scarica i due modelli se mancano (una volta sola, ~39 MB). (5.31) versione fissa e impronta SHA-256 controllata
     (verifica.py): un file a meta' o diverso non viene tenuto."""
     import verifica
-    os.makedirs(DIR_M, exist_ok=True)
     for k, (name, url, size) in MODELS.items():
         p = _path(k); pin = verifica.expected(name)
         if verifica.is_good(p, pin): continue
