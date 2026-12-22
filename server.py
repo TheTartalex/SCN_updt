@@ -170,6 +170,8 @@ class Hub:
         self.state.setdefault('supporto', 'auto'); self.state.setdefault('tipo', 'auto')
         if not self.state.get('auto_328'):                # da questa versione si parte in AUTO (stampe, negativi, diapositive)
             self.state.update(supporto='auto', tipo='auto', auto_328=True)
+        if not self.state.get('attive_533'):              # (5.33) le funzioni nuove partono accese, anche per chi aveva gia' SCN; chi le spegne le ritrova spente
+            self.state.update(esperto=True, film_lega=True, aggiorna_auto=True, attive_533=True)
         self.state['volti'] = True                        # rotazione automatica sempre attiva
         self.state['controlla'] = False                   # niente piu' 'controlla prima': per quello c'e' PREVIEW ONLY
         self.state.setdefault('spazio', 'srgb')
@@ -1402,7 +1404,9 @@ def check_update():
     log_line('aggiornamenti: c\'e\' SCN ' + UPDATE['version'])
     HUB.push('update', **UPDATE)
     asset = next((a_ for a_ in j.get('assets') or [] if a_.get('browser_download_url') == url), None) if url else None
-    if asset and HUB.state.get('aggiorna_auto'): prepara_update(j, asset)
+    if asset and HUB.state.get('aggiorna_auto'):
+        if HUB.state.get('agg_salta') == UPDATE['version']: log_line('aggiornamenti: questa versione non si e\' installata, da sola non si riprova')
+        else: prepara_update(j, asset)
 
 
 def agg_json():
@@ -1462,6 +1466,7 @@ def esito_update():
             log_line(f'aggiornamento: da SCN {r.get("da")} a {r.get("versione")}'); HUB.set_status(f'SCN was updated to {r.get("versione")}.', 'ok')
         elif r and not r.get('vecchio'):
             log_line(f'aggiornamento non riuscito: {r.get("errore")}')
+            HUB.state['agg_salta'] = r.get('versione'); save_state(HUB.state)         # (5.33) permesso negato o versione guasta: non si riscarica a ogni avvio
             HUB.set_status(f'SCN {r.get("versione")} could not be installed ({r.get("errore")}): this version keeps working. You can update by hand.', 'warn')
         if aggiorna.pronto(): agg_dico('pronto')                 # scaricata la volta scorsa e non ancora installata
     except Exception:
@@ -1841,7 +1846,7 @@ class Handler(BaseHTTPRequestHandler):
                 import lingua; lingua.scegli(data.get('lingua'))
             elif p == '/api/settings':
                 if 'aggiorna_auto' in data:                       # (5.32) la versione nuova si installa da sola
-                    h.state['aggiorna_auto'] = data['aggiorna_auto'] in (True, 'on')
+                    h.state['aggiorna_auto'] = data['aggiorna_auto'] in (True, 'on'); h.state.pop('agg_salta', None)
                     if h.state['aggiorna_auto'] and AGG['fase'] in ('', 'errore'): threading.Thread(target=check_update, daemon=True).start()
                 if 'aggiorna' in data: h.state['aggiorna'] = data['aggiorna'] in (True, 'on')     # (5.29) controllo delle versioni nuove
                 before = (h.state.get('tipo'), h.state.get('formato_35'), h.state.get('formato_120')); prof0 = h.state.get('profilo')

@@ -53,8 +53,8 @@ BASIC USE
      straightens a photo: draw a line along something that should be horizontal or vertical.
   Other scanner programs: save their scans into the inbox folder (SCANS\inbox; in an archive made with an
   earlier version: SCANSIONI\arrivo) and SCN cuts them.
-  Expert mode: turn it on in SETTINGS (icon at the top right), then press the red button with the star under
-  a photo or film frame: levels, curves, noise, sharpness, red eyes, printing dots, paper and ink, and the
+  Expert mode: press the red button with the star under a photo or film frame (you can turn it off in
+  SETTINGS, icon at the top right): levels, curves, noise, sharpness, red eyes, printing dots, paper and ink, and the
   film controls the frame was scanned with. The original is never changed.
   PEOPLE (top bar) groups the faces found in your finished photos so you can sort by person: it runs on
   your computer and you give the names. READING reads the text written on backs and documents, also on
@@ -109,8 +109,9 @@ INTERNET
   Your photos, scans, faces and text are never uploaded: everything is processed on your computer. SCN
   works offline. It goes online only in these cases (it sends no statistics):
   - New versions: when SCN starts it asks GitHub (api.github.com) once which is the latest release of SCN
-    and shows a notice if there is a newer one. Nothing about you or your photos is sent; DOWNLOAD only opens
-    the zip in your browser, nothing installs by itself. Turn it off in the SCANNER window > updates > OFF.
+    and shows a notice if there is a newer one. Nothing about you or your photos is sent; the new
+    version is downloaded from GitHub, checked and installed when you close SCN. To do it yourself: SETTINGS >
+    updates > MANUAL; to turn the check off: OFF.
   - Linux, and Mac if you run SCN.sh by hand, first start: Python 3.13 from github.com/astral-sh
     (python-build-standalone, about 25 MB) when no suitable Python is installed, and the packages numpy,
     opencv-python-headless, Pillow and onnxruntime from PyPI (plus optional pyusb and rawpy; on Mac also

@@ -21,7 +21,10 @@ NOVITA' 5.33 · INSTALLER PER WINDOWS, MODALITA' ESPERTO, IMPOSTAZIONI NUOVE
     quella del sistema.
   - CARTELLA: il tasto apre la cartella delle foto; il triangolino apre le ultime usate e le impostazioni: nomi,
     sottocartelle e una seconda copia di ogni foto in un altro formato e un'altra risoluzione.
-  - MODALITA' ESPERTO (IMPOSTAZIONI > modo di lavorare). Il tasto rosso con la stella, sotto ogni foto e fotogramma, apre:
+  - GIA' ACCESE: la modalita' esperto e l'aggiornamento da solo sono attivi da subito, anche per chi aveva gia' SCN. Si
+    spengono in IMPOSTAZIONI. Una versione che non si e' installata (permesso di Windows negato) non si riscarica da sola.
+    Condividere lo scanner resta una scelta: apre SCN agli altri computer della rete.
+  - MODALITA' ESPERTO (si spegne in IMPOSTAZIONI > modo di lavorare). Il tasto rosso con la stella, sotto ogni foto e fotogramma, apre:
     livelli per canale con punto di nero, mezzi toni e punto di bianco, contagocce, automatici e zone tagliate; curve;
     rumore, nitidezza e un riquadro ai pixel veri; per le foto occhi rossi (automatici o con un clic) e retino di stampa;
     per il testo carta e inchiostro; per la pellicola i canali. I calcoli sono a 16 bit e l'originale non si tocca.
@@ -38,7 +41,7 @@ NOVITA' 5.33 · INSTALLER PER WINDOWS, MODALITA' ESPERTO, IMPOSTAZIONI NUOVE
   - Da confermare: scanner veri, Windows vero, Mac e computer ARM. Le prove sono su Linux e, per l'installer, con Wine.
 
 NOVITA' 5.32 · AGGIORNAMENTO DA SOLO E SCANNER CONDIVISO
-  - AGGIORNAMENTO DA SOLO: in SETTINGS > updates si puo' scegliere BY ITSELF (all'inizio e' BY HAND, come prima). SCN
+  - AGGIORNAMENTO DA SOLO: in SETTINGS > updates si sceglie AUTOMATIC o MANUAL (dalla 5.33 si parte da AUTOMATIC). SCN
     scarica la versione nuova in sottofondo, ne controlla l'impronta SHA-256 e la installa quando si chiude, o subito con
     RESTART AND UPDATE; mai durante una scansione. Se la versione nuova non si carica torna quella di prima e SCN lo dice.
     Archivio e impostazioni non si toccano. Senza impronta nella Release non installa: resta il download a mano.

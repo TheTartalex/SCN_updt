@@ -169,7 +169,7 @@ Optional, per print (`restore.py`). Always applied to a **copy**: the scanned or
 
 ### Expert mode
 
-Off by default: **SETTINGS → way of working → expert mode**. Then every photo and film frame has the red button with the star; it opens the before/after panel with more sections (`esperto.py`). All the maths is 16-bit, and the original is never modified.
+On by default; turn it off in **SETTINGS → way of working → expert mode**. Every photo and film frame has the red button with the star; it opens the before/after panel with more sections (`esperto.py`). All the maths is 16-bit, and the original is never modified.
 
 - **Levels**, all channels or R, G, B: black point, gamma, white point, output range; eyedroppers for black, grey and white; automatic, with or without colour correction; a view of what is clipped.
 - **Curves** per channel: up to 16 points, monotone between points.
@@ -269,7 +269,7 @@ SCANS/
 
 Your photos, scans, faces and text are **never uploaded**. SCN works offline and sends **no statistics**. It goes online only in these cases:
 
-- **New versions**: at start SCN asks GitHub once (`api.github.com/repos/criticalhitclub/SCN/releases/latest`) which is the latest release and shows a notice if there is a newer one. Nothing about you or your photos is sent; **DOWNLOAD** opens the zip in your browser. Nothing installs by itself unless you choose **BY ITSELF** (see [Updating](#updating)): then the zip is downloaded from the same release. Turn the check off in **SETTINGS → updates → OFF**.
+- **New versions**: at start SCN asks GitHub once (`api.github.com/repos/criticalhitclub/SCN/releases/latest`) which is the latest release and shows a notice if there is a newer one. Nothing about you or your photos is sent; **DOWNLOAD** opens the zip in your browser. The new version is downloaded from the same release and installed when you close SCN (see [Updating](#updating)); with **SETTINGS → updates → MANUAL** SCN only shows the notice. Turn the check off in **SETTINGS → updates → OFF**.
 - **Linux** (and Mac when SCN.sh is run by hand), first start: Python 3.13 from python-build-standalone (~25 MB) if needed, and numpy, opencv-python-headless, Pillow, onnxruntime from PyPI (optional pyusb, rawpy).
 - **Photo orientation model** (~100 MB, OpenCV Zoo on GitHub): inside the Windows and Mac packages; downloaded in the background on Linux.
 - **Reading** engine (rapidocr, onnxruntime) from PyPI if missing; **optional readers**: llama.cpp from GitHub and the chosen model from Hugging Face (1–7 GB), only when you choose one.
@@ -358,11 +358,11 @@ Packages never contain the builder's archive, logs or personal corrections. `str
 
 SCN tells you when a new release is out (see [Privacy and network](#privacy-and-network)).
 
-**By itself** (`aggiorna.py`): choose **SETTINGS → updates → BY ITSELF**. SCN downloads the zip in the background, checks its SHA-256 (the one GitHub shows next to the file, or a `SHA256SUMS.txt` in the release), and installs it when you close SCN, or at once with **RESTART AND UPDATE**; never during a scan. Only the changed files are replaced; if the new version does not load, the previous one is put back. A release without a SHA-256 is never installed by itself. The checksum stops a damaged file, not a stolen GitHub account.
+**By itself** (`aggiorna.py`), the default (**SETTINGS → updates → AUTOMATIC**). SCN downloads the zip in the background, checks its SHA-256 (the one GitHub shows next to the file, or a `SHA256SUMS.txt` in the release), and installs it when you close SCN, or at once with **RESTART AND UPDATE**; never during a scan. Only the changed files are replaced; if the new version does not load, the previous one is put back. A release without a SHA-256 is never installed by itself. A version that did not install (for example because Windows was not given the permission) is not tried again by itself. The checksum stops a damaged file, not a stolen GitHub account.
 
 To try it without publishing: `strumenti/prova_aggiornamento.py` makes a fake newer release on this computer and opens SCN with it.
 
-**By hand**:
+**By hand** (choose it in **SETTINGS → updates**):
 
 - **Windows / Linux**: close SCN, unzip the new version **over the old one** and replace the files when asked. Your `SCANS` folder is not in the zip and is never touched.
 - **macOS**: run the new **Install SCN**; it replaces the app in Applications. Your archive stays in the folder you chose.
