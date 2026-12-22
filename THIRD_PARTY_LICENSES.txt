@@ -754,4 +754,18 @@ D. INSTALLED OR DOWNLOADED AT RUN TIME (not inside the release zip unless stated
                  If missing, SCN opens the classic Edge window
     Text:        no text: Microsoft terms at the URL
 
+[D18] SCUNet, colour real-image denoising (scunet_color_real_psnr, ONNX) - expert mode, "clean with AI"
+    Copyright:   Copyright 2022 Kai Zhang (cskaizhang@gmail.com, https://cszn.github.io/)
+    Author:      Kai Zhang and co-authors; ONNX conversion by Heliosoph
+    URL:         https://github.com/cszn/SCUNet and https://huggingface.co/Heliosoph/scunet-onnx
+    Licence:     Apache-2.0
+    Use in SCN:  optional, downloaded on request (77 MB) by modelli.py, at a fixed version and checked by SHA-256
+    Text:        licenze/Apache-2.0.txt
+
+[D19] NSIS (makes the Windows installers; its small runtime is inside setup.exe)
+    URL:         https://nsis.sourceforge.io
+    Licence:     Zlib (compression module LZMA: CPL-1.0 with a linking exception)
+    Use in SCN:  build tool; the installer stub is inside the setup files
+    Text:        https://nsis.sourceforge.io/License
+
 End of list.

@@ -9,7 +9,12 @@ negatives, slides, and written documents (into a PDF).
 
 FIRST START
 
-  Windows 10 / 11 (64 bit)
+  Windows 10 version 1809 or newer / 11 (64 bit; ARM computers: Windows 11), with the installer
+    Double-click SCN_..._setup.exe (everything inside) or SCN_..._light_setup.exe (small, downloads what it
+    needs). If Windows shows "Windows protected your PC": More info > Run anyway. To remove SCN: Windows
+    Settings > Apps. Your photos stay where they are.
+
+  Windows, with the zip
     1. Unzip the WHOLE archive into a folder you can write to (for example Desktop\SCN). Do not run it from
        inside the zip.
     2. Double-click SCN (the red icon, SCN.exe), next to the folder "programma". If Windows shows
@@ -48,6 +53,9 @@ BASIC USE
      straightens a photo: draw a line along something that should be horizontal or vertical.
   Other scanner programs: save their scans into the inbox folder (SCANS\inbox; in an archive made with an
   earlier version: SCANSIONI\arrivo) and SCN cuts them.
+  Expert mode: turn it on in SETTINGS (icon at the top right), then press the red button with the star under
+  a photo or film frame: levels, curves, noise, sharpness, red eyes, printing dots, paper and ink, and the
+  film controls the frame was scanned with. The original is never changed.
   PEOPLE (top bar) groups the faces found in your finished photos so you can sort by person: it runs on
   your computer and you give the names. READING reads the text written on backs and documents, also on
   your computer.
@@ -81,7 +89,7 @@ WHERE THE PHOTOS ARE (folder SCANS)
 LANGUAGES
 
   The whole app can be switched between English, Italian, French, Spanish and German with the flag button
-  at the top. On the first start SCN is in English; the language you choose is kept. Folder and
+  at the top. On the first start SCN uses the language of your system; the one you choose is kept. Folder and
   file names in the archive (SCANS, cut, uncut...) are in English and do not change with the language.
 
 

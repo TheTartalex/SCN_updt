@@ -52,7 +52,7 @@ RIUSA = sys.argv[sys.argv.index('--riusa') + 1] if '--riusa' in sys.argv else No
 if UNIX:
     TOP_FILES = ['SCN.command', 'SCN.sh', 'requirements.txt', 'LEGGIMI.txt', 'README.txt', 'BETA.txt', 'CREDITS.txt', 'LICENSE', 'THIRD_PARTY_LICENSES.txt', 'ui.html', 'splash.html',
                  'scn.ico', 'scn.icns', 'scn_icon.svg', 'scn_logo.svg']
-PY_SKIP = {'firma_mac.py', 'crea_pacchetto.py'}                  # sorgenti che non fanno parte dell'app
+PY_SKIP = {'firma_mac.py', 'crea_pacchetto.py', 'crea_installer.py'}                  # sorgenti che non fanno parte dell'app
 # (4.64) --pubblico: fuori la lettura dei retri e PEOPLE (per GITHUB, se servira'). deep.py diventa quello vuoto
 # (deep_spento.py), volti.py non c'e', edizione.py dice COMPLETA = False, da ui.html si tolgono i pezzi tra
 # <!--PRIV--> <!--/PRIV--> e /*PRIV*/ /*/PRIV*/, dal LEGGIMI le novita' che ne parlano. (4.65) Di serie NO: i pacchetti

@@ -871,6 +871,87 @@ def sharpen16(img, amount, dpi, rows=1024):
     return out
 
 
+# ---------------------------------------------------------------- (5.33) i comandi della pellicola rimessi mano dopo la scansione
+RITOCCHI = {'luce': (-2.0, 2.0, 0.0), 'contrasto': (0.5, 2.0, 1.0), 'temp': (-1.0, 1.0, 0.0), 'tinta': (-1.0, 1.0, 0.0), 'nitid': (0.0, 2.0, 0.0)}
+
+
+def ritocchi(v):
+    """exposure, contrast, temp, tint, sharpen: completi e dentro i limiti dei cursori della pellicola"""
+    o = {}
+    for k, (lo, hi, d) in RITOCCHI.items():
+        try: x = float((v or {}).get(k, d))
+        except (TypeError, ValueError): x = d
+        o[k] = round(min(hi, max(lo, x if np.isfinite(x) else d)), 2)
+    return o
+
+
+def _tone_inv(y):
+    """al contrario di _tone (senza esposizione): dal tono della stampa alla luce"""
+    a, b, c, d, e = 2.51, 0.03, 2.43, 0.59, 0.14
+    q = np.clip(y, 0, 1) * ((a + b) / (c + d + e))
+    A, B = a - q * c, b - q * d
+    return (-B + np.sqrt(np.maximum(B * B + 4 * A * q * e, 0))) / (2 * A)
+
+
+def ritocco_curve(da, a, tipo):
+    """(3, 65536) RGB: dal valore del fotogramma convertito coi comandi 'da' a quello che avrebbe coi comandi 'a'. Ogni passo di
+    convert_frame dopo le misure del rullino e' una curva per canale: si torna indietro e si rifa' coi numeri nuovi, senza
+    riscansionare. Cio' che era gia' bianco o nero pieno resta senza dettaglio."""
+    v = np.arange(65536, dtype=np.float64) / 65535
+    y = np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4); out = []
+    for c in range(3):
+        if tipo == 'diapo':
+            f = lambda k: (1 + 0.12 * k['temp'], 1 - 0.10 * k['tinta'], 1 - 0.12 * k['temp'])[c] * 2.0 ** k['luce']
+            x = 0.18 * np.power(np.maximum(y / f(da), 1e-9) / 0.18, a['contrasto'] / da['contrasto']) * f(a) if a['contrasto'] != da['contrasto'] else y / f(da) * f(a)
+            r = np.clip(x, 0, 1)
+        else:
+            f = lambda k: 0.0 if tipo == 'bn' else (0.035 * k['temp'], -0.030 * k['tinta'], -0.035 * k['temp'])[c]
+            n = np.log10(np.maximum(_tone_inv(y) / 2.0 ** da['luce'], 1e-7)) / 2.4 + 1.0
+            n = 0.62 + (n - f(da) - 0.62) / da['contrasto'] * a['contrasto'] + f(a)
+            r = _tone(np.power(10.0, (n - 1.0) * 2.4), a['luce'])
+        s = np.where(r <= 0.0031308, r * 12.92, 1.055 * np.power(r, 1 / 2.4) - 0.055)
+        if tipo != 'diapo': s[0] = 0.0
+        out.append(np.clip(s * 65535 + 0.5, 0, 65535).astype(np.uint16))
+    return np.stack(out)
+
+
+def sfoca_indietro(img, amount, dpi, giri=14):
+    """toglie la nitidezza messa da sharpen16 (stesso raggio): si cerca l'immagine che, resa nitida, da' questa"""
+    if amount <= 0: return img
+    sig = max(0.6, 1.1 * dpi / 2400.0); y = img.astype(np.float32); t = y
+    for _ in range(giri): t = (y + amount * cv2.GaussianBlur(t, (0, 0), sig)) / (1 + amount)
+    return np.clip(t + 0.5, 0, 65535).astype(np.uint16)
+
+
+def _matrice(img, M, spazio, indietro):
+    """spazio colore e calibrazione del fotogramma (colour.convert): tolti per lavorare come durante la conversione, poi rimessi"""
+    import colour
+    A = np.linalg.inv(np.asarray(M, np.float64)) if indietro else np.asarray(M, np.float64)
+    v = np.arange(65536, dtype=np.float64) / 65535
+    dec = (np.power(v, colour.ADOBE_GAMMA) if indietro and spazio == 'adobe' else colour.srgb_to_lin(v)).astype(np.float32)
+    out = np.empty_like(img); Mb = A[::-1, ::-1].astype(np.float32); sp = 'srgb' if indietro else spazio
+    def st(i): out[i:i + 512] = np.round(np.clip(colour.lin_to_space(np.clip(dec[img[i:i + 512]] @ Mb.T, 0, 1), sp), 0, 1) * 65535).astype(np.uint16)
+    _parallel(st, range(0, img.shape[0], 512)); return out
+
+
+def ritocca(img, reg, a, dpi, intera=True):
+    """img BGR (8 o 16 bit) di un fotogramma scansionato coi comandi 'reg' -> BGR a 16 bit coi comandi 'a'. intera=False: anteprima
+    rimpicciolita, la nitidezza li' non si vede e non si tocca"""
+    da, a = ritocchi(reg), ritocchi(a); tipo = reg.get('tipo') or 'colore'
+    if tipo == 'bn': da.update(temp=0.0, tinta=0.0); a.update(temp=0.0, tinta=0.0)
+    if da == a: return img
+    r = img if img.dtype == np.uint16 else img.astype(np.uint16) * 257; M = reg.get('M'); nit = intera and da['nitid'] != a['nitid']
+    if M: r = _matrice(r, M, reg.get('spazio') or 'srgb', True)
+    if nit: r = sfoca_indietro(r, da['nitid'], reg.get('dpi') or dpi)
+    if any(da[k] != a[k] for k in ('luce', 'contrasto', 'temp', 'tinta')):
+        L = ritocco_curve(da, a, tipo); q = np.empty_like(r)
+        def st(i):
+            for c in range(3): q[i:i + 512, :, c] = L[2 - c][r[i:i + 512, :, c]]
+        _parallel(st, range(0, r.shape[0], 512)); r = q
+    if nit and a['nitid']: r = sharpen16(r, a['nitid'], reg.get('dpi') or dpi)
+    return _matrice(r, M, reg.get('spazio') or 'srgb', False) if M else r
+
+
 def expand_corners(c, m):
     """Allarga il riquadro di m pixel su tutti i lati (BORDO: si vede un po' di pellicola attorno)."""
     c = np.asarray(c, np.float64)

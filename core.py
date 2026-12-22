@@ -1672,6 +1672,7 @@ class Worker(threading.Thread):
             out16 = engine.rotate_k(np.ascontiguousarray(out16), kk); raw = engine.rotate_k(np.ascontiguousarray(raw), kk)
         name = f'{meta["roll"]}_{meta.get("start", 0) + k + 1:02d}'
         tif = os.path.join(meta['dout'], name + '.tif'); jpg = os.path.join(meta['dout'], name + '.jpg')
+        film_reg_save(name, meta.get('kind') or 'colore', {'luce': meta['exp'], 'contrasto': meta['con'], 'temp': meta.get('temp'), 'tinta': meta.get('tinta'), 'nitid': meta.get('nitid')}, rdpi)
         # prima il JPG (pochi secondi) e il risultato a schermo; i TIFF a piena risoluzione (centinaia di MB)
         # si scrivono dietro le quinte, senza compressione: alla velocita' del disco
         with open(jpg, 'wb') as fh:
@@ -1845,6 +1846,7 @@ class Worker(threading.Thread):
                 out16 = engine.rotate_k(np.ascontiguousarray(out16), k); raw = engine.rotate_k(np.ascontiguousarray(raw), k)
             out16 = np.ascontiguousarray(out16)
             tif = os.path.join(dout, name + '.tif'); jpg = os.path.join(dout, name + '.jpg')
+            film_reg_save(name, plan['kind'], dict({k_: FILM.get(k_) for k_ in ('luce', 'contrasto', 'temp', 'tinta')}, nitid=0), dpi)
             dflags = [cv2.IMWRITE_TIFF_RESUNIT, 2, cv2.IMWRITE_TIFF_XDPI, int(dpi), cv2.IMWRITE_TIFF_YDPI, int(dpi)]
             with open(tif, 'wb') as fh: fh.write(colour.finish(cv2.imencode('.tif', out16, dflags)[1], '.tif', grigio=bn))
             with open(jpg, 'wb') as fh:
@@ -4072,6 +4074,7 @@ def recut_apply(name, tipo=None, tune=None):
                 for t_, dst, suf in side:
                     if os.path.exists(dst): os.replace(dst, os.path.join(DIR_PRIMA, f'{name}__{stamp}{suf}'))
                     os.replace(t_, dst)
+                import esperto; esperto.rete_ferma(name)
                 for p_ in (rest_rete(name), os.path.join(DIR_ORIG, name + '.finita.tif')):      # (5.33) rifatte da SCN quando servono
                     if os.path.exists(p_): os.remove(p_)
                 for p_, suf in stale:
@@ -4467,6 +4470,37 @@ def restore_now(name, g8, g16, a, dpi, back=False):
 
 # ------------------------------------------------------------------ (4.69) pannello R: il restauro di una foto, a mano
 import base64, shutil
+def _film_reg_f(name): return os.path.join(DIR_ORIG, name + '.pellicola.json')
+
+
+def film_reg_save(name, tipo, v, dpi):
+    """(5.33) i comandi della pellicola con cui e' stato convertito questo fotogramma: la modalita' esperto riparte da li'"""
+    try:
+        import film, colour
+        sp = colour.SETTINGS.get('space', 'srgb'); M = None if tipo == 'bn' else colour.pipeline('diapo' if tipo == 'diapo' else 'negativo', sp)
+        os.makedirs(DIR_ORIG, exist_ok=True)
+        with open(_film_reg_f(name), 'w', encoding='utf-8') as fh:
+            json.dump(dict(film.ritocchi(v), tipo=tipo, dpi=float(dpi), spazio=sp, M=None if M is None else np.asarray(M).tolist()), fh)
+        for p in (os.path.join(DIR_ORIG, name + x) for x in ('.json', '.tif', '.jpg', '.rete.png')):     # stesso nome di un fotogramma di prima: e' un'altra foto
+            if os.path.exists(p):
+                os.makedirs(DIR_PRIMA, exist_ok=True); os.replace(p, os.path.join(DIR_PRIMA, f'{datetime.datetime.now():%Y%m%d_%H%M%S}_{os.path.basename(p)}'))
+    except Exception: log_line(f'comandi della pellicola di {name}: ' + traceback.format_exc()[-200:])
+
+
+def film_reg(name, gray=False):
+    """-> i comandi salvati con la scansione; 'noto' dice se ci sono (i fotogrammi di prima della 5.33 partono da zero)"""
+    import film
+    try:
+        with open(_film_reg_f(name), encoding='utf-8') as fh: d = json.load(fh)
+        return dict(d, **film.ritocchi(d), noto=True)
+    except (OSError, ValueError): pass
+    t = 'colore'
+    try:
+        c = catalog_load().get(name[:5]) or {}; t = c.get('tipo') if c.get('tipo') in ('colore', 'bn', 'diapo') else t
+    except Exception: pass
+    return dict(film.ritocchi({}), tipo='bn' if gray else t, noto=False)
+
+
 def _rest_load(name):
     """l'originale (SCANSIONI\\originali, com'e' uscito dallo scanner) e i dati del suo restauro.
     (5.33) con la modalita' esperto anche le foto senza restauro (l'originale e' quella in pronte, finche' non si applica
@@ -4482,7 +4516,7 @@ def _rest_load(name):
         if g is None: raise RuntimeError('this film frame cannot be read (is it still being saved?)')
         gray = g.ndim == 2; g = cv2.cvtColor(g, cv2.COLOR_GRAY2BGR) if gray else g[..., :3]
         dpi = float((film.tiff_dpi(po) if po.endswith('.tif') else 0) or 300)
-        return dict(g=np.ascontiguousarray(g), a=np.full(g.shape[:2], 255, np.uint8), dpi=dpi, gray=gray, rj=rj, film=True)
+        return dict(g=np.ascontiguousarray(g), a=np.full(g.shape[:2], 255, np.uint8), dpi=dpi, gray=gray, rj=rj, film=True, reg=film_reg(name, gray))
     im = Image.open(po); dpi = float((im.info.get('dpi') or (600, 600))[0]) or 600.0
     gray = im.mode in ('L', 'LA')
     rgba = np.array(im.convert('RGBA'))
@@ -4598,6 +4632,10 @@ def _rest_finish(r, rf, a, p, gray, info, ctx=None):
         if p['quanto'] < 1 and info.get('colori') is not None: info['colori']['quanto'] = p['quanto']
     elif 'colori' in info:
         del info['colori']
+    if ctx and ctx.get('reg') and (p.get('esperto') or {}).get('film'):          # (5.33) i comandi della pellicola, cambiati dopo la scansione
+        import film
+        r0 = r; r = film.ritocca(r, ctx['reg'], p['esperto']['film'], ctx.get('dpi') or 2400, ctx.get('sc', 1.0) >= 1)
+        if r is not r0: info['esperto'] = True
     rg = p.get('reg') or {}
     if any(float(v or 0) for v in rg.values()):
         r = restore.adjust(r, a, rg); info['regolazioni'] = {k: v for k, v in rg.items() if v}
@@ -4630,7 +4668,7 @@ def rest_render(name, p):
     info = {}
     if dinfo is not None: info['polvere'] = dinfo
     if finfo is not None: info['colori'] = finfo
-    r = _rest_finish(rd, rf, L['a'], p, L['gray'], info, {'dpi': L['dpi']})
+    r = _rest_finish(rd, rf, L['a'], p, L['gray'], info, {'dpi': L['dpi'], 'reg': L.get('reg')})
     return r, L['a'], L['dpi'], info, p, L
 
 
@@ -4677,7 +4715,7 @@ def rest_try(name, p, w=1600, esp=None):
     info = {}
     if dinfo is not None: info['polvere'] = dinfo
     if finfo is not None: info['colori'] = finfo
-    extra = {}; ctx = {'sc': size[0] / float(W0), 'dpi': L['dpi']}
+    extra = {}; ctx = {'sc': size[0] / float(W0), 'dpi': L['dpi'], 'reg': L.get('reg')}
     if p.get('esperto'):
         import esperto
         extra = _esperto_azioni(name, p, esp or {}, L, sd, sf, sa, info, ctx)
@@ -4734,6 +4772,10 @@ def _esperto_azioni(name, p, esp, L, sd, sf, sa, info, ctx):
     if not e['tipo']:                                             # gli strumenti giusti per l'immagine, finche' non li sceglie chi usa SCN
         t = (info.get('colori') or (L['rj'].get('info') or {}).get('colori') or {}).get('tipo')
         e['tipo'] = 'negativo' if L.get('film') else 'testo' if t in ('retro', 'carta') or LY.is_back(name) else 'foto'
+    if L.get('reg') is not None:
+        import film
+        if not e['film']: e['film'] = film.ritocchi(L['reg'])      # aprendo il fotogramma: i valori della scansione
+        out['reg'] = dict(film.ritocchi(L['reg']), tipo=L['reg'].get('tipo'), noto=L['reg'].get('noto'))
     if not az: return out
     c = dict(ctx); prima = lambda: (_rest_finish(sd, sf, sa, p, L['gray'], {}, c), c['prima'])[1]
     if az in ('auto', 'canali'): esperto.auto_livelli(prima(), sa, e, az == 'canali')
@@ -4758,7 +4800,7 @@ def _esperto_dettaglio(p, d, L, rd, rf, sd, sf, sa, ctx):
     H, W = L['g'].shape[:2]; w, h = min(W, int(np.clip(int(d.get('w') or 480), 120, 900))), min(H, int(np.clip(int(d.get('h') or 300), 80, 700)))
     x0, y0 = int(np.clip(float(d.get('x') or .5) * W - w / 2, 0, W - w)), int(np.clip(float(d.get('y') or .5) * H - h / 2, 0, H - h)); m = 48
     X0, Y0, X1, Y1 = max(0, x0 - m), max(0, y0 - m), min(W, x0 + w + m), min(H, y0 + h + m); q = lambda z: None if z is None else np.ascontiguousarray(z[Y0:Y1, X0:X1])
-    c = {'sc': 1.0, 'dpi': L['dpi'], 'ox': X0, 'oy': Y0, 'box': (X0 / W, Y0 / H, (X1 - X0) / W, (Y1 - Y0) / H)}
+    c = {'sc': 1.0, 'dpi': L['dpi'], 'reg': L.get('reg'), 'ox': X0, 'oy': Y0, 'box': (X0 / W, Y0 / H, (X1 - X0) / W, (Y1 - Y0) / H)}
     if p['esperto']['carta']: c['fondo'] = esperto._fondo(sd, sa)
     r = esperto.a8(_rest_finish(q(rd), q(rf), q(L['a']), p, L['gray'], {}, c))[y0 - Y0:y0 - Y0 + h, x0 - X0:x0 - X0 + w]
     ok, enc = cv2.imencode('.jpg', r, [cv2.IMWRITE_JPEG_QUALITY, 92])
@@ -4842,7 +4884,7 @@ def rename_orig(a_, b_):
     """(3.63) un retro cambia nome (abbinato a mano): anche il suo originale e i puntini segnati.
     (4.89) e anche la copia restaurata, il master a 16 bit, le regolazioni del laboratorio e il tipo di taglio: prima
     restavano col nome vecchio (un retro abbinato o diventato foto perdeva i suoi tocchi di pennello al recut dopo)"""
-    for d_, suf in ((DIR_ORIG, '.png'), (DIR_ORIG, '.json'), (DIR_ORIG, '.rete.png'), (DIR_ORIG, '.finita.tif'), (DIR_REST, '.png'), (DIR_REST, '.json'), (DIR_MASTER, '.tif')):
+    for d_, suf in ((DIR_ORIG, '.png'), (DIR_ORIG, '.json'), (DIR_ORIG, '.rete.png'), (DIR_ORIG, '.finita.tif'), (DIR_ORIG, '.pellicola.json'), (DIR_REST, '.png'), (DIR_REST, '.json'), (DIR_MASTER, '.tif')):
         src = os.path.join(d_, a_ + suf)
         if os.path.exists(src):
             try: os.replace(src, os.path.join(d_, b_ + suf))
@@ -5023,8 +5065,8 @@ def film_extras(name, k):
     """(5.33) un fotogramma girato: anche il suo originale, la copia pulita dalla rete e i punti segnati"""
     t, j = os.path.join(DIR_ORIG, name + '.tif'), os.path.join(DIR_ORIG, name + '.jpg')
     if os.path.exists(t) or os.path.exists(j): film_rotate(t, j, k)
-    f = rest_rete(name)
-    if os.path.exists(f):
+    f = rest_rete(name); import esperto
+    if not esperto.girata(name, k) and os.path.exists(f):
         im = cv2.imdecode(np.fromfile(f, np.uint8), cv2.IMREAD_UNCHANGED)
         rk = {1: cv2.ROTATE_90_COUNTERCLOCKWISE, 3: cv2.ROTATE_90_CLOCKWISE, 2: cv2.ROTATE_180}[k]
         _write_safe(f, bytes(cv2.imencode('.png', cv2.rotate(im, rk), [cv2.IMWRITE_PNG_COMPRESSION, 3])[1]))
@@ -5037,6 +5079,9 @@ def rotate_extras(name, k):
     if rk is None: return
     for p in (os.path.join(DIR_MASTER, name + '.tif'), os.path.join(DIR_REST, name + '.png'), os.path.join(DIR_ORIG, name + '.png'),
               os.path.join(DIR_ORIG, name + '.finita.tif'), os.path.join(DIR_ORIG, name + '.rete.png')):
+        if p.endswith('.rete.png'):
+            import esperto
+            if esperto.girata(name, k): continue                 # (5.33) la rete ci sta lavorando: gira lei il risultato
         if not os.path.exists(p): continue
         try:
             if p.endswith('.png'):

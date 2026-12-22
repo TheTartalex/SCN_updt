@@ -1,7 +1,7 @@
 SCN - scansione automatica di stampe, negativi e diapositive, con qualsiasi scanner
 (la versione e' scritta nella finestra dell'app; qui sotto le novita', dalla piu' recente. In English: README.txt)
 
-PRIMA VOLTA (pacchetto autonomo per Windows 10/11 a 64 bit)
+PRIMA VOLTA (con lo zip, per Windows 10/11 a 64 bit; con l'installer: doppio clic su SCN_..._setup.exe e basta)
   1. Scompatta TUTTO lo zip in una cartella a piacere (es. Desktop\SCN). Non serve installare nulla:
      Python e tutti i componenti sono gia' dentro (cartella "python").
   2. Doppio clic su SCN.bat. Se Windows dice "PC protetto da Windows": Ulteriori informazioni -> Esegui comunque.
@@ -10,6 +10,32 @@ PRIMA VOLTA (pacchetto autonomo per Windows 10/11 a 64 bit)
   la prima volta che li scegli. Tutto il resto lavora offline.
   Problemi? In SCN: LOG > "report a problem" e manda lo zip che crea. Se SCN non si apre: DIAGNOSI.bat.
   Mac e Linux, e come fare il beta test: BETA.txt.
+
+NOVITA' 5.33 · INSTALLER PER WINDOWS, MODALITA' ESPERTO, IMPOSTAZIONI NUOVE
+  - INSTALLER PER WINDOWS: SCN si installa in Programmi, col collegamento e la disinstallazione nel pannello di
+    controllo, che riporta com'erano registro e firewall. Due file: completo (tutto dentro, niente internet) e leggero
+    (scarica quello che serve; usa il Python del computer se e' 3.12, 3.13 o 3.14 a 64 bit). Con SCN aperto chiede se
+    chiuderlo, e alla fine lo riapre. Lo zip c'e' sempre. Serve Windows 10 a 64 bit 1809 o piu' nuovo; sui PC ARM Windows 11.
+  - IMPOSTAZIONI (icona in alto a destra): lingua, aspetto, aggiornamenti, modalita' esperto, modelli AI (dove stanno, che
+    versione sono, scarica / controlla / elimina). La finestra SCANNER parla solo di scanner. Al primo avvio la lingua e'
+    quella del sistema.
+  - CARTELLA: il tasto apre la cartella delle foto; il triangolino apre le ultime usate e le impostazioni: nomi,
+    sottocartelle e una seconda copia di ogni foto in un altro formato e un'altra risoluzione.
+  - MODALITA' ESPERTO (IMPOSTAZIONI > modo di lavorare). Il tasto rosso con la stella, sotto ogni foto e fotogramma, apre:
+    livelli per canale con punto di nero, mezzi toni e punto di bianco, contagocce, automatici e zone tagliate; curve;
+    rumore, nitidezza e un riquadro ai pixel veri; per le foto occhi rossi (automatici o con un clic) e retino di stampa;
+    per il testo carta e inchiostro; per la pellicola i canali. I calcoli sono a 16 bit e l'originale non si tocca.
+  - PELLICOLA E MODALITA' ESPERTO COLLEGATE: ogni fotogramma ricorda exposure, contrast, temp, tint e sharpen della
+    scansione. Il pannello li mostra e li cambia senza riscansionare; applicando, passano ai comandi della pellicola per i
+    fotogrammi dopo (tasto "collegati"), e dal pannello si possono prendere quelli della pagina. Cio' che era gia' bianco
+    o nero pieno non torna. I fotogrammi scansionati prima della 5.33 partono da zero.
+  - PULISCI CON AI: rete SCUNet, 77 MB da scaricare una volta, lavora sul computer. Ci mette minuti (un minuto circa per
+    megapixel su un computer lento), si puo' fermare e SCN deve restare aperto.
+  - BIANCO E NERO: stampe e pellicola in bianco e nero si salvano in scala di grigi, un canale solo, coi bit che lo scanner
+    ha dato davvero.
+  - RISOLUZIONE: si va oltre 1200 dpi fin dove arriva lo scanner, anche se il driver elenca meno. SCN avvisa di quanto pesa.
+  - LETTORI: un solo llama.cpp per tutti i modelli. Computer ARM: SCN sceglie da solo i programmi giusti.
+  - Da confermare: scanner veri, Windows vero, Mac e computer ARM. Le prove sono su Linux e, per l'installer, con Wine.
 
 NOVITA' 5.32 · AGGIORNAMENTO DA SOLO E SCANNER CONDIVISO
   - AGGIORNAMENTO DA SOLO: in SETTINGS > updates si puo' scegliere BY ITSELF (all'inizio e' BY HAND, come prima). SCN

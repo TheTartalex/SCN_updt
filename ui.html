@@ -1853,6 +1853,8 @@ html:not([lang=en]) .key.secondary .lbl{letter-spacing:0}
 /* tasti della barra in alto: chi arriva col tabulatore (o chiude una finestra con Esc) vede il tasto acceso, non due righe ai lati */
 header .ubtn:focus-visible,header .tabs button:focus-visible{outline:0!important;background:var(--tab)!important}
 #dpiHint{-webkit-line-clamp:4!important}
+
+.xnota{display:flex;gap:12px;align-items:flex-start}.xnota i{flex:none;width:44px;height:28px;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center}.xnota svg{width:18px;height:18px}
 /* (5.33) modalita' esperto: stessi titoli, cursori e tasti del pannello R */
 .cside [hidden]{display:none!important}.cside .xch button{text-transform:none!important}
 .cside .xp{display:none}body.esperto .cside .xp{display:flex}.cside .xr{display:flex;gap:4px}
@@ -1863,6 +1865,7 @@ header .ubtn:focus-visible,header .tabs button:focus-visible{outline:0!important
 .cside .xnum span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cside .xnum input{width:100%;box-sizing:border-box;border:1px solid transparent;background:var(--kbg,#ddd);color:var(--ink);font:700 11px var(--mono);padding:4px;text-align:right;outline:0}
 .cside .xnum input:focus{border-color:var(--ink);background:var(--paper)}
 .cside .xdet{height:190px;overflow:hidden;background:var(--g1,#1b1b1a);cursor:grab;position:relative}.cside .xdet:active{cursor:grabbing}.cside .xdet img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);user-select:none;image-rendering:auto}
+.cside .xp.xfilm.no{display:none!important}#cmpSide #xpFilP{width:100%}
 .cside .xt{display:none;flex-direction:column;gap:8px}.cside .xt.on{display:flex}#cmpView.pesca,#cmpView.pesca *{cursor:crosshair!important}
 #cmpSide .oseg button{min-width:0;padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #cmpSide #xpAiB{width:100%}
@@ -2260,6 +2263,11 @@ header .ubtn:focus-visible,header .tabs button:focus-visible{outline:0!important
       <div class="csec chist"><div class="csh"><b>histogram</b><button class="ctg off" id="rpMap" title="Show on the right side WHERE the restore changed the photo: dark = untouched, bright = changed a lot">where it changed</button></div>
         <div class="hwrap"><canvas id="rpHist" width="600" height="150"></canvas><i class="clip lo" id="rpClipLo" title="Shadows clipped to pure black"></i><i class="clip hi" id="rpClipHi" title="Highlights clipped to pure white"></i></div>
       </div>
+      <!-- (5.33) pellicola: gli stessi comandi della scansione, coi valori di questo fotogramma -->
+      <div class="csec xp xfilm" data-sec="xfilm" id="xpFilm"><div class="csh"><b title="Click: fold / unfold">film controls</b><span class="xr"><button class="ctg" id="xpLega" title="LINKED: when you apply, these values also go to the film controls on the main page, so the next frames are scanned the same way. NOT LINKED: they are only for this frame.">linked</button><button class="ctg off creset" id="xpFilR" title="Back to the values used for the scan">reset</button></span></div>
+        <div class="cbody"><div class="creg"><div class="rg rx" data-x="xf_luce"></div><div class="rg rx" data-x="xf_contrasto"></div><div class="rg rx" data-x="xf_temp"></div><div class="rg rx" data-x="xf_tinta"></div><div class="rg rx" data-x="xf_nitid"></div></div>
+        <p class="cnum" id="xpFilT"></p><button class="obtn" id="xpFilP" title="Put on this frame the values that the film controls on the main page have now">take from the film controls</button></div>
+      </div>
       <div class="csec" data-sec="dust"><div class="csh"><b title="Click: fold / unfold">dust</b><button class="ctg" id="rpDust" title="Dust and scratches removal on / off">on</button></div>
         <div class="cbody">
         <div class="creg"><div class="rg rx" id="rpForza" data-x="forza" title="How much SCN looks for: higher = more specks (and more risk of touching a detail)"></div></div>
@@ -2458,9 +2466,9 @@ header .ubtn:focus-visible,header .tabs button:focus-visible{outline:0!important
         <div class="dcrow"><span class="dcl">sound effects</span><div class="sw row" id="setSnd"><div class="opt" data-v="1"><i></i>on</div><div class="opt" data-v="0"><i></i>off</div></div></div>
         <div class="sublab">way of working</div>
         <div class="dcrow"><span class="dcl">expert mode</span>
-          <div class="sw row" id="swEsp" data-k="esperto" data-up="on" data-down="off" title="ON: the R button is on every photo and film frame, and its panel gets levels, curves, noise, sharpening and the tools for photos, text and film. OFF: only the simple controls.">
+          <div class="sw row" id="swEsp" data-k="esperto" data-up="on" data-down="off" title="ON: the red button with the star is on every photo and film frame, and its panel gets levels, curves, noise, sharpening and the tools for photos, text and film. OFF: only the simple controls.">
             <div class="opt" data-v="on"><i></i>on</div><div class="opt" data-v="off"><i></i>off</div></div></div>
-        <div class="dnote" style="padding:6px 0 14px">EXPERT: press R on a photo to find levels with black and white points, curves, noise, sharpness, red eyes, printing dots, paper and ink. The original is never touched.</div>
+        <div class="dnote xnota" style="padding:6px 0 14px"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><path d="M12 6L13.5 10.5L18 12L13.5 13.5L12 18L10.5 13.5L6 12L10.5 10.5Z" fill="currentColor" stroke="none"/></svg></i><span>TO OPEN IT: press this button under a photo. There you find levels with black and white points, curves, noise, sharpness, red eyes, printing dots, paper and ink. The original is never touched.</span></div>
         <div class="sublab">saved files</div>
         <div class="dcrow"><span class="dcl">file colour space</span>
           <div class="sw row" id="swSpace" style="--c:var(--orange)" data-k="spazio" data-up="srgb" data-down="adobe" title="sRGB: for screens, web and phones (choose this if unsure) · ADOBE RGB: a wider range of colours, for printing and photo editing. The colour profile is saved inside every file">
@@ -3976,10 +3984,12 @@ const XP_X={
 const RP_X={forza:{name:'strength',min:30,max:300,step:10,def:100,get:()=>RP.p? Math.round(RP.p.forza*100) : 100,set:v=>{ if(RP.p){ RP.p.forza=v/100; rpChange() } },fmt:v=>Math.round(v)+'%',trk:'linear-gradient(90deg,#555,#ccc)'},
   quanto:{name:'amount',min:0,max:100,step:5,def:100,get:()=>RP.p? Math.round(RP.p.quanto*100) : 100,set:v=>{ if(RP.p){ RP.p.quanto=v/100; rpChange() } },fmt:v=>Math.round(v)+'%',trk:'linear-gradient(90deg,#555,#ccc)'},
   addmm:{name:'speck size',min:0.2,max:3,step:0.1,def:0.6,get:()=>RP.addmm,set:v=>{ RP.addmm=v; rpXPaint() },fmt:v=>(+v).toFixed(1)+' mm',trk:'#666'}};
+for(const [k,n,a,b,s,d,f,trk] of [['luce','exposure',-2,2,.1,0,v=>slVal('luce',v),'linear-gradient(90deg,#000,#fff)'],['contrasto','contrast',.5,2,.05,1,v=>slVal('contrasto',v),'linear-gradient(90deg,#777,#ccc)'],['temp','temperature',-1,1,.05,0,v=>slVal('temp',v),'linear-gradient(90deg,#4a84d8,#ddd,#e0b040)'],['tinta','tint',-1,1,.05,0,v=>slVal('tinta',v),'linear-gradient(90deg,#4aa860,#ddd,#c050c0)'],['nitid','sharpness',0,2,.1,0,v=>slVal('nitid',v),'linear-gradient(90deg,#777,#eee)']])
+  XP_X['xf_'+k]={name:n,min:a,max:b,step:s,def:d,trk,fmt:f,get:()=>{ const e=xpE(); return e&&e.film? e.film[k] : d },set:v=>{ const e=xpE(); if(!e||!e.film||e.film[k]===v) return; e.film[k]=v; rpChange() }};
 Object.assign(RP_X, XP_X);
 function rpXSet(k,v){ const d=RP_X[k]; v=Math.max(d.min,Math.min(d.max,Math.round(v/d.step)*d.step)); d.set(Math.round(v*100)/100) }
 function rpXPaint(){ for(const k in RP_X){ const row=document.querySelector(`#cmpSide .rx[data-x="${k}"]`); if(!row) continue; const d=RP_X[k], v=d.get(), rv=row.querySelector('.rv');
-  row.querySelector('input[type=range]').value=v; if(document.activeElement!==rv) rv.value=d.fmt(v); row.classList.toggle('ch', Math.abs(v-d.def)>1e-6) } }
+  row.querySelector('input[type=range]').value=v; if(document.activeElement!==rv) rv.value=d.fmt(v); row.classList.toggle('ch', Math.abs(v-d.def)>1e-6) } if(window.xpFilmPaint) xpFilmPaint() }
 (function(){ for(const k in RP_X){ const row=document.querySelector(`#cmpSide .rx[data-x="${k}"]`), d=RP_X[k];
   row.innerHTML=`<span title="Drag left / right to scrub · double-click: back to ${d.fmt(d.def)}">${d.name}</span><input type="range" min="${d.min}" max="${d.max}" step="${d.step}" value="${d.def}" style="--trk:${d.trk}" title="Double-click: back to ${d.fmt(d.def)}"><input class="rv" value="${d.fmt(d.def)}" title="Click to type · ↑ ↓ (shift ×10) · Enter">`;
   const rng=row.querySelector('input[type=range]'), rv=row.querySelector('.rv'), lab=row.querySelector('span');
@@ -4003,7 +4013,7 @@ async function rpApplyNow(){ if(!RP.name||!RP.dirty) return false; clunk(); $('#
   let r=null; try{ r=await (await fetch('/api/rest_apply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:RP.name, params:RP.p})})).json() }catch(_){ }
   $('#cmpBusy').hidden=true;
   if(!r||!r.ok){ $('#rpApply').disabled=false; toast('RESTORE NOT SAVED: '+((r&&r.error)||'error')); return false }
-  RP.dirty=false; toast('RESTORE SAVED · '+RP.name); rpPaint();
+  RP.dirty=false; toast('RESTORE SAVED · '+RP.name); xpLega(); rpPaint();
   if(S.arc && S.arc.list.some(x=>x.name===RP.name)) loadArc(); return true }
 $('#rpApply').onclick=()=>{ rpApplyNow() };
 $('#cmpAskY').onclick=async()=>{ cmpAskCancel(); if(await rpApplyNow()) closeCmpNow() };   // (5.02) applica e chiude (se non riesce resta aperta)
@@ -4042,10 +4052,11 @@ $('#cmpMode').addEventListener('mousemove', e=>e.stopPropagation());
 $('#cmpFlip').onclick=()=>{ if(cmpMode==='compare') cmpSet(cmpPos>.5?0:1); else cmpModeSet(cmpMode==='before'?'after':'before') };
 $('#cmpSpots').onclick=()=>{ const on=$('#cmpView').classList.toggle('spots'); $('#cmpSpots').textContent=on?'HIDE SPOTS':'SHOW SPOTS' };
 const xpOn=()=>!!(S.settings&&S.settings.esperto==='on');
-const xpVuoto=()=>({tipo:'', rumore:0, rumore_col:0, ai:0, nitidezza:0, raggio:1, soglia:2, retino:0, carta:0, inchiostro:0, occhi:[],
+const xpVuoto=()=>({tipo:'', rumore:0, rumore_col:0, ai:0, nitidezza:0, raggio:1, soglia:2, retino:0, carta:0, inchiostro:0, occhi:[], film:null,
   livelli:Object.fromEntries(XP_CH.map(c=>[c,XP_L0.slice()])), curve:Object.fromEntries(XP_CH.map(c=>[c,XP_C0.map(p=>p.slice())]))});
-function xpNuovo(){ if(!RP.p) return; if(xpOn()||RP.p.esperto){ const t=RP.p.esperto&&RP.p.esperto.tipo; RP.p.esperto=Object.assign(xpVuoto(),{tipo:t||''}) } }
-function xpInit(d){ const v=RP.p.esperto; Object.assign(XP,{can:'m',tagli:false,dett:{x:.5,y:.5},azione:null,hin:null,hout:null,sel:-1,h:-1,film:!!d.film}); xpPesca(''); $('#xpClip').classList.add('off'); $('#xpDetI').removeAttribute('src');
+function xpNuovo(){ if(!RP.p) return; if(xpOn()||RP.p.esperto){ const t=RP.p.esperto&&RP.p.esperto.tipo; RP.p.esperto=Object.assign(xpVuoto(),{tipo:t||'', film:XP.reg? xpReg() : null}) } }
+const XP_F=['luce','contrasto','temp','tinta','nitid'], xpReg=()=>Object.fromEntries(XP_F.map(k=>[k,+XP.reg[k]])), xpFMod=()=>{ const e=xpE(); return !!(e&&e.film&&XP.reg&&XP_F.some(k=>Math.abs(e.film[k]-XP.reg[k])>1e-6)) };
+function xpInit(d){ const v=RP.p.esperto; Object.assign(XP,{can:'m',tagli:false,reg:null,dett:{x:.5,y:.5},azione:null,hin:null,hout:null,sel:-1,h:-1,film:!!d.film}); xpPesca(''); $('#xpClip').classList.add('off'); $('#xpDetI').removeAttribute('src');
   if(v){ RP.p.esperto=Object.assign(xpVuoto(), v) } else if(xpOn()) RP.p.esperto=xpVuoto(); if(xpOn()) xpAiStato(); xpPaint() }
 let xpPrima=null;
 function xpPaintOn(){ const on=xpOn(); document.body.classList.toggle('esperto', on); if(xpPrima===on) return; const nuovo=xpPrima!==null; xpPrima=on; if(!nuovo) return;
@@ -4056,7 +4067,7 @@ function xpChiede(){ if(!xpE()||!xpOn()) return null; const b=$('#xpDet'), f=dev
 function xpArriva(r){ const e=r.params&&r.params.esperto; if(!e||!xpE()) return; const mio=xpE();
   if(XP.inviata){ mio.livelli=e.livelli; mio.occhi=e.occhi; XP.inviata=null; const m=r.msg;
     if(m&&m[0]==='red_found') toast(m[1]? (m[1]===1? '1 RED PUPIL CORRECTED' : m[1]+' RED PUPILS CORRECTED') : m[2]? 'NO RED EYES IN THIS PHOTO' : 'NO FACE FOUND · USE BY HAND'); else if(m) toast('NO RED PUPIL THERE · CLICK IN THE MIDDLE OF IT') }
-  if(!mio.tipo) mio.tipo=e.tipo; XP.hin=r.hist_in; XP.hout=r.hist_out; XP.ret=r.retino||0;
+  if(!mio.tipo) mio.tipo=e.tipo; if(r.reg){ XP.reg=r.reg; if(!mio.film){ mio.film=Object.assign({},e.film); if(RP.p0&&RP.p0.esperto&&!RP.p0.esperto.film) RP.p0.esperto.film=Object.assign({},e.film) } rpXPaint() } XP.hin=r.hist_in; XP.hout=r.hist_out; XP.ret=r.retino||0;
   if(r.dett){ const i=$('#xpDetI'); i.style.maxWidth='none'; i.onload=()=>{ i.style.width=(i.naturalWidth/(devicePixelRatio>1.5?1.5:1))+'px' }; i.src=r.dett }
   xpPaint() }
 function xpFa(a){ if(!xpE()) return; click(1500,.02); XP.azione=a; RP.dirty=true; clearTimeout(RP.t); rpTry() }
@@ -4068,7 +4079,19 @@ function xpPaint(){ const e=xpE(); if(!e) return; document.querySelectorAll('.xc
   $('#xpTipo').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.t===e.tipo)); document.querySelectorAll('.xt').forEach(x=>x.classList.toggle('on', x.dataset.t===e.tipo));
   $('#xpEyeT').textContent = e.occhi.length? (e.occhi.length===1? '1 red pupil corrected' : e.occhi.length+' red pupils corrected') : 'red eyes: nothing corrected yet';
   $('#xpRetT').textContent = !e.retino? 'printing dots: those of magazines, books and postcards' : XP.ret? `dots every ${XP.ret.toFixed(1)} pixels: removed` : 'no printing dots in this photo: nothing changes';
-  xpLev(); xpCur() }
+  xpFilmPaint(); xpLev(); xpCur() }
+const xpSc=()=>Object.fromEntries(XP_F.map(k=>[k,+(S.settings[k] ?? (k==='contrasto'?1:0))]));
+function xpFilmPaint(){ const e=xpE(), q=$('#xpFilm'), on=!!(e&&e.film&&XP.reg); q.classList.toggle('no', !on); if(!on) return; const R=XP.reg, bn=R.tipo==='bn', sc=xpSc();
+  q.querySelectorAll('.rx').forEach(x=>{ const k=x.dataset.x.slice(3); x.classList.toggle('off', bn&&(k==='temp'||k==='tinta')); x.classList.toggle('ch', Math.abs(e.film[k]-R[k])>1e-6) });
+  $('#xpFilR').classList.toggle('off', !xpFMod()); $('#xpLega').classList.toggle('off', S.settings.film_lega==='off'); $('#xpLega').textContent= S.settings.film_lega==='off'? 'not linked' : 'linked';
+  $('#xpFilT').textContent= !R.noto? 'this frame was scanned before SCN 5.33: its values are not known, start from here' : xpFMod()? 'changed from the scan · RESET goes back to the scan values' : 'the values this frame was scanned with';
+  $('#xpFilP').hidden= XP_F.every(k=>Math.abs(sc[k]-e.film[k])<1e-6 || (bn&&(k==='temp'||k==='tinta'))) }
+$('#xpFilR').onclick=()=>{ if(!xpFMod()) return; click(900,.02); xpE().film=xpReg(); rpChange() };
+$('#xpFilP').onclick=()=>{ if(!xpE()||!XP.reg) return; click(1500,.02); xpE().film=xpSc(); rpChange() };
+$('#xpLega').onclick=()=>{ if(!S.settings) return; setOpt('film_lega', S.settings.film_lega==='off'? 'on' : 'off'); xpPaint() };
+/* applicando: gli stessi valori vanno nei comandi della pellicola della pagina, per i prossimi fotogrammi */
+function xpLega(){ const e=xpE(); if(!e||!e.film||!XP.reg||!xpFMod()||S.settings.film_lega==='off') return; const bn=XP.reg.tipo==='bn', o={}; for(const k of XP_F) if(!(bn&&(k==='temp'||k==='tinta'))) o[k]=e.film[k];
+  if(XP_F.every(k=>o[k]===undefined||S.settings[k]===o[k])) return; Object.assign(S.settings,o); paintSliders(); post('/api/settings',o); toast('FILM CONTROLS SET LIKE THIS FRAME') }
 function xpIsto(g, h, W, H, c, al){ if(!h) return; const ks= c==='m'? ['r','g','b'] : [c]; const all=ks.flatMap(k=>h[k].slice(1,-1)).sort((a,b)=>a-b), mx=Math.max(1, all[Math.floor(all.length*.995)]||1);
   g.save(); g.globalCompositeOperation= c==='m'? 'lighter' : 'source-over'; g.globalAlpha=al;
   for(const k of ks){ const a=h[k], n=a.length; g.fillStyle=XP_COL[k]; g.beginPath(); g.moveTo(0,H); a.forEach((v,i)=>g.lineTo(i/(n-1)*W, H-Math.min(1,v/mx)*H*.94)); g.lineTo(W,H); g.closePath(); g.fill() } g.restore() }
@@ -4129,8 +4152,8 @@ $('#cmpView').addEventListener('click',e=>{ if(!XP.pesca||!xpE()||e.target.close
 // quando si riapre una sezione i grafici si ridisegnano (chiusi non hanno misura)
 new ResizeObserver(()=>xpPaint()).observe($('#xpLev')); new ResizeObserver(()=>xpPaint()).observe($('#xpCur'));
 const XP_N={livelli:'levels',curve:'curves',rumore:'noise',rumore_col:'colour noise',ai:'AI cleaning',nitidezza:'sharpness',retino:"printing dots",carta:'white paper',inchiostro:'darker ink',occhi:'red eyes'};
-function xpDiff(ch){ const e=xpE(); if(!e) return; const v=xpVuoto(); for(const k in XP_N) if(JSON.stringify(e[k])!==JSON.stringify(v[k])) ch.push(['x:'+k, typeof e[k]==='number'? `${XP_N[k]} ${Math.round(e[k])}%` : XP_N[k]]) }
-function xpUndo(k){ const e=xpE(); if(!e) return; e[k]=xpVuoto()[k]; XP.sel=-1; xpPaint() }
+function xpDiff(ch){ const e=xpE(); if(!e) return; const v=xpVuoto(); if(xpFMod()) ch.push(['x:film','film controls']); for(const k in XP_N) if(JSON.stringify(e[k])!==JSON.stringify(v[k])) ch.push(['x:'+k, typeof e[k]==='number'? `${XP_N[k]} ${Math.round(e[k])}%` : XP_N[k]]) }
+function xpUndo(k){ const e=xpE(); if(!e) return; e[k]= k==='film'? (XP.reg? xpReg() : null) : xpVuoto()[k]; XP.sel=-1; xpPaint() }
 /* rumore con la rete: modello da scaricare, tempo, fatta */
 const xpRete=(azione)=>fetch('/api/esperto_rete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:RP.name,azione})}).then(r=>r.json()).catch(()=>null);
 async function xpAiStato(){ if(!RP.name||!xpOn()) return; const n=RP.name, j=await xpRete('stato'); if(j&&RP.name===n){ XP.ai=j; xpAiPaint() } }
@@ -4140,7 +4163,7 @@ function xpAiPaint(){ const j=XP.ai||{}, st=j.stato||{}, qui=st.nome&&st.nome===
   else if(st.nome){ T.textContent='another photo is being cleaned'; B.textContent='clean with AI'; B.disabled=true }
   else if(!j.modello){ const giu=L.id==='rumore'||(L.coda||[]).includes('rumore'); T.textContent= giu? 'downloading the model…' : 'needs the SCUNet model: 77 MB, downloaded once'; B.textContent='download the model'; B.disabled=giu }
   else if(j.fatta){ T.textContent='cleaned with AI: choose how much with the slider'; B.hidden=true }
-  else { T.textContent=`this photo is ${j.mpx} megapixels: it can take from ${Math.max(1,Math.round(j.mpx*8/60))} to ${Math.max(2,Math.round(j.mpx*45/60))} minutes, you can go on working`; B.textContent='clean with AI' } }
+  else { T.textContent=`this photo is ${j.mpx} megapixels: it can take from ${Math.max(1,Math.round(j.mpx*8/60))} to ${Math.max(2,Math.round(j.mpx*45/60))} minutes. Keep SCN open, you can go on working`; B.textContent='clean with AI' } }
 function xpAiMsg(st){ const mia=st.nome===RP.name; if(st.finito){ if(st.errore&&st.errore!=='stopped') toast('AI CLEANING: '+st.errore); else if(!st.errore) toast('AI CLEANING READY · '+st.nome);
     if(mia&&!st.errore&&xpE()){ if(!xpE().ai) xpE().ai=80; rpChange() } xpAiStato(); return } if(XP.ai) XP.ai.stato=st; xpAiPaint() }
 $('#xpAiB').onclick=async()=>{ if(!RP.name) return; click(1500,.02); const j=XP.ai||{}, st=j.stato||{};

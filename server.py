@@ -331,7 +331,7 @@ class Hub:
                     supporto=s.get('supporto', 'auto'), tipo=s.get('tipo', 'auto'), dpi_film=int(s.get('dpi_film', 3200)),
                     luce=float(s.get('luce', 0.0)), contrasto=float(s.get('contrasto', 1.0)), film_max=self.film_max(),
                     print_max=self.print_max(), print_steps=self.res_steps(), res_known=bool(s.get('scanner_info') or s.get('film_limits')), formato=s.get('formato', 'png'), jxl_ok=JXL_OK,
-                    film_speed=core.film_speed(), spazio=s.get('spazio', 'srgb'), deep=s.get('deep', 'off'), aggiorna='on' if s.get('aggiorna', True) else 'off', aggiorna_auto='on' if s.get('aggiorna_auto') else 'off', esperto='on' if s.get('esperto') else 'off', ai_auto='on' if s.get('ai_auto', True) else 'off', pr48=bool(s.get('pr48')), taglio=s.get('taglio', 'on'), prpass=str(int(s.get('prpass') or 1)), polvere=bool(s.get('polvere')), restauro=bool(s.get('restauro')), svg=bool(s.get('svg')), deep_status=deep.status(), sempre=bool(s.get('sempre_attivo')),
+                    film_speed=core.film_speed(), spazio=s.get('spazio', 'srgb'), deep=s.get('deep', 'off'), aggiorna='on' if s.get('aggiorna', True) else 'off', aggiorna_auto='on' if s.get('aggiorna_auto') else 'off', esperto='on' if s.get('esperto') else 'off', film_lega='on' if s.get('film_lega', True) else 'off', ai_auto='on' if s.get('ai_auto', True) else 'off', pr48=bool(s.get('pr48')), taglio=s.get('taglio', 'on'), prpass=str(int(s.get('prpass') or 1)), polvere=bool(s.get('polvere')), restauro=bool(s.get('restauro')), svg=bool(s.get('svg')), deep_status=deep.status(), sempre=bool(s.get('sempre_attivo')),
                     ocr_engine=core.ocr.engine_name(), **{k: s.get(k, v) for k, v in FILM_OPTS.items()})
 
     def cmd_pick(self, x, y):
@@ -1909,10 +1909,11 @@ class Handler(BaseHTTPRequestHandler):
                 if 'svg' in data:                                  # (5.03) contorno vettoriale accanto alla foto: a scelta
                     h.set_status('OUTLINE SVG ON: next to each cut photo SCN also saves its outline as a vector file.' if h.state['svg'] else
                                  'OUTLINE SVG OFF: no outline file is saved. The ones already saved stay where they are.')
+                if 'film_lega' in data: h.state['film_lega'] = data['film_lega'] in (True, 'on', 'true', 1)   # (5.33) comandi della pellicola e pannello esperto collegati
                 if 'esperto' in data:                              # (5.33) modalita' esperto
                     h.state['esperto'] = data['esperto'] in (True, 'on', 'true', 1)
-                    h.set_status('EXPERT MODE ON: the R button of every photo and film frame opens levels, curves, noise, sharpening and the tools for that kind of image.'
-                                 if h.state['esperto'] else 'EXPERT MODE OFF: the R panel is back to the simple controls.')
+                    h.set_status('EXPERT MODE ON: the red button with the star, on every photo and film frame, opens levels, curves, noise, sharpening and the tools for that kind of image.'
+                                 if h.state['esperto'] else 'EXPERT MODE OFF: the before / after panel is back to the simple controls.')
                 if 'ai_auto' in data:
                     on = data['ai_auto'] in (True, 'on', 'true', 1)
                     h.state['ai_auto'] = on; core.AI_AUTO['on'] = on
@@ -2078,7 +2079,7 @@ class Handler(BaseHTTPRequestHandler):
                 src = core.rest_files(nm)[1]
                 if az == 'via' and os.path.exists(src):
                     if HUB.busy: return self._send(200, {'ok': False, 'error': 'scanner at work: try again in a moment'})
-                    ok, m = esperto.rete_avvia(nm, lambda: core._rest_load(nm)['g'], core.rest_rete(nm))
+                    ok, m = esperto.rete_avvia(nm, lambda: (core.extras_wait(nm), core._rest_load(nm)['g'])[1], core.rest_rete(nm))
                     return self._send(200, {'ok': ok, 'error': m, 'stato': esperto.STATO})
                 n = 0
                 try:

@@ -21,6 +21,7 @@ Made by Critical Hit Club · GPL-3.0-or-later · **[Download the latest release]
   - [Cut lab](#cut-lab)
   - [Film: negatives and slides](#film-negatives-and-slides)
   - [Restoration](#restoration)
+  - [Expert mode](#expert-mode)
   - [Documents and PDF](#documents-and-pdf)
   - [Reading (text recognition)](#reading-text-recognition)
   - [People](#people)
@@ -59,12 +60,20 @@ Go to **[Releases](../../releases/latest)** and download the zip for your system
 
 | File | System | Size |
 |---|---|---|
-| `SCN_<version>_win64.zip` | Windows 10 / 11, 64-bit | ~250 MB |
+| `SCN_<version>_win64_setup.exe` | Windows installer, everything inside, no internet needed | ~250 MB |
+| `SCN_<version>_win64_light_setup.exe` | Windows installer, downloads what is missing | ~4 MB |
+| `SCN_<version>_win64.zip` | Windows, no installer | ~250 MB |
 | `SCN_<version>_mac.zip` | macOS 14 or newer, Apple Silicon and Intel | ~370 MB |
 | `SCN_<version>_linux.zip` | Linux | ~2 MB (downloads its runtime on first start) |
 | `SCN_sorgenti_SANE_1.4.0.zip` | Source code of the SANE drivers shipped in the Windows package (GPL) | ~300 MB |
 
 ### Windows
+
+Windows 10 64-bit version 1809 or newer, or Windows 11. On ARM computers: Windows 11 (SCN runs in x64 emulation, llama.cpp runs natively).
+
+**With the installer**: double-click it. SCN goes into *Program Files*, with a shortcut and an entry in *Settings → Apps*. If SCN is open, it asks to close it and opens it again at the end. The light one uses the 64-bit Python 3.12, 3.13 or 3.14 already on the computer, or downloads one; every file is checked against its SHA-256. Uninstalling removes the program and undoes what it changed in the registry and in the firewall; photos stay where they are.
+
+**With the zip**:
 
 1. Unzip the **whole** archive into a folder you can write to (for example `Desktop\SCN`). Do not run it from inside the zip.
 2. Double-click **SCN** (the red icon, `SCN.exe`). If Windows shows *"Windows protected your PC"*: **More info → Run anyway** (SCN is not code-signed yet).
@@ -157,6 +166,17 @@ Optional, per print (`restore.py`). Always applied to a **copy**: the scanned or
 - **Dust and scratches**: only small specks and thin lines that stand out from their surroundings much more than the photo's grain are rebuilt; faces are detected (YuNet) and protected — eyes, teeth and highlights are never touched.
 - **Faded colours**: per-channel levels (the cyan that fades first leaves prints red/magenta), a little saturation back. Black-and-white and sepia prints keep their tone.
 - The restore panel exposes every parameter, with reset per group.
+
+### Expert mode
+
+Off by default: **SETTINGS → way of working → expert mode**. Then every photo and film frame has the red button with the star; it opens the before/after panel with more sections (`esperto.py`). All the maths is 16-bit, and the original is never modified.
+
+- **Levels**, all channels or R, G, B: black point, gamma, white point, output range; eyedroppers for black, grey and white; automatic, with or without colour correction; a view of what is clipped.
+- **Curves** per channel: up to 16 points, monotone between points.
+- **Noise and sharpness**: luma and colour noise, unsharp mask with radius and threshold, a 1:1 detail view. **Clean with AI** runs the [SCUNet](https://github.com/cszn/SCUNet) network on the computer: a 77 MB model, downloaded on request; it takes minutes, shows the time left and can be stopped.
+- **Photos**: red eyes (found on faces, or by a click), halftone dots of printed pictures.
+- **Text**: evens out the paper, darkens faded ink.
+- **Film**: each frame keeps the exposure, contrast, temperature, tint and sharpening it was scanned with. The panel shows those values and changes them without a new scan, because the conversion after the roll measurements is one curve per channel and can be redone. With *linked* on, applying also sets the film controls for the next frames; the panel can also take the values the controls have now. What was already pure white or black stays so. Frames scanned before 5.33 start from zero.
 
 ### Documents and PDF
 
@@ -253,6 +273,8 @@ Your photos, scans, faces and text are **never uploaded**. SCN works offline and
 - **Linux** (and Mac when SCN.sh is run by hand), first start: Python 3.13 from python-build-standalone (~25 MB) if needed, and numpy, opencv-python-headless, Pillow, onnxruntime from PyPI (optional pyusb, rawpy).
 - **Photo orientation model** (~100 MB, OpenCV Zoo on GitHub): inside the Windows and Mac packages; downloaded in the background on Linux.
 - **Reading** engine (rapidocr, onnxruntime) from PyPI if missing; **optional readers**: llama.cpp from GitHub and the chosen model from Hugging Face (1–7 GB), only when you choose one.
+- **Clean with AI** (expert mode): the SCUNet model (77 MB) from Hugging Face, only when you ask for it.
+- **Light Windows installer**: Python (if missing) from GitHub and the libraries from PyPI, during installation.
 - **People**, first use: two face models (~39 MB) from Hugging Face.
 - **Windows**: the 32-bit Python and pytwain for the TWAIN helper, and the SANE drivers from the MSYS2 mirror, only if their folders are missing.
 - **REPORT**: only when you press it (see below).
@@ -288,7 +310,7 @@ window.py ──(pywebview: WebView2 on Windows, WKWebView on macOS)──┐
                                                                  │    ├─ sane.py, escl.py, scanengine_lite.py, scandrivers_pubblici.py, condivisione.py, vicini.py
                                                                  ├─ engine.py      detection, straightening, cutting   ◄── cutworker.py ×N
                                                                  ├─ film.py        frames, density inversion, roll statistics
-                                                                 ├─ restore.py     dust, scratches, fading
+                                                                 ├─ restore.py     dust, scratches, fading; esperto.py  expert mode
                                                                  ├─ documenti.py   pages; pdfout.py  PDF writer
                                                                  ├─ colour.py      ICC output, IT8 calibration
                                                                  ├─ ocr.py, deep.py  reading; volti.py  people
@@ -325,6 +347,8 @@ python3 crea_pacchetto.py --unix                                  # Linux zip
 python3 crea_pacchetto.py --riusa <previous win zip> --tempo 140   # Windows zip (reuses unchanged, already-compressed files)
 python3 crea_pacchetto.py --mac --riusa <previous mac app zip>     # macOS zip (signed SCN.app inside "Install SCN")
 ```
+
+`crea_installer.py <win zip>` makes the two Windows installers from the zip (needs NSIS, also on Linux), and `SHA256SUMS.txt`; `strumenti/librerie_windows.py` refreshes the library list of the light one.
 
 Packages never contain the builder's archive, logs or personal corrections. `strumenti/prepara_mac_runtime.py` prepares the embedded Python runtimes for the Mac app.
 

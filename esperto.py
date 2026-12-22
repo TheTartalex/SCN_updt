@@ -23,7 +23,7 @@ log = lambda m: None
 # ---------------------------------------------------------------- i parametri
 def base():
     return dict({k: v[2] for k, v in NUMERI.items()}, tipo='', livelli={c: list(LIV0) for c in CANALI},
-                curve={c: [list(x) for x in CUR0] for c in CANALI}, occhi=[])
+                curve={c: [list(x) for x in CUR0] for c in CANALI}, occhi=[], film=None)
 
 
 def _num(v, lo, hi, d):
@@ -50,6 +50,9 @@ def pulisci(e):
             for x, y in q:
                 if not r or x - r[-1][0] >= 1: r.append([round(x, 1), round(y, 1)])
             if len(r) >= 2: o['curve'][c] = r
+    if isinstance(e.get('film'), dict):                        # i comandi della pellicola (exposure, contrast, temp, tint, sharpen)
+        import film
+        o['film'] = film.ritocchi(e['film'])
     if isinstance(e.get('occhi'), (list, tuple)):
         for x in e['occhi'][:60]:
             if isinstance(x, (list, tuple)) and len(x) == 3: o['occhi'].append([round(_num(v, 0, 1e6, 0), 1) for v in x])
@@ -311,6 +314,7 @@ COMMIT = '6d11417ee2fbcc73783c502a238ac115097754fe'
 URL = f'https://huggingface.co/Heliosoph/scunet-onnx/resolve/{COMMIT}/'
 STATO = {'nome': '', 'fatti': 0, 'totale': 0, 'secondi': 0, 'errore': ''}
 _L = threading.RLock(); _STOP = [False]; _AVVISA = [lambda s: None]
+_GIRI = [0]                                                    # quarti di giro fatti alla foto mentre la rete lavora
 
 
 def modello():
@@ -346,22 +350,33 @@ def rete_avvia(nome, leggi, dst):
     with _L:
         if STATO['nome']: return False, 'Wait: another photo is being cleaned.'
         if not modello(): return False, 'model'
-        STATO.update(nome=nome, fatti=0, totale=0, secondi=0, errore=''); _STOP[0] = False
+        STATO.update(nome=nome, fatti=0, totale=0, secondi=0, errore=''); _STOP[0] = False; _GIRI[0] = 0
     def va():
         t0 = time.time(); u = [0.0]; err = ''
         def avanza(a, b):
             STATO.update(fatti=a, totale=b, secondi=round((time.time() - t0) / a * (b - a)))
             if time.time() - u[0] > 0.7 or a == b: u[0] = time.time(); _AVVISA[0](dict(STATO))
         try:
-            r = pulisci_rete(leggi(), _sessione(), avanza); ok, buf = cv2.imencode('.png', r, [cv2.IMWRITE_PNG_COMPRESSION, 3])
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-            with open(dst + '.tmp', 'wb') as fh: fh.write(buf.tobytes())
-            os.replace(dst + '.tmp', dst); log(f'esperto: {nome} pulita con SCUNet in {time.time() - t0:.0f} s')
+            r = pulisci_rete(leggi(), _sessione(), avanza); os.makedirs(os.path.dirname(dst), exist_ok=True)
+            with _L:                                            # da qui una rotazione aspetta e gira il file gia' scritto
+                if _STOP[0]: raise InterruptedError
+                buf = cv2.imencode('.png', np.ascontiguousarray(np.rot90(r, _GIRI[0])), [cv2.IMWRITE_PNG_COMPRESSION, 3])[1]
+                with open(dst + '.tmp', 'wb') as fh: fh.write(buf.tobytes())
+                os.replace(dst + '.tmp', dst); STATO['nome'] = ''
+            log(f'esperto: {nome} pulita con SCUNet in {time.time() - t0:.0f} s')
         except InterruptedError: err = 'stopped'
         except Exception as e: err = str(e)[:200] or type(e).__name__; log(f'esperto: SCUNet su {nome}: {err}')
-        with _L: fine = dict(STATO, finito=True, errore=err); STATO.update(nome='', fatti=0, totale=0, errore=err)
+        with _L: fine = dict(STATO, nome=nome, finito=True, errore=err); STATO.update(nome='', fatti=0, totale=0, errore=err)
         _AVVISA[0](fine)
     threading.Thread(target=va, daemon=True).start(); return True, ''
 
 
-def rete_ferma(): _STOP[0] = True
+def rete_ferma(nome=None):
+    if nome is None or STATO['nome'] == nome: _STOP[0] = True
+
+
+def girata(nome, k):
+    """la foto e' stata girata mentre la rete la pulisce: il risultato si gira alla fine. False = la rete non ci sta lavorando"""
+    with _L:
+        if STATO['nome'] != nome: return False
+        _GIRI[0] = (_GIRI[0] + k) % 4; return True
