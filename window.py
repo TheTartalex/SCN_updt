@@ -424,6 +424,10 @@ def _mac_chiedi_cartella():
 
 
 def main():
+    try:                                                   # (5.32) aperto mentre si aggiorna: si riapre da solo alla fine
+        import aggiorna
+        if aggiorna.in_corso(): _log('SCN si sta aggiornando: si riapre da solo appena finito'); return
+    except Exception as e: _log(f'aggiornamento: {e}')
     # (5.05) Mac, primo avvio: prima chiede dove vanno le scansioni (il motore legge la scelta quando parte)
     if IS_MAC:
         try: _mac_chiedi_cartella()

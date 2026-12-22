@@ -512,6 +512,12 @@ class Worker(threading.Thread):
         if (backend or CFG.get('backend')) == 'escl':            # (5.31) scanner di rete: piu' lenti, e aspetta gia' escl.py finche' lavorano
             limit = max(limit, 150 + (mpx or 8.5 * 11.7 * dpi * dpi / 1e6) * 8)
         if getattr(self, '_want16', False): limit *= 2           # (5.31) 48 bit: il doppio dei dati da trasferire
+        if (backend or CFG.get('backend')) == 'remoto':          # (5.32) scanner condiviso: la fila e i recuperi li fa l'SCN che ce l'ha
+            try:
+                img = self._scan_once(dpi, x, y, w, h, path, color, 7200, backend)
+                self.last_ok = time.time(); return img
+            except engine.ScannerBusy as e:
+                raise ScanNeedsUser('The shared scanner is still busy: ' + (str(e) or 'try again later') + '.')
         if time.time() - self.last_ok > 8 * 60:
             # dopo una pausa molti scanner spengono la lampada: la prima passata include il riscaldamento
             limit += 90
@@ -558,14 +564,15 @@ class Worker(threading.Thread):
                     self.say('status', text='Scanner not found: waiting for Windows to reconnect it…'); time.sleep(5); continue
                 if attempt >= 2:
                     # riavviare il servizio piu' volte non fa ricomparire uno scanner che Windows non vede
-                    raise RuntimeError('Windows cannot see the scanner. Turn it off and on, or unplug and replug the USB cable, then try again.')
+                    import vicini
+                    raise RuntimeError(vicini.in_prestito(CFG) or 'Windows cannot see the scanner. Turn it off and on, or unplug and replug the USB cable, then try again.')
             if attempt < 4:
                 self.reset_scanner(f'Scanner {WHY_EN.get(why, why)}: ')
                 if attempt >= 2: time.sleep(6)          # dopo un riavvio pesante lascio respirare il driver
         if not backend:
             img = self._try_other_drivers(dpi, x, y, w, h, path, color, limit)
             if img is not None: return img
-            if why != 'non trovato' and self._fallback_folder():
+            if why != 'non trovato' and not getattr(self, '_grezza', False) and self._fallback_folder():     # (5.32) non per chi scansiona da lontano
                 raise RuntimeError(FOLDER_FALLBACK_MSG)
         raise RuntimeError('The scanner is not responding even after 4 resets. Turn it off, wait 5 seconds and turn it on again. '
                            'If it keeps happening with this scanner: SCANNER → try its TWAIN driver, or FOLDER mode.')
@@ -678,8 +685,12 @@ class Worker(threading.Thread):
                                                                 **({'SCN_BITS16': '1'} if getattr(self, '_want16', False) else {})),
                                  creationflags=NOWIN)
             self.proc = p; t0 = time.time(); warned = False; warned_stop = False
+            remoto = (backend or CFG.get('backend')) == 'remoto'; detto = ''
             try:
                 while p.poll() is None:
+                    if remoto:                         # (5.32) la passata la fa un altro computer: STOP e' subito, e si dice a che punto e'
+                        warned = True; detto = self._stato_remoto(errf, detto)
+                        if self.hard.is_set() or (self.cancel.is_set() and 'waiting' in detto): p.kill(); p.wait(); raise Cancelled()
                     if self.hard.is_set() and not warned_stop:
                         warned_stop = True       # la passata finisce da sola (ucciderla blocca lo scanner), poi mi fermo
                         self.say('status', text='Stopping: letting this pass finish so the scanner does not lock up…')
@@ -695,7 +706,7 @@ class Worker(threading.Thread):
         if self.hard.is_set(): raise Cancelled()
         if p.returncode == 3:
             try:                                          # (4.63) il motivo che ha dato lo scanner, se c'e'
-                det = [l.strip() for l in open(errf, encoding='utf-8', errors='replace').read().splitlines()[1:] if l.strip()]
+                det = [l.strip() for l in open(errf, encoding='utf-8', errors='replace').read().splitlines() if l.strip() and not l.startswith(('SCN-STATO', 'SCANNER_OCCUPATO'))]
             except OSError:
                 det = []
             raise engine.ScannerBusy(det[0] if det else '')
@@ -723,9 +734,10 @@ class Worker(threading.Thread):
         except Exception:
             pass
         if info.get('bed'): engine.set_bed(*info['bed'])
+        self._info = info
         if info: self.say('scanner_info', info=info)
         real = info.get('dpi') or dpi
-        if abs(real - dpi) > 0.5:
+        if abs(real - dpi) > 0.5 and not getattr(self, '_grezza', False):
             # lo scanner non ha quella risoluzione esatta: ha scansionato piu' fine, riporto ai dpi chiesti
             f = dpi / float(real)
             img = cv2.resize(img, None, fx=f, fy=f, interpolation=cv2.INTER_AREA if f < 1 else cv2.INTER_CUBIC)
@@ -735,6 +747,15 @@ class Worker(threading.Thread):
             try: os.remove(out)
             except OSError: pass
         return img
+
+    def _stato_remoto(self, errf, detto):
+        """(5.32) l'ultima riga 'SCN-STATO ...' della passata su uno scanner condiviso, nella barra di stato quando cambia"""
+        if CFG.get('backend') != 'remoto': return detto
+        try:
+            with open(errf, encoding='utf-8', errors='replace') as fh: r = [l[10:].strip() for l in fh if l.startswith('SCN-STATO ')]
+        except OSError: return detto
+        if r and r[-1] != detto: self.say('status', text=r[-1]); return r[-1]
+        return detto
 
     def kill_current(self):
         p = getattr(self, 'proc', None)
@@ -748,14 +769,16 @@ class Worker(threading.Thread):
     def run(self):
         while True:
             job, kw = self.jobs.get()
-            self.cancel.clear(); self.hard.clear(); self.busy = True
+            self.cancel.clear(); self.hard.clear(); self.busy = True; esito = None
             keep_awake(True)
             try:
                 # (4.24) un file (trascinato o da ritagliare) non usa lo scanner: niente controllo dello scanner
                 from_file = (job == 'preview' and kw.get('path')) or (job == 'scan' and kw.get('source'))
-                if job not in ('film_reanalyze', 'film_restyle', 'doc_pdf') and not from_file: self.preflight()
+                if job not in ('film_reanalyze', 'film_restyle', 'doc_pdf') and not from_file:
+                    self.prenota(); self.preflight()
                 getattr(self, 'do_' + job)(**kw)
             except Cancelled:
+                esito = ('fermata', 'the scan was stopped at the computer with the scanner')
                 self.cancel.clear(); self.hard.clear()
                 try: free_scanner(kill_orphans=True)
                 except Exception: log_line(traceback.format_exc())
@@ -763,14 +786,52 @@ class Worker(threading.Thread):
                     self.reset_scanner('Stopped: ')
                 self.say('cancelled')
             except Exception as e:
-                log_line(traceback.format_exc())
+                log_line(traceback.format_exc()); esito = ('errore', str(e))
                 self.say('error', text=str(e))
             finally:
                 try: self._bg_wait()
                 except Exception: log_line(traceback.format_exc())
+                p_, self.presa = getattr(self, 'presa', None), None
+                if p_:
+                    try: p_.lascia()                       # (5.32) lo scanner torna a LanUSB
+                    except Exception: log_line(traceback.format_exc())
                 self.busy = False
                 keep_awake(False)
                 self.say('idle')
+                if job == 'remoto': kw['fatto'](esito)
+
+    def prenota(self):
+        """(5.32) se LanUSB condivide questo scanner, glielo si chiede e lo si tiene per tutto il lavoro (vicini.py)"""
+        import vicini
+        try:
+            self.presa = vicini.prendi(CFG, lambda t: self.say('status', text=t),
+                                       lambda: self.cancel.is_set() or self.hard.is_set(), log_line)
+        except vicini.Annullata:
+            raise Cancelled()
+
+    def do_remoto(self, p, fatto=None):
+        """(5.32) una passata per la postazione di un altro (condivisione.py): stessa strada delle passate di qui, col
+        recupero automatico; l'immagine resta com'e' uscita dallo scanner. A fatto(errore o None) pensa run()."""
+        r = p.ric; self._info = None
+        self.say('busy', on=True, text=f'Shared scanner: scanning for {p.nome}…')
+        if r['tipo'] == 'fogli':
+            p.info, p.file = self._feeder_pass(r['dpi'], r['colore'], r['duplex'], r['max'], os.path.join(p.dir, 'pag'))
+        else:
+            f = os.path.join(p.dir, 'vetro.png'); a = (r['x'], r['y'], r['w'], r['h']); raw16 = None
+            if r['bit16'] and r['w'] > 0 and r['h'] > 0:              # 48 bit: per la strada delle stampe (TWAIN o eSCL)
+                q = dict(QUALITY); QUALITY.update(bit16=True, passate=1)
+                try: img, raw16 = self._grab(r['dpi'], *a, 'fronte')
+                finally: QUALITY.clear(); QUALITY.update(q)
+                self._info = {'dpi': r['dpi']}
+                cv2.imencode('.png', img if raw16 is None else raw16)[1].tofile(f)
+            else:
+                self._grezza = True
+                try: self.scan(r['dpi'], *a, path=f, color=r['colore'])
+                finally: self._grezza = False
+            p.info = dict(self._info or {'dpi': r['dpi']}, bits=16 if raw16 is not None else 8); p.file = [f]
+            p.info.setdefault('bed', [engine.BED_W_IN, engine.BED_H_IN])
+        p.info.pop('pages', None)
+        self.say('busy', on=False, text=f'Shared scanner: done for {p.nome}.')
 
     def do_feeder(self, dpi=300, color=True, duplex=False, max_pages=0, source='feeder', mode=None, opts=None):
         """DOCUMENTI. (3.78) dall'ALIMENTATORE (ADF): tutte le pagine caricate, anche fronte/retro. (3.82) anche dal
@@ -791,6 +852,20 @@ class Worker(threading.Thread):
             return
         prefix = os.path.join(dout, '_pag')
         self.say('busy', on=True, text=f'Document feeder: scanning all the pages at {dpi} dpi' + (' (both sides)' if duplex else '') + '…')
+        info, files = self._feeder_pass(dpi, color, duplex, max_pages, prefix)
+        raw = []
+        for f in files:
+            img, _ = load_any(f); raw.append((img, info.get('dpi') or dpi))
+            try: os.remove(f)
+            except OSError: pass
+        if not raw: raise RuntimeError('Document feeder: no pages came out of the scanner.')
+        self._doc_pages(raw, dout, mode, opts, duplex=bool(info.get('duplex')))
+        if not DOC['pages']: raise RuntimeError('Document feeder: every page was blank.')
+        self.do_doc_pdf(text=bool(opts.get('text')))
+
+    def _feeder_pass(self, dpi, color, duplex, max_pages, prefix):
+        """tutte le pagine dell'alimentatore in file prefix_NNN.png -> (info, file). (5.32) a parte: serve anche a chi scansiona da lontano"""
+        import subprocess
         errf = LY.path(OUT, 'scan_err')                                                          # (5.03)
         py = sys.executable.replace('pythonw.exe', 'python.exe')
         with open(errf, 'w', encoding='utf-8') as ef:
@@ -798,9 +873,14 @@ class Worker(threading.Thread):
                                   CFG.get('backend', 'wia'), CFG.get('id') or '', '1' if duplex else '0', str(int(max_pages or 0))],
                                  stdout=ef, stderr=ef, env=dict(os.environ, PYTHONUTF8='1', PYTHONIOENCODING='utf-8'), creationflags=NOWIN)
             self.proc = p
+            detto = ''
             try:
                 while p.poll() is None:                    # un lotto lungo puo' durare minuti: non si interrompe a meta' pagina
-                    if self.hard.is_set(): self.say('status', text='Stopping after the page being scanned…')
+                    if CFG.get('backend') == 'remoto' and (self.hard.is_set() or (self.cancel.is_set() and 'waiting' in detto)):
+                        p.kill(); p.wait(); raise Cancelled()       # (5.32) lo scanner e' altrove: ci pensa quel SCN
+                    if self.hard.is_set():
+                        self.say('status', text='Stopping after the page being scanned…')
+                    detto = self._stato_remoto(errf, detto)
                     time.sleep(0.3)
             finally:
                 self.proc = None
@@ -813,15 +893,7 @@ class Worker(threading.Thread):
             err = [l for l in full.splitlines() if l.strip() and not l.startswith(' ') and 'Traceback' not in l]
             raise RuntimeError('Document feeder: ' + (err[-1] if err else f'scan failed (code {p.returncode})'))
         info = json.load(open(prefix + '.json', encoding='utf-8')); os.remove(prefix + '.json')
-        raw = []
-        for f in info.get('pages') or []:
-            img, _ = load_any(f); raw.append((img, info.get('dpi') or dpi))
-            try: os.remove(f)
-            except OSError: pass
-        if not raw: raise RuntimeError('Document feeder: no pages came out of the scanner.')
-        self._doc_pages(raw, dout, mode, opts, duplex=bool(info.get('duplex')))
-        if not DOC['pages']: raise RuntimeError('Document feeder: every page was blank.')
-        self.do_doc_pdf(text=bool(opts.get('text')))
+        return info, info.get('pages') or []
 
     def _doc_pages(self, raw, dout, mode, opts, duplex=False):
         """pagine grezze [(immagine, dpi)] -> pulite e salvate nella cartella del documento"""
@@ -877,7 +949,7 @@ class Worker(threading.Thread):
     def preflight(self):
         """Controllo prima di partire: scanner collegato, servizio attivo, nessun processo appeso."""
         h = self.health
-        if h is None or CFG.get('backend') == 'cartella': return
+        if h is None or CFG.get('backend') in ('cartella', 'remoto'): return      # (5.32) lo scanner di un altro computer: lo controlla lui
         h._svc_t = 0; h.check(force=True)              # niente valori vecchi: controllo adesso
         if is_wia() and (wia_state() != 'RUNNING' or h.state == 'servizio'):
             self.reset_scanner('Scanner service stopped: ')
@@ -888,7 +960,8 @@ class Worker(threading.Thread):
                 time.sleep(1); h.check(force=True)
                 if h.state != 'scollegato': break
             else:
-                raise RuntimeError('Scanner not found. Turn it on, check the USB cable and try again.')
+                import vicini                              # (5.32) forse c'e', ma e' in mano a un altro computer
+                raise RuntimeError(vicini.in_prestito(CFG) or 'Scanner not found. Turn it on, check the USB cable and try again.')
         try: free_scanner(kill_orphans=True)    # nessuna passata rimasta appesa da prima
         except Exception: log_line(traceback.format_exc())
 
@@ -909,7 +982,7 @@ class Worker(threading.Thread):
             except Exception: pass
             return
         mode = FILM.get('supporto')
-        if CFG.get('backend') in ('escl', 'sane') and mode == 'auto': mode = 'stampe'   # rete / SANE: stampe (pellicola: scegli FILM)
+        if CFG.get('backend') in ('escl', 'sane', 'remoto') and mode == 'auto': mode = 'stampe'   # rete / SANE: stampe (pellicola: scegli FILM)
         tried = False
         if mode == 'auto' and getattr(self, '_auto_last', None) == 'film':
             tried = True                                  # l'ultima volta era pellicola: provo prima la luce del coperchio
@@ -2017,7 +2090,7 @@ class Worker(threading.Thread):
         la media allineata (meno rumore nelle ombre). Se il driver TWAIN non risponde si torna agli 8 bit, senza fermarsi."""
         import film
         P = max(1, min(4, int(QUALITY.get('passate') or 1))) if side == 'fronte' else 1
-        if QUALITY.get('bit16') and side == 'fronte' and CFG.get('backend') == 'escl' and not getattr(self, '_no16', False):
+        if QUALITY.get('bit16') and side == 'fronte' and CFG.get('backend') in ('escl', 'remoto') and not getattr(self, '_no16', False):
             # (5.31) scanner di rete eSCL: i 48 bit si chiedono direttamente allo scanner (modo RGB48, PNG a 16 bit)
             imgs, arrs = [], []
             self._want16 = True
@@ -2037,7 +2110,7 @@ class Worker(threading.Thread):
             log_line('eSCL: lo scanner non ha dato immagini a 16 bit, si resta a 8 bit')
             self.say('status', text='48-BIT COLOUR: this network scanner does not deliver 48-bit images, scanning at 24-bit colour. The rest works as usual.')
             return (film.merge_passes(imgs) if P > 1 else imgs[0]), None
-        if QUALITY.get('bit16') and side == 'fronte' and os.name == 'nt' and not getattr(self, '_no16', False):
+        if QUALITY.get('bit16') and side == 'fronte' and os.name == 'nt' and CFG.get('backend') != 'remoto' and not getattr(self, '_no16', False):
             py32 = ensure_py32(lambda t: self.say('status', text=t))
             if py32:
                 base = os.path.join(DIR_GREZZE, f'_hq_{datetime.datetime.now():%H%M%S%f}')
@@ -5364,6 +5437,14 @@ class Health(threading.Thread):
                     import escl
                     st = escl.status(escl.normalize(CFG.get('id') or ''))
                     new, name = ('scollegato', '') if st is None else ('pronto', CFG.get('name') or 'NETWORK SCANNER')
+                elif be == 'remoto':                       # (5.32) l'altro SCN risponde? (non serve che sia libero: c'e' la fila)
+                    import condivisione
+                    try:
+                        cerca = force or time.time() - getattr(self, '_cerca_t', 0) > 30     # ha cambiato indirizzo? ogni tanto si cerca
+                        if cerca: self._cerca_t = time.time()
+                        st = condivisione.Remoto(CFG.get('id'), ricorda=True).stato(cercalo=cerca)
+                        new, name = ('pronto' if st.get('ok') else 'scollegato'), condivisione.nome_remoto(CFG.get('id'))
+                    except (OSError, RuntimeError): new, name = 'scollegato', ''
                 elif be == 'sane':
                     # SANE non si interroga ogni 3 secondi (aprire il driver muove lo scanner): si verifica alla passata
                     new, name = 'pronto', CFG.get('name') or 'UNIVERSAL DRIVER'

@@ -7,7 +7,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 T_START = time.time()
-VERSION = '5.31'
+VERSION = '5.32'
 JXL_OK = None                 # JPEG XL: componente pillow-jxl presente? (si controlla all'avvio)
 
 
@@ -272,7 +272,7 @@ class Hub:
                         t0=self.job_t0, pending_fronts=len(self.fronts()), device=self.device_json(),
                         first_run=not self.state.get('setup_done'), film_preview=self.film_live,
                         has_raw=self.preview_raw is not None, film_geo=self.film_geo, fkind=getattr(self, 'film_kind', None),
-                        layout=LY.public_info(), update=dict(UPDATE) or None)                         # (5.29) versione nuova                                                        # (5.03) i nomi dell'archivio per la pagina
+                        layout=LY.public_info(), update=dict(UPDATE) or None, agg=agg_json(), cond=COND.pubblico())                         # (5.29) versione nuova                                                        # (5.03) i nomi dell'archivio per la pagina
 
     def device_json(self):
         sc = self.state.get('scanner') or {}; info = self.state.get('scanner_info') or {}
@@ -324,7 +324,7 @@ class Hub:
                     supporto=s.get('supporto', 'auto'), tipo=s.get('tipo', 'auto'), dpi_film=int(s.get('dpi_film', 3200)),
                     luce=float(s.get('luce', 0.0)), contrasto=float(s.get('contrasto', 1.0)), film_max=self.film_max(),
                     print_max=self.print_max(), print_steps=self.res_steps(), res_known=bool(s.get('scanner_info') or s.get('film_limits')), formato=s.get('formato', 'png'), jxl_ok=JXL_OK,
-                    film_speed=core.film_speed(), spazio=s.get('spazio', 'srgb'), deep=s.get('deep', 'off'), aggiorna='on' if s.get('aggiorna', True) else 'off', ai_auto='on' if s.get('ai_auto', True) else 'off', pr48=bool(s.get('pr48')), taglio=s.get('taglio', 'on'), prpass=str(int(s.get('prpass') or 1)), polvere=bool(s.get('polvere')), restauro=bool(s.get('restauro')), svg=bool(s.get('svg')), deep_status=deep.status(), sempre=bool(s.get('sempre_attivo')),
+                    film_speed=core.film_speed(), spazio=s.get('spazio', 'srgb'), deep=s.get('deep', 'off'), aggiorna='on' if s.get('aggiorna', True) else 'off', aggiorna_auto='on' if s.get('aggiorna_auto') else 'off', ai_auto='on' if s.get('ai_auto', True) else 'off', pr48=bool(s.get('pr48')), taglio=s.get('taglio', 'on'), prpass=str(int(s.get('prpass') or 1)), polvere=bool(s.get('polvere')), restauro=bool(s.get('restauro')), svg=bool(s.get('svg')), deep_status=deep.status(), sempre=bool(s.get('sempre_attivo')),
                     ocr_engine=core.ocr.engine_name(), **{k: s.get(k, v) for k, v in FILM_OPTS.items()})
 
     def cmd_pick(self, x, y):
@@ -1358,6 +1358,8 @@ def send_report(commento, contatto='', crash=False):
 # un avviso con DOWNLOAD (lo zip giusto per questo sistema, nel browser) e LATER. Si spegne nella finestra SCANNER (updates).
 UPDATE_API = os.environ.get('SCN_UPDATE_API') or 'https://api.github.com/repos/criticalhitclub/SCN/releases/latest'
 UPDATE = {}
+# (5.32) INSTALLAZIONE DA SOLA (aggiorna.py), solo se accesa in SCANNER > updates. AGG: a che punto e', per la finestra.
+AGG = {'fase': '', 'perc': None, 'testo': ''}
 
 
 def _vtuple(v):
@@ -1385,6 +1387,110 @@ def check_update():
     UPDATE.clear(); UPDATE.update(version=re.sub(r'^[vV]', '', tag), url=url or page, page=page)
     log_line('aggiornamenti: c\'e\' SCN ' + UPDATE['version'])
     HUB.push('update', **UPDATE)
+    asset = next((a_ for a_ in j.get('assets') or [] if a_.get('browser_download_url') == url), None) if url else None
+    if asset and HUB.state.get('aggiorna_auto'): prepara_update(j, asset)
+
+
+def agg_json():
+    import aggiorna
+    p = aggiorna.posto()
+    return dict(AGG, puo=bool(p), perche=aggiorna.puo(p))
+
+
+def agg_dico(fase, testo='', perc=None):
+    AGG.update(fase=fase, testo=testo, perc=perc); HUB.push('agg', agg=agg_json())
+
+
+_AGG_LOCK = threading.Lock()
+
+
+def prepara_update(rel, asset):
+    """(5.32) scarica e controlla la versione nuova in sottofondo; si installa alla chiusura di SCN (o col tasto)"""
+    import aggiorna
+    if not _AGG_LOCK.acquire(blocking=False): return
+    try:
+        v = UPDATE['version']; p = aggiorna.posto()
+        if not p or aggiorna.puo(p): return                      # il motivo sta scritto nella finestra SCANNER
+        male = aggiorna._json(os.path.join(p['lavoro'], 'esito.json'))
+        if male.get('versione') == v and not male.get('ok'):     # gia' provata e non andata: resta l'avviso col download
+            log_line(f'aggiornamento: SCN {v} non si era installato ({male.get("errore")}), non riprovo da solo'); return
+        ult = [-1]
+
+        def avanti(fatto, tot):
+            pc = int(fatto * 100 / tot) if tot else 0
+            if pc != ult[0]: ult[0] = pc; agg_dico('scarico', '', pc)
+        agg_dico('scarico', '', 0)
+        aggiorna.prepara(rel, asset, v, VERSION, p, log_line, avanti, prova=bool(os.environ.get('SCN_UPDATE_API')))
+        agg_dico('pronto')
+    except Exception as e:
+        log_line(f'aggiornamento: {type(e).__name__} {e}'); agg_dico('errore', str(e))
+    finally:
+        _AGG_LOCK.release()
+
+
+def installa_update(riapri):
+    """SCN si sta chiudendo: se la versione nuova e' pronta, la installa un processo a parte. Non ferma mai la chiusura."""
+    try:
+        import aggiorna
+        if not (HUB.state.get('aggiorna_auto') or riapri) or not aggiorna.pronto(): return False
+        pids = [os.getpid()] + ([os.getppid()] if '--hosted' in sys.argv else []) + list(core.CUTPOOL.pids)
+        return aggiorna.lancia(riapri, pids, log_line)
+    except Exception:
+        log_line('aggiornamento: ' + traceback.format_exc()[-600:]); return False
+
+
+def esito_update():
+    """all'avvio: com'e' andato l'aggiornamento fatto mentre SCN era chiuso"""
+    try:
+        import aggiorna
+        r = aggiorna.esito()
+        if r.get('ok'):
+            log_line(f'aggiornamento: da SCN {r.get("da")} a {r.get("versione")}'); HUB.set_status(f'SCN was updated to {r.get("versione")}.', 'ok')
+        elif r and not r.get('vecchio'):
+            log_line(f'aggiornamento non riuscito: {r.get("errore")}')
+            HUB.set_status(f'SCN {r.get("versione")} could not be installed ({r.get("errore")}): this version keeps working. You can update by hand.', 'warn')
+        if aggiorna.pronto(): agg_dico('pronto')                 # scaricata la volta scorsa e non ancora installata
+    except Exception:
+        log_line('aggiornamento: ' + traceback.format_exc()[-600:])
+
+
+# ------------------------------------------------------------------ (5.32) SCANNER CONDIVISO (condivisione.py)
+def _cond_info():
+    """lo scanner di questo computer, come lo vedono le postazioni"""
+    c = core.CFG; be = c.get('backend', 'wia'); i = HUB.state.get('scanner_info') or {}
+    ok = be not in ('cartella', 'remoto') and HUB.health != 'scollegato'
+    return {'ok': ok, 'name': c.get('name') or HUB.scanner_name or be.upper(), 'scn': VERSION, 'bed': i.get('bed'),
+            'fogli': be in FEEDER_BE, 'resolutions': i.get('resolutions')}
+
+
+def _cond_libero():
+    # due sguardi: fra "anteprima pronta" e la vera fine del lavoro SCN sembra libero per un attimo
+    ok = lambda: HUB.ready and not HUB.busy and not HUB.worker.busy and not _QUITTING[0] and HUB.worker.jobs.empty()
+    if not ok(): return False
+    time.sleep(0.3); return ok()
+
+
+def _cond_esegui(p):
+    import condivisione
+    if core.CFG.get('backend') in ('cartella', 'remoto', None): raise condivisione.Errore('non_trovato', 'no scanner is selected on the computer that shares it')
+    if p.ric['tipo'] == 'fogli' and core.CFG.get('backend') not in FEEDER_BE: raise condivisione.Errore('no_feeder', 'the shared scanner has no document feeder that SCN can use')
+    fine, esito = threading.Event(), []
+    with HUB.lock:
+        if HUB.busy: raise condivisione.Errore('occupato', 'the scanner was just taken')
+        HUB.busy = True
+    HUB.set_busy(True)
+    HUB.worker.jobs.put(('remoto', {'p': p, 'fatto': lambda e: (esito.append(e), fine.set())}))
+    fine.wait()
+    if esito[0]: raise condivisione.Errore(*esito[0])
+
+
+def _cond_crea():
+    import condivisione
+    return condivisione.Server(_cond_info, _cond_libero, _cond_esegui, log_line, lambda: HUB.push('condiviso', cond=COND.pubblico()))
+
+
+COND = _cond_crea()
+FEEDER_BE = ('wia', 'twain64', 'wsd', 'ipp', 'escl', 'esclusb', 'ica')      # driver con l'alimentatore dei fogli
 
 
 def flush_reports():
@@ -1415,6 +1521,7 @@ def run_mark_start():
 
 
 _QUITTING = [False]
+_RIAPRI = [False]                                    # (5.32) RESTART AND UPDATE: alla fine SCN si riapre
 
 
 def quit_now(why='finestra chiusa'):
@@ -1460,6 +1567,7 @@ def quit_now(why='finestra chiusa'):
                 os.kill(pid, 9)
     except Exception: pass
     run_mark_end()
+    installa_update(_RIAPRI[0])                        # (5.32) la versione nuova, se e' pronta: con SCN chiuso
     os._exit(0)
 
 
@@ -1703,6 +1811,9 @@ class Handler(BaseHTTPRequestHandler):
             elif p == '/api/rescan': h.cmd_rescan()
             elif p == '/api/stop': h.cmd_stop()
             elif p == '/api/settings':
+                if 'aggiorna_auto' in data:                       # (5.32) la versione nuova si installa da sola
+                    h.state['aggiorna_auto'] = data['aggiorna_auto'] in (True, 'on')
+                    if h.state['aggiorna_auto'] and AGG['fase'] in ('', 'errore'): threading.Thread(target=check_update, daemon=True).start()
                 if 'aggiorna' in data: h.state['aggiorna'] = data['aggiorna'] in (True, 'on')     # (5.29) controllo delle versioni nuove
                 before = (h.state.get('tipo'), h.state.get('formato_35'), h.state.get('formato_120')); prof0 = h.state.get('profilo')
                 sup0 = h.state.get('supporto')
@@ -1883,6 +1994,40 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as e:
                     log_line(f'pannello R {nm}: ' + traceback.format_exc()[-400:])
                     return self._send(200, {'ok': False, 'error': str(e)})
+            elif p == '/api/update_now':                          # (5.32) RESTART AND UPDATE
+                import aggiorna
+                if h.busy: return self._send(200, {'ok': False, 'error': 'busy'})
+                if not aggiorna.pronto(): return self._send(200, {'ok': False, 'error': 'not ready'})
+                _RIAPRI[0] = True; self._send(200, {'ok': True})
+                threading.Thread(target=quit_now, args=('aggiornamento',), daemon=True).start(); return
+            elif p == '/api/condivisione':                        # (5.32) scanner condiviso: accendi, codice, abbina, togli
+                import condivisione
+                a_ = data.get('azione')
+                try:
+                    if a_ == 'attiva':
+                        on = bool(data.get('on')); condivisione.modifica(lambda c: c.update(attivo=on))
+                        COND.avvia() if on else COND.ferma()
+                    elif a_ == 'codice':
+                        if not COND.srv: return self._send(200, {'ok': False, 'error': COND.errore or 'turn on sharing first'})
+                        COND.crea_codice()
+                    elif a_ == 'togli': COND.togli(str(data.get('id')))
+                    elif a_ == 'cerca':
+                        io_ = condivisione.server_id()
+                        return self._send(200, {'ok': True, 'trovati': [v for v in condivisione.cerca() if v['id'] != io_]})
+                    elif a_ == 'abbina':
+                        sid = condivisione.abbina(data.get('indirizzo'), data.get('codice'))
+                        try: condivisione.Remoto(sid, ricorda=True).stato()       # il nome dello scanner, per l'elenco
+                        except Exception as e: log_line(f'condivisione: {e}')
+                        return self._send(200, {'ok': True, 'cond': COND.pubblico(), 'scanner': {'backend': 'remoto', 'id': sid, 'name': condivisione.nome_remoto(sid)}})
+                    elif a_ == 'dimentica':
+                        if h.busy: return self._send(200, {'ok': False, 'error': 'busy'})
+                        condivisione.dimentica(str(data.get('id')))
+                    elif a_ != 'stato': return self._send(400, {'error': 'bad action'})
+                except condivisione.Rifiutato:
+                    return self._send(200, {'ok': False, 'error': 'the other computer did not accept the code: it is wrong, already used or expired. Make a new one there.'})
+                except (OSError, ValueError, RuntimeError) as e:
+                    return self._send(200, {'ok': False, 'error': ('no SCN that shares a scanner answers there: check that sharing is on, and the firewall of that computer. ' if isinstance(e, OSError) else '') + str(e)})
+                return self._send(200, {'ok': True, 'cond': COND.pubblico()})
             elif p == '/api/update':                              # (5.29) DOWNLOAD dall'avviso: lo zip nel browser
                 u_ = UPDATE.get('page' if data.get('what') == 'page' else 'url', '')
                 if u_.startswith('https://'): webbrowser.open(u_)
@@ -1983,7 +2128,7 @@ class Handler(BaseHTTPRequestHandler):
             elif p == '/api/scanner':
                 if h.busy: return self._send(409, {'error': 'busy'})
                 be = data.get('backend', 'wia')
-                if be not in ('wia', 'twain', 'twain64', 'cartella', 'escl', 'sane', 'wsd', 'ipp', 'esclusb', 'ica'): return self._send(400, {'error': 'invalid scanner type'})
+                if be not in ('wia', 'twain', 'twain64', 'cartella', 'escl', 'sane', 'wsd', 'ipp', 'esclusb', 'ica', 'remoto'): return self._send(400, {'error': 'invalid scanner type'})
                 sc = {'backend': be, 'id': data.get('id') or None, 'name': data.get('name') or ''}
                 if be == 'escl':                              # indirizzo scritto a mano: controllo che risponda
                     import escl
@@ -2013,6 +2158,7 @@ class Handler(BaseHTTPRequestHandler):
                        'ipp': f'Network scanner (IPP Scan): {sc["name"]}. Press SCAN ALL.',
                        'esclusb': f'USB scanner (eSCL): {sc["name"]}. Press SCAN ALL.',
                        'ica': f'Scanner: {sc["name"]}. Press SCAN ALL.',
+                       'remoto': f'Shared scanner: {sc["name"]}. Put the photos on that scanner and press SCAN ALL.',
                        'escl': f'Network scanner (AirScan / eSCL, no driver): {sc["name"]}. Press SCAN ALL.',
                        'sane': f'Universal driver (SANE): {sc["name"]}. Press SCAN ALL (prints) or choose FILM for the film unit.',
                        'cartella': f'Folder mode: scan the whole glass with ANY program and save it in {LY.display_path("inbox")}. '   # (5.03)
@@ -2135,7 +2281,7 @@ class Handler(BaseHTTPRequestHandler):
                 if h.busy: return self._send(200, {'ok': False, 'error': 'busy'})
                 src_ = 'glass' if data.get('source') == 'glass' else 'feeder'
                 be_ = (h.state.get('scanner') or {}).get('backend', 'wia')
-                if src_ == 'feeder' and be_ not in ('wia', 'twain64', 'wsd', 'ipp', 'escl', 'esclusb', 'ica'):   # (5.31) anche eSCL di rete
+                if src_ == 'feeder' and be_ not in FEEDER_BE + ('remoto',):   # (5.31) anche eSCL di rete
                     h.set_status("The document feeder works with the WIA or the 64-bit TWAIN driver: choose one in SCANNER, or scan the pages FROM THE GLASS.", 'warn')
                     return self._send(200, {'ok': False, 'error': 'not wia'})
                 if src_ == 'glass' and be_ == 'cartella':
@@ -2343,6 +2489,8 @@ def list_devices(twain=False):
             log_line('elenco scanner: risposta inattesa: ' + repr((r.stdout or '')[-300:]) + ' ' + repr((r.stderr or '')[-300:]))
             devs = []
         devs = [d for d in devs if isinstance(d, dict) and d.get('backend')]
+        import condivisione
+        devs += condivisione.elenco()                    # (5.32) gli scanner condivisi gia' abbinati
         # (5.03) le note della ricerca (un errore del gestore TWAIN, per esempio) prima sparivano: ora nel registro e, se
         # si e' chiesto TWAIN e non ne e' uscito nessuno, anche nella finestra SCANNER
         notes = [ln[9:].strip() for ln in (r.stderr or '').splitlines() if ln.startswith('SCN-NOTE ')]
@@ -2599,6 +2747,8 @@ def first_run_tuning():
 
 
 if __name__ == '__main__':
+    import aggiorna
+    if aggiorna.in_corso(): log_line('SCN si sta aggiornando: si riapre da solo appena finito'); sys.exit(0)      # (5.32)
     stale = False
     T_IMPORT = time.time() - T_START
     _probe = probe_ports()
@@ -2671,6 +2821,8 @@ if __name__ == '__main__':
     threading.Thread(target=pump, daemon=True).start()
     threading.Thread(target=watchdog, daemon=True).start()
     run_mark_start()
+    import condivisione                                  # (5.32) lo scanner di qui per gli altri SCN, se e' acceso
+    if condivisione.leggi()['attivo']: threading.Thread(target=COND.avvia, daemon=True).start()
     threading.Thread(target=lambda: (time.sleep(20), flush_reports()), daemon=True).start()   # (4.31) report rimasti in coda
     threading.Thread(target=lambda: (time.sleep(8), check_update()), daemon=True).start()     # (5.29) c'e' una versione nuova?
     threading.Thread(target=first_run_tuning, daemon=True).start()
@@ -2684,6 +2836,7 @@ if __name__ == '__main__':
     threading.Thread(target=sane_startup, daemon=True).start()
     HUB.ready = True
     if HUB.status.startswith('Starting'): HUB.set_status('Ready.', 'ok')
+    esito_update()                                       # (5.32)
     log_line(f'SCN {VERSION} avviato sulla porta {port} in {time.time() - T_START:.1f} s')
     if '--no-window' not in sys.argv:
         open_window(port)

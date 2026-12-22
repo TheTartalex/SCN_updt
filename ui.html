@@ -350,6 +350,8 @@ svg.ov{position:absolute;inset:0;width:100%;height:100%}
 .card .label .rb button:active{box-shadow:inset 0 2px 0 rgba(0,0,0,.35)!important;transform:none}
 .card .label .rb button.ai{color:var(--ink)}
 .mbox.dbox{width:min(760px,94vw);height:auto;max-height:90vh}
+/* (5.32) la finestra SCANNER e' piu' alta di molti schermi: scorre il centro, titolo e tasti restano fermi */
+#devm .dbox{grid-template-rows:auto minmax(0,1fr) auto auto}#devm .dbox>div:nth-child(2){overflow-y:auto;overscroll-behavior:contain}
 /*PRIV*/
 /* (4.10) lettori OCR come piastrelle con le bandiere delle lingue */
 .sw.ocrg{display:grid;grid-template-columns:repeat(3,1fr);margin:4px 0 14px}
@@ -833,6 +835,8 @@ main>section{border-right:2px solid #000;box-shadow:inset -1px 0 0 rgba(255,255,
 .dcrow .sw{min-width:220px}
 .dcb{flex:1;border:2px solid #000;background:var(--cap);box-shadow:var(--hi),0 4px 0 #000;font:700 10px var(--mono);letter-spacing:.1em;padding:9px 10px;cursor:pointer}
 .dcb .ic{width:11px;height:11px;margin-right:7px;vertical-align:-1px}.dcb.done{background:var(--ink);color:var(--white)}
+.cndin{flex:1;min-width:0;font:600 12px var(--mono);padding:9px 10px;border:2px solid #000;border-right:0;background:#e8e6df;color:#111;letter-spacing:.02em}
+.dcrow[hidden]{display:none}
 .dcb:active{transform:translateY(3px);box-shadow:var(--hi),0 1px 0 #000}
 #calRst{flex:0 0 auto}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.glass.busy .lamp{transform:translateY(var(--y0))}}
@@ -2289,7 +2293,24 @@ header .tabs button{height:auto!important;align-self:stretch!important;display:f
         <div class="dcrow"><span class="dcl">new versions of SCN</span>
           <div class="sw row" id="swUpd" data-k="aggiorna" data-up="on" data-down="off" title="CHECK: when SCN starts it asks GitHub once which is the latest version of SCN, and tells you if there is a newer one. Nothing about you or your photos is sent. OFF: SCN never asks.">
             <div class="opt" data-v="on"><i></i>check</div><div class="opt" data-v="off"><i></i>off</div></div></div>
-        <div class="dnote" style="padding:6px 0 14px">SCN only shows the notice: nothing is installed by itself. DOWNLOAD gets the new zip in your browser; your archive is not touched.</div>
+        <div class="dcrow"><span class="dcl">install new versions</span>
+          <div class="sw row" id="swUpdAuto" data-k="aggiorna_auto" data-up="on" data-down="off" title="BY ITSELF: SCN downloads the new version in the background, checks it and installs it when you close SCN, never during a scan. If something goes wrong the version you have now stays. BY HAND: SCN only shows the notice.">
+            <div class="opt" data-v="on"><i></i>by itself</div><div class="opt" data-v="off"><i></i>by hand</div></div></div>
+        <div class="dcrow" id="aggRow" hidden><span class="dcv" id="aggTxt" style="text-transform:none"></span><button class="dcb" id="aggNow" style="flex:none" hidden>RESTART AND UPDATE</button></div>
+        <div class="dnote" id="aggNote" style="padding:6px 0 14px">BY HAND: SCN only shows the notice and DOWNLOAD gets the new zip in your browser. BY ITSELF: the new version is downloaded, checked and installed when you close SCN. Your archive is not touched.</div>
+        <div class="sublab">shared scanner</div>
+        <div class="dcrow"><span class="dcl">this scanner, for other SCN</span><button class="dcb" id="cndOn" style="flex:none;min-width:220px" title="Lets the SCN copies you pair on your network scan with the scanner of this computer, one at a time. Nobody else can: each one needs a code from here, and everything is encrypted.">SHARE THIS SCANNER</button></div>
+        <div id="cndSrv" hidden>
+          <div class="dcrow"><span class="dcl">address of this computer</span><span class="dcv notr" id="cndIp" style="user-select:text"></span></div>
+          <div class="dcrow"><span class="dcv notr" id="cndCode" style="font-size:19px;letter-spacing:.06em;user-select:text"></span><button class="dcb" id="cndNew" style="flex:none;min-width:220px" title="A code for one computer, valid for 10 minutes. Type it on the other computer: SCANNER, shared scanner, PAIR.">NEW PAIRING CODE</button></div>
+          <div id="cndCli"></div>
+        </div>
+        <div class="dnote" id="cndNote" style="padding:6px 0 10px">The scanner stays plugged in here: the paired computers take turns using it from their own SCN. SCN must be open on this computer.</div>
+        <div class="dcrow"><span class="dcl">scanner of another computer</span><button class="dcb" id="cndFind" style="flex:none;min-width:220px" title="Looks on your network for SCN copies that share their scanner">FIND</button></div>
+        <div id="cndFound"></div>
+        <div class="dcrow" style="gap:0"><input id="cndAddr" class="cndin" placeholder="address, e.g. 192.168.1.20" spellcheck="false" autocomplete="off"><input id="cndCod" class="cndin" placeholder="code, e.g. AB12-CD34-EF56" spellcheck="false" autocomplete="off"><button class="dcb" id="cndPair" style="flex:none;min-width:90px">PAIR</button></div>
+        <div id="cndMine"></div>
+        <div class="dnote" id="cndMsg" role="status" style="padding:6px 0 14px">Once paired it is in the list above, like any other scanner. The code is needed only the first time.</div>
         <div class="sublab">colour</div>
         <div class="dcrow"><span class="dcl">file colour space</span>
           <div class="sw row" id="swSpace" style="--c:var(--orange)" data-k="spazio" data-up="srgb" data-down="adobe" title="sRGB: for screens, web and phones (choose this if unsure) · ADOBE RGB: a wider range of colours, for printing and photo editing. The colour profile is saved inside every file">
@@ -2508,9 +2529,52 @@ function showUpdate(u){ if(!u||!u.version||S.updSeen===u.version) return; S.upd=
   $('#updBar').hidden=false }
 function hideUpdate(){ $('#updBar').hidden=true; if(S.upd) S.updSeen=S.upd.version }
 document.addEventListener('click', e=>{
-  if(e.target.closest('#updGo')){ fetch('/api/update',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).catch(()=>{}); toast('DOWNLOAD STARTED IN YOUR BROWSER'); hideUpdate() }
+  if(e.target.closest('#updGo') && S.agg && S.agg.fase==='pronto') aggNow();
+  else if(e.target.closest('#updGo')){ fetch('/api/update',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).catch(()=>{}); toast('DOWNLOAD STARTED IN YOUR BROWSER'); hideUpdate() }
   else if(e.target.closest('#updPage')) fetch('/api/update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({what:'page'})}).catch(()=>{});
   else if(e.target.closest('#updNo')) hideUpdate();
+});
+/* (5.32) INSTALLAZIONE DA SOLA: a che punto e'; a versione pronta l'avviso offre di riavviare subito */
+function paintAgg(){ const a=S.agg||{}, on=S.settings&&S.settings.aggiorna_auto==='on', t=$('#aggTxt'); if(!t) return;
+  let x='';
+  if(on && a.perche) x=a.perche;
+  else if(a.fase==='scarico' && a.perc!=null) x='Downloading the new version: '+a.perc+'%';
+  else if(a.fase==='pronto') x='The new version is ready: it installs when you close SCN.';
+  else if(a.fase==='errore') x='The new version could not be prepared: '+(a.testo||'')+'.';
+  t.textContent=x; $('#aggRow').hidden=!x; $('#aggNow').hidden = a.fase!=='pronto';
+  const s=$('#updBar span'); if(s){ s.dataset.t0=s.dataset.t0||s.textContent; s.textContent = a.fase==='pronto' ? 'It is downloaded and checked: it installs when you close SCN, or right now. Your archive is not touched.' : s.dataset.t0 }
+  $('#updGo').textContent = a.fase==='pronto' ? 'restart and update' : 'download' }
+async function aggNow(){ const r=await (await fetch('/api/update_now',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).json().catch(()=>({}));
+  if(r.ok) setMsg('SCN closes, updates itself and opens again: it takes up to a minute.');
+  else setMsg(r.error==='busy' ? 'Wait for the current job to finish.' : 'The new version is not ready yet.','warn'); hideUpdate(); closeDevs() }
+/* (5.32) SCANNER CONDIVISO: qui il computer con lo scanner (codice, postazioni) e la postazione che lo usa */
+function condMsg(t, bad){ const e=$('#cndMsg'); e.textContent=t; e.style.color=bad?'var(--red)':'' }
+async function condApi(b){
+  try{ const r=await (await fetch('/api/condivisione',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)})).json();
+    if(r.cond){ S.cond=r.cond; paintCond() } if(!r.ok) condMsg(r.error==='busy'?'Wait for the current job to finish.':(r.error||'something went wrong'), true); return r }
+  catch(e){ toast('NO ANSWER FROM THE APP'); return {} } }
+function condRow(box, name, info, btn, fn){ const d=document.createElement('div'); d.className='dcrow';
+  d.innerHTML='<span class="dcv notr" style="text-transform:none"></span><button class="dcb" style="flex:none;min-width:90px"></button>';
+  d.firstChild.textContent=name+(info?' · '+info:''); d.lastChild.textContent=btn; d.lastChild.onclick=fn; box.appendChild(d) }
+let condT=0;
+function paintCond(){ const c=S.cond; if(!c||!$('#cndOn')) return;
+  $('#cndOn').textContent = c.acceso ? 'STOP SHARING' : 'SHARE THIS SCANNER'; $('#cndOn').classList.toggle('done', !!c.acceso); $('#cndOn').disabled=!c.disponibile;
+  $('#cndSrv').hidden=!c.acceso; $('#cndIp').textContent=(c.indirizzi||[]).join(' · ')||c.nome; $('#cndCode').textContent=c.codice||'';
+  if(c.errore) condMsg(c.errore, true);
+  const l=$('#cndCli'); l.innerHTML=''; (c.postazioni||[]).forEach(p=>condRow(l, p.nome, p.ip+' · '+p.da, 'REMOVE', ()=>condApi({azione:'togli',id:p.id})));
+  const m=$('#cndMine'); m.innerHTML=''; (c.server||[]).forEach(p=>condRow(m, p.nome, (p.scanner?p.scanner+' · ':'')+p.indirizzo, 'FORGET', async()=>{ await condApi({azione:'dimentica',id:p.id}); loadDevs(false) }));
+  clearTimeout(condT); if(c.codice) condT=setTimeout(()=>condApi({azione:'stato'}), Math.max(1,c.codice_s)*1000+500) }
+document.addEventListener('click', async e=>{
+  const t=e.target.closest('#aggNow,#cndOn,#cndNew,#cndFind,#cndPair'); if(!t) return; click(1500,.02);
+  if(t.id==='aggNow') return aggNow();
+  if(t.id==='cndOn') return condApi({azione:'attiva', on:!(S.cond&&S.cond.acceso)});
+  if(t.id==='cndNew') return condApi({azione:'codice'});
+  if(t.id==='cndFind'){ condMsg('Looking on your network…'); const r=await condApi({azione:'cerca'}), b=$('#cndFound'); b.innerHTML='';
+    (r.trovati||[]).forEach(v=>condRow(b, v.nome, v.indirizzo, 'CHOOSE', ()=>{ $('#cndAddr').value=v.indirizzo; $('#cndCod').focus(); condMsg('On that computer: SCANNER, shared scanner, NEW PAIRING CODE. Type the code here.') }));
+    if(r.ok) condMsg(r.trovati.length ? 'Choose the computer with the scanner.' : 'No SCN is sharing a scanner on this network. Turn on sharing on the other computer, or type its address.'); return }
+  t.disabled=true; condMsg('Pairing…');
+  const r=await condApi({azione:'abbina', indirizzo:$('#cndAddr').value, codice:$('#cndCod').value}); t.disabled=false;
+  if(r.ok){ $('#cndCod').value=''; condMsg('Paired. Choose it in the list above to use it.'); loadDevs(false) }
 });
 function toast(t){ const el=$('#toast'); el.textContent=t; el.classList.add('on'); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('on'),2600) }
 function connect(){
@@ -2526,13 +2590,15 @@ function handle(m){
     case 'snapshot':
       if(m.layout) setLayout(m.layout);                                    // (5.03) i nomi dell'archivio, prima di disegnare
       Object.assign(S,{busy:m.busy,health:m.health,scanner:m.scanner,t0:m.t0,progress:m.progress,reviewed:m.reviewed,settings:m.settings,results:m.results||[],counter:m.counter,pending:m.pending_fronts});
-      $('#ver').textContent = m.version; if(m.update) showUpdate(m.update);
+      $('#ver').textContent = m.version; S.agg=m.agg; S.cond=m.cond; paintAgg(); paintCond(); if(m.update) showUpdate(m.update);
       S.boxes = m.boxes||[]; if(m.preview_size) S.size = m.preview_size; S.film=!!m.film_preview; S.hasRaw=!!m.has_raw; S.geo=m.film_geo||[]; S.fkind=m.fkind||null;
       if(m.device){ S.device=m.device; paintDevice() }
       if(m.first_run && !$('#devm').classList.contains('on')) openDevs('first');
       if(m.preview) loadPreview(m.preview);
       setMsg(m.status, m.status_kind); paintSettings(); paintBoxes(); paintBusy(); paintResults(); if(m.backs!=null) S.backs=m.backs; setCounter(m.counter,false);
       break;
+    case 'agg': S.agg=m.agg; paintAgg(); break;                             // (5.32) installazione da sola
+    case 'condiviso': S.cond=m.cond; paintCond(); break;                    // (5.32) una postazione si e' appena abbinata
     case 'update': showUpdate(m); break;                                 // (5.29) versione nuova su GitHub
     case 'status': S.msgBase=m.text; S.frac=null; setMsg(m.text, m.status_kind); break;
     case 'frac': S.frac=m; paintProgress(); paintFrac(); break;
@@ -2716,8 +2782,9 @@ function paintDevs(r, note, found, fresh){
   const box=$('#devs'); box.innerHTML=''; const tok=++devPaint;
   r = r && Array.isArray(r.devices) ? r : {devices:[DEV_FOLDER]};
   const cur=r.current||{};
-  const label={wia:'WIA',twain:'TWAIN',twain64:'TWAIN 64',cartella:'FOLDER',escl:'NETWORK',sane:'UNIVERSAL',wsd:'NET WSD',ipp:'NET IPP',esclusb:'USB ESCL',ica:'MAC'};
-  const desc={escl:'network scanner, no driver (AirScan / eSCL / Mopria) · glass size and resolutions read from the scanner',
+  const label={remoto:'SHARED',wia:'WIA',twain:'TWAIN',twain64:'TWAIN 64',cartella:'FOLDER',escl:'NETWORK',sane:'UNIVERSAL',wsd:'NET WSD',ipp:'NET IPP',esclusb:'USB ESCL',ica:'MAC'};
+  const desc={remoto:'scanner of another computer, through its SCN · put the photos on that scanner',
+              escl:'network scanner, no driver (AirScan / eSCL / Mopria) · glass size and resolutions read from the scanner',
               wia:'Windows driver · glass size and resolutions read from the scanner',twain:'maker\'s TWAIN driver · no pop-up windows, driven by SCN',
               twain64:'maker\'s 64-bit TWAIN driver · flatbed and document feeder · new, not yet tried on a real scanner',
               wsd:'network scanner, no driver needed (WSD-Scan) · flatbed and document feeder · new, not yet tried on a real scanner',
@@ -3389,6 +3456,7 @@ function paintSettings(){
     const v= sw.dataset.k==='medium'? medium() : (sw.id==='swCut' && noCut)? 'off' : String(S.settings[sw.dataset.k]);
     sw.querySelectorAll('.opt').forEach(l=>l.classList.toggle('act', l.dataset.v===v));
   });
+  paintAgg();
   buildSteps(); setDpi(curDpi());
   $('#prRow').classList.toggle('hide', isFilm());
   const au=$('#swMed .opt[data-v="auto"]');

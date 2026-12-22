@@ -934,6 +934,9 @@ def open_scanner(backend='wia', device_id=None, log=print):
         except RuntimeError as e:
             if 'Invalid argument' in str(e) or 'not found' in str(e).lower(): raise ScannerMissing(str(e))
             raise
+    if backend == 'remoto':                              # (5.32) lo scanner condiviso da un altro SCN della rete
+        import condivisione
+        return condivisione.ScannerRemoto(device_id, log=log)
     if backend == 'escl':
         import escl
         try:

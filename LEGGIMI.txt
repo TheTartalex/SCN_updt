@@ -11,6 +11,23 @@ PRIMA VOLTA (pacchetto autonomo per Windows 10/11 a 64 bit)
   Problemi? In SCN: LOG > "report a problem" e manda lo zip che crea. Se SCN non si apre: DIAGNOSI.bat.
   Mac e Linux, e come fare il beta test: BETA.txt.
 
+NOVITA' 5.32 · AGGIORNAMENTO DA SOLO E SCANNER CONDIVISO
+  - AGGIORNAMENTO DA SOLO: in SCANNER > updates si puo' scegliere BY ITSELF (all'inizio e' BY HAND, come prima). SCN
+    scarica la versione nuova in sottofondo, ne controlla l'impronta SHA-256 e la installa quando si chiude, o subito con
+    RESTART AND UPDATE; mai durante una scansione. Se la versione nuova non si carica torna quella di prima e SCN lo dice.
+    Archivio e impostazioni non si toccano. Senza impronta nella Release non installa: resta il download a mano.
+  - SCANNER CONDIVISO: uno scanner collegato a un computer solo si usa da altri SCN della stessa rete (Windows, Mac,
+    Linux, anche mescolati). Sul computer con lo scanner: SCANNER > shared scanner > SHARE THIS SCANNER, poi NEW PAIRING
+    CODE. Sull'altro: FIND (o l'indirizzo), il codice, PAIR; poi lo scanner e' nell'elenco come tutti. Vetro, fogli e
+    stampe a 48 bit; si usa uno per volta e gli altri aspettano in fila. Il codice vale 10 minuti e per un computer solo;
+    dopo, ogni computer ha una chiave sua, che si toglie con REMOVE, e tutto passa cifrato. La pellicola si scansiona
+    ancora solo dal computer con lo scanner. Windows puo' chiedere di far passare SCN nel firewall: reti private, si'.
+  - INSIEME A LAN USB E USB/IP: se LAN USB condivide lo stesso scanner, SCN glielo chiede prima di scansionare, aspetta il
+    suo turno e lo restituisce alla fine (prima poteva crederlo bloccato e riavviare il servizio scanner di Windows a meta'
+    della scansione di un altro). Uno scanner in prestito via USB/IP non e' piu' "non trovato": SCN dice a chi e'. Gli
+    scanner che LAN USB offre come scanner di rete compaiono da soli nell'elenco, con scritto LAN USB.
+  - Provato su Linux con scanner simulati e con LAN USB 0.4.2; da confermare su Windows, su Mac e con scanner veri.
+
 NOVITA' 5.31 · LE CORREZIONI DELLA PRIMA SEGNALAZIONE
   - PELLICOLA CON PIU' DI UN EPSON (primo report di un utente: V850 Pro + stampante Epson): SCN apriva il primo driver
     Epson dell'elenco, che poteva essere quello della stampante, e la scansione non partiva. Adesso apre il driver dello

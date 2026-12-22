@@ -18,7 +18,7 @@ def main():
         dpi, color, prefix = int(sys.argv[2]), sys.argv[3] == '1', sys.argv[4]
         backend = sys.argv[5] or 'wia'; dev = sys.argv[6] or None
         duplex = sys.argv[7] == '1'; mx = int(sys.argv[8] or 0) or None
-        if backend not in ('wia', 'twain64', 'wsd', 'ipp', 'escl', 'esclusb', 'ica'):     # (5.31) anche eSCL di rete
+        if backend not in ('wia', 'twain64', 'wsd', 'ipp', 'escl', 'esclusb', 'ica', 'remoto'):     # (5.31) anche eSCL di rete
             raise scanners.ScannerNeedsUser('no_feeder', 'The document feeder works with the WIA or the 64-bit TWAIN driver: choose one in SCANNER.')
         sc = scanners.open_scanner(backend, dev, log=lambda m: print(m, flush=True))
         info = sc.scan_feeder(dpi, prefix, color=color, duplex=duplex, max_pages=mx)
