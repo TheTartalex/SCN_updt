@@ -30,7 +30,16 @@ const ports = (q.get('ports') || '8765-8774').split('-').map(Number);
 const want = q.get('v') || '';
 document.getElementById('ver').textContent = 'v' + want;
 const t0 = Date.now(); let dots = 0;
-const phases = ['loading engine', 'waking the scanner driver', 'reading the archive', 'almost there'];
+// (5.32) le poche scritte di questa schermata nella lingua di SCN (i dizionari non sono ancora raggiungibili)
+const TX = {
+  it: ['scanner per pellicola e foto · avvio', 'carico il motore', 'sveglio il driver dello scanner', "leggo l'archivio", 'ci siamo quasi', 'PRONTO', "Ci mette più del solito. Il primo avvio dopo un aggiornamento può durare un minuto: Windows controlla una volta tutti i file nuovi. Se dopo due minuti non succede niente, avvia DIAGNOSI.bat e guarda log.txt.", 'Il motore non è partito. Avvia DIAGNOSI.bat e manda diagnosi.txt.'],
+  fr: ['scanner de films et photos · démarrage', 'chargement du moteur', 'réveil du pilote du scanner', 'lecture des archives', 'presque prêt', 'PRÊT', "C'est plus long que d'habitude. Le premier démarrage après une mise à jour peut durer une minute : Windows vérifie une fois tous les nouveaux fichiers. Si rien ne se passe après deux minutes, lancez DIAGNOSI.bat et regardez log.txt.", "Le moteur n'a pas démarré. Lancez DIAGNOSI.bat et envoyez diagnosi.txt."],
+  es: ['escáner de película y fotos · inicio', 'cargando el motor', 'despertando el controlador del escáner', 'leyendo el archivo', 'ya casi está', 'LISTO', 'Tarda más de lo normal. El primer inicio tras una actualización puede durar un minuto: Windows comprueba una vez todos los archivos nuevos. Si no pasa nada en dos minutos, ejecuta DIAGNOSI.bat y mira log.txt.', 'El motor no se ha iniciado. Ejecuta DIAGNOSI.bat y envía diagnosi.txt.'],
+  de: ['Film- und Fotoscanner · Start', 'Programm wird geladen', 'Scannertreiber wird geweckt', 'Archiv wird gelesen', 'gleich fertig', 'BEREIT', 'Es dauert länger als sonst. Der erste Start nach einem Update kann eine Minute dauern: Windows prüft einmal alle neuen Dateien. Wenn nach zwei Minuten nichts passiert, starten Sie DIAGNOSI.bat und sehen Sie in log.txt nach.', 'Das Programm ist nicht gestartet. Starten Sie DIAGNOSI.bat und senden Sie diagnosi.txt.']
+}[q.get('l')];
+const phases = TX ? TX.slice(1, 5) : ['loading engine', 'waking the scanner driver', 'reading the archive', 'almost there'];
+if(TX){ document.documentElement.lang = q.get('l'); document.querySelector('.s').textContent = TX[0]; document.getElementById('t').firstChild.textContent = TX[1].toUpperCase() + ' ';
+  document.getElementById('slow').textContent = TX[6]; document.getElementById('dead').textContent = TX[7]; }
 async function ping(p){
   try{
     const r = await fetch(`http://127.0.0.1:${p}/api/ping`, {cache:'no-store'});
@@ -51,7 +60,7 @@ async function tick(){
     const ok = await ping(p);
     if(ok){                                   // (4.16) almeno 1,6 s di schermata: un lampo non si legge
       const wait = Math.max(0, 1600 - (Date.now() - t0));
-      document.getElementById('t').firstChild.textContent = 'READY ';
+      document.getElementById('t').firstChild.textContent = (TX ? TX[5] : 'READY') + ' ';
       setTimeout(()=>location.replace(`http://127.0.0.1:${ok}/`), wait); return; }
   }
   setTimeout(tick, 400);

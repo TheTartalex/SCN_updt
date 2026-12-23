@@ -17,7 +17,7 @@ FIRST START
     3. The first start puts a shortcut called SCN on your desktop.
     Python and the components are already inside the folder: nothing to install.
 
-  macOS 14 or newer (Apple Silicon and Intel)
+  macOS 13.4 or newer (Apple Silicon and Intel)
     1. Double-click the zip: you get a folder with "Install SCN", a short video that shows every step and a
        README. Double-click "Install SCN".
     2. macOS stops it (SCN is not notarized by Apple yet): press Done, then System Settings > Privacy and
@@ -46,6 +46,9 @@ BASIC USE
   5. Documents: switch the top tab to DOCUMENTS, scan the pages (glass or feeder), then MAKE PDF.
   6. Not happy with a cut? Press CUT LAB on the photo's card and adjust it by hand. The LEVEL tool
      straightens a photo: draw a line along something that should be horizontal or vertical.
+  7. To name a photo, click the name on its card and type. The copy with the new name is in cut\named.
+  8. Polaroid, Instax, peel-apart and other instant photos: turn on INSTANT in CUT and leave a little space
+     between them.
   Other scanner programs: save their scans into the inbox folder (SCANS\inbox; in an archive made with an
   earlier version: SCANSIONI\arrivo) and SCN cuts them.
   PEOPLE (top bar) groups the faces found in your finished photos so you can sort by person: it runs on
@@ -87,7 +90,7 @@ LANGUAGES
 
 CHOOSING THE ARCHIVE FOLDER
 
-  SCANNER window > archive > CHOOSE FOLDER. SCN makes its SCANS folder inside the folder you choose
+  FOLDER (the small triangle) > settings > archive > CHOOSE FOLDER. SCN makes its SCANS folder inside the folder you choose
   (unless it is already called SCANS, or it already holds an archive SCANSIONI made with an earlier
   version: then SCN uses that one, with its old names). It applies from the next start: close SCN and
   open it again. STANDARD goes back to the default place. Photos already scanned stay in the old folder:
@@ -101,8 +104,9 @@ INTERNET
   Your photos, scans, faces and text are never uploaded: everything is processed on your computer. SCN
   works offline. It goes online only in these cases (it sends no statistics):
   - New versions: when SCN starts it asks GitHub (api.github.com) once which is the latest release of SCN
-    and shows a notice if there is a newer one. Nothing about you or your photos is sent; DOWNLOAD only opens
-    the zip in your browser, nothing installs by itself. Turn it off in the SCANNER window > updates > OFF.
+    and shows a notice if there is a newer one. Nothing about you or your photos is sent; press UPDATE and
+    SCN downloads it from GitHub, checks it (SHA-256) and installs it. Nothing installs by itself unless you
+    turn on SETTINGS > updates > install by itself when SCN closes. To stop the check: SETTINGS > updates > OFF.
   - Linux, and Mac if you run SCN.sh by hand, first start: Python 3.13 from github.com/astral-sh
     (python-build-standalone, about 25 MB) when no suitable Python is installed, and the packages numpy,
     opencv-python-headless, Pillow and onnxruntime from PyPI (plus optional pyusb and rawpy; on Mac also
@@ -121,6 +125,10 @@ INTERNET
   - READING, only if you choose an optional reader (ITA-OCR, olmOCR, Qwen3.5 9B, German HW, PaddleOCR-VL):
     llama.cpp from github.com (ggml-org) and the reader's model from huggingface.co, from about 1 GB to
     7 GB, the first time you choose it.
+  - Clean with AI (noise): the SCUNet model (77 MB, huggingface.co), only when you press DOWNLOAD THE MODEL.
+  - Shared scanner (SCANNER window): off until you turn it on. Then SCN answers on ports 8790 and 8791 of your
+    local network, encrypted, and only to the computers you paired with a code. FIND asks the local network
+    once, when you press it.
   - REPORT: see PROBLEMS below.
   Programs and models are downloaded at fixed versions and checked (size and SHA-256): an interrupted or
   different file is discarded, never used.
@@ -153,8 +161,7 @@ PROBLEMS
     configured, the report is sent over the internet to it; if not, it is saved as SCN_report_<date>.zip
     next to the archive folder (SCANS, or SCANSIONI) and you send it by hand to the person who gave you SCN.
   - Windows, if SCN does not open: open the folder "programma", double-click DIAGNOSI.bat and send the file
-    diagnosi.txt it creates. CHIUDI_SCN.bat closes every running copy of SCN (if the scanner is stuck,
-    then switch the scanner off and on).
+    diagnosi.txt it creates.
   - macOS: send install.log, avvio.log and log.txt from the SCN folder in your home folder.
   - Linux: send log.txt (in "programma").
 

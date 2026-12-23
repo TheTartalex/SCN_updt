@@ -25,6 +25,22 @@ Thank you to the people whose work SCN stands on:
     (Apache License 2.0), used for the READ icon.
   - pytwain (GPL version 2), used only by the separate TWAIN helper program.
 
+Special thanks to TheTartalex (https://github.com/TheTartalex)
+  His proposal (pull request #1, December 2026, GPL version 3) is behind much of SCN 5.32. These parts come from it,
+  reviewed, corrected and adapted by Critical Hit Club:
+  - new tools of the before / after panel (esperto.py): levels, curves, droppers, noise, sharpness, red eyes, printing
+    dots, paper and ink, film balance;
+  - update from inside SCN (aggiorna.py), shared scanner (condivisione.py), LAN USB (vicini.py), copies with your own
+    names and folders (copie.py), AI models window (modelli.py), Windows values before SCN (originali.py);
+  - SETTINGS and FOLDER windows, single-channel black and white, 16-bit export, prints over 1200 dpi, film frames
+    retouched again from the 16-bit scan, ARM computers;
+  - SCN.command that runs SCN.sh, and the checks for Rosetta and for 32-bit Linux.
+
+Thanks to sickn33 (https://github.com/sickn33)
+  Found and reported, with proposed fixes (pull requests #2, #3 and #4, December 2026), three faults in reading files
+  with several pages: originals with the same name overwritten, the dpi of each TIFF page, PDFs with an indirect /Length.
+  The fixes in SCN 5.32 follow those proposals, rewritten by Critical Hit Club.
+
 Film: roll colour and infrared dust cleaning
   Ideas and thresholds from filmscan by TheTartalex, https://github.com/TheTartalex/gretag_masterflex
   (software for the Kodak/Gretag Masterflex minilab film scanner), MIT licence:
@@ -50,6 +66,14 @@ RapidOCR / PaddleOCR, rawpy / LibRaw, pywebview, zeroconf e le altre); i modelli
 PP-ResNet50); i lettori facoltativi che si scaricano su richiesta (llama.cpp, Qwen3.5, ITA-OCR, olmOCR 2,
 LightOnOCR, PaddleOCR-VL); i font Inter (SIL Open Font License 1.1) e Yellowtail (Apache License 2.0);
 pytwain (GPL versione 2), usato solo dal programma di appoggio TWAIN, che e' un programma a parte.
+
+  Un grazie speciale a TheTartalex: dalla sua proposta (pull request #1, dicembre 2026, GPL versione 3) nasce molto della
+  5.32, rivisto, corretto e adattato da Critical Hit Club: livelli, curve e gli altri strumenti del pannello prima / dopo, aggiornamento da dentro SCN, scanner condiviso
+  e LAN USB, copie con nomi e cartelle proprie, finestre SETTINGS e FOLDER, modelli AI, bianco e nero a un canale, export a
+  16 bit, stampe oltre 1200 dpi, computer ARM, SCN.command che usa SCN.sh, controlli per Rosetta e Linux a 32 bit.
+
+  Grazie a sickn33 (https://github.com/sickn33), che ha trovato e segnalato con le sue proposte (pull request #2, #3 e #4) tre
+  errori nei file a piu' pagine: originali con lo stesso nome sovrascritti, dpi di ogni pagina TIFF, PDF con /Length a parte.
 
   Pellicola: colore del rullino e pulizia della polvere con l'infrarosso
   Idee e soglie da filmscan di TheTartalex (link sopra), licenza MIT. Il codice in SCN e' scritto per SCN.

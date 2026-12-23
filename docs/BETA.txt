@@ -13,7 +13,7 @@ INSTALL AND START
     2. The SCN folder holds only SCN (the red icon), this README and the folder "programma": double-click SCN.
        If "Windows protected your PC" appears: More info > Run anyway.
        SCN puts a shortcut on the desktop by itself. Scans go to SCN\SCANS (next to SCN).
-  macOS 14 or newer (Apple Silicon and Intel, same zip: SCN_..._mac.zip)
+  macOS 13.4 or newer (Apple Silicon and Intel, same zip: SCN_..._mac.zip)
     1. Double-click the zip: you get a folder with "Install SCN" (with the SCN icon), the video "How to install
        SCN" with every step, and a README. Double-click "Install SCN".
        macOS stops it and says it could not verify it (SCN is not notarized by Apple yet): press Done.
@@ -28,7 +28,7 @@ INSTALL AND START
     "Install SCN".
     The Mac app has everything inside: it needs no internet to start or to scan. To quit, close its window.
     The first time it opens, SCN asks where you want your scans (Desktop, Documents, Pictures, Downloads or
-    another folder) and creates a SCANS folder there. You can change it later: SCANNER > CHOOSE FOLDER.
+    another folder) and creates a SCANS folder there. You can change it later: FOLDER > settings.
     Scanner: if it shows up in Image Capture, SCN tries to use it directly. Otherwise FOLDER: scan with the
     scanner's own program (e.g. Epson Scan 2) and save into SCN/SCANS/inbox.
   Linux
@@ -58,7 +58,7 @@ WHAT TO TEST (in order)
      READING.
   8. The flag button: switch the language (English, Italian, French, Spanish, German). Is everything
      translated?
-  9. SCANNER > archive > CHOOSE FOLDER: pick another folder, close SCN, open it again: are the new scans there?
+  9. FOLDER (triangle) > settings > archive > CHOOSE FOLDER: pick another folder, close SCN, open it again: are the new scans there?
  10. Close SCN and open it again: is everything still there?
 
 HOW TO REPORT A PROBLEM
@@ -94,7 +94,7 @@ INSTALLAZIONE E AVVIO
     2. Nella cartella SCN ci sono solo SCN (l'icona rossa), questo LEGGIMI e la cartella "programma":
        doppio clic su SCN. Se compare "PC protetto da Windows": Ulteriori informazioni > Esegui comunque.
        SCN mette da solo il collegamento sul desktop. Le scansioni vanno in SCN\SCANS (accanto a SCN).
-  macOS 14 o piu' recente (Apple Silicon e Intel, stesso zip: SCN_..._mac.zip)
+  macOS 13.4 o piu' recente (Apple Silicon e Intel, stesso zip: SCN_..._mac.zip)
     1. Doppio clic sullo zip: compare una cartella con "Install SCN" (con l'icona di SCN), il video "How to install
        SCN" con tutti i passaggi e un README. Doppio clic su "Install SCN".
        macOS lo ferma e dice che non puo' verificarlo (SCN non e' ancora notarizzato da Apple): premi Fine.
@@ -108,7 +108,7 @@ INSTALLAZIONE E AVVIO
     scrivi "xattr -cr " (con lo spazio), trascina dentro "Install SCN", Invio, poi apri "Install SCN".
     L'app per Mac ha gia' tutto dentro: non serve internet per avviarla ne' per scansionare. Per chiuderla
     chiudi la sua finestra. La prima volta che si apre, SCN chiede dove vuoi le scansioni (Scrivania, Documenti,
-    Immagini, Download o un'altra cartella) e li' crea la cartella SCANS. Si cambia poi da SCANNER > CHOOSE FOLDER.
+    Immagini, Download o un'altra cartella) e li' crea la cartella SCANS. Si cambia poi da FOLDER > settings.
     Scanner: se si vede in Acquisizione Immagine, SCN prova a usarlo direttamente. Altrimenti FOLDER:
     scansiona con il programma dello scanner (es. Epson Scan 2) e salva in SCN/SCANS/inbox.
   Linux
@@ -139,7 +139,7 @@ COSA PROVARE (in ordine)
   7. I tasti sulle foto (ruota, CUT LAB, lo strumento LEVEL per raddrizzare con una linea), PEOPLE, LOG,
      READING.
   8. Il tasto bandiera: cambia lingua (inglese, italiano, francese, spagnolo, tedesco). E' tutto tradotto?
-  9. SCANNER > archive > CHOOSE FOLDER: scegli un'altra cartella, chiudi SCN, riaprilo: le nuove
+  9. FOLDER (triangolino) > settings > archive > CHOOSE FOLDER: scegli un'altra cartella, chiudi SCN, riaprilo: le nuove
      scansioni sono li'?
  10. Chiudi SCN e riaprilo: ritrovi tutto?
 

@@ -3,10 +3,10 @@
 **Free, open-source scanning app for photo archives, film and documents.**
 Put the prints on the glass, press **SCAN ALL**: SCN finds every photo, scans it, straightens it and cuts it out along the real edge of the paper — deckled, torn, rounded or white-bordered. It converts colour and black-and-white negatives and slides with colour that stays consistent across the roll, cleans dust, restores faded prints, matches every back to its front and turns written pages into clean PDFs.
 
-Windows 10/11 · macOS 14+ (Apple Silicon and Intel) · Linux — English, Italiano, Français, Español, Deutsch.
+Windows 10/11 · macOS 13.4+ (Apple Silicon and Intel) · Linux — English, Italiano, Français, Español, Deutsch.
 Made by Critical Hit Club · GPL-3.0-or-later · **[Download the latest release](../../releases/latest)**
 
-> **SCN is just getting started.** This is the first public release and we are completely open to improving it and turning it into a more complete piece of software. Tell us what doesn't work, what's missing and which scanner you use: every report, issue and idea is read, and SCN is updated regularly.
+> **SCN is just getting started.** It went public in December 2026 and we are completely open to improving it and turning it into a more complete piece of software. Tell us what doesn't work, what's missing and which scanner you use: every report, issue and idea is read, and SCN is updated regularly.
 
 ---
 
@@ -24,6 +24,8 @@ Made by Critical Hit Club · GPL-3.0-or-later · **[Download the latest release]
   - [Documents and PDF](#documents-and-pdf)
   - [Reading (text recognition)](#reading-text-recognition)
   - [People](#people)
+  - [Names, folders and copies](#names-folders-and-copies)
+  - [Shared scanner](#shared-scanner)
   - [Colour management](#colour-management)
   - [Inbox folder, other scanners and cameras](#inbox-folder-other-scanners-and-cameras)
 - [Supported scanners](#supported-scanners)
@@ -32,6 +34,7 @@ Made by Critical Hit Club · GPL-3.0-or-later · **[Download the latest release]
 - [What SCN changes on Windows](#what-scn-changes-on-windows)
 - [Architecture](#architecture)
 - [Running from source](#running-from-source)
+- [Repository layout](#repository-layout)
 - [Building the packages](#building-the-packages)
 - [Updating](#updating)
 - [Problems and reports](#problems-and-reports)
@@ -60,7 +63,7 @@ Go to **[Releases](../../releases/latest)** and download the zip for your system
 | File | System | Size |
 |---|---|---|
 | `SCN_<version>_win64.zip` | Windows 10 / 11, 64-bit | ~250 MB |
-| `SCN_<version>_mac.zip` | macOS 14 or newer, Apple Silicon and Intel | ~370 MB |
+| `SCN_<version>_mac.zip` | macOS 13.4 (Ventura) or newer, Apple Silicon and Intel | ~470 MB |
 | `SCN_<version>_linux.zip` | Linux | ~2 MB (downloads its runtime on first start) |
 | `SCN_sorgenti_SANE_1.4.0.zip` | Source code of the SANE drivers shipped in the Windows package (GPL) | ~300 MB |
 
@@ -100,6 +103,7 @@ The first start prepares a private Python runtime (python-build-standalone 3.13 
 4. **Film:** choose the source (or AUTO), put the holder on the glass, press **PREVIEW ONLY** to see the frames, then **SCAN ALL**.
 5. **Documents:** switch the top tab to **DOCUMENTS**, scan the pages (glass or feeder), then **MAKE PDF**.
 6. **Not happy with a cut?** Press **CUT LAB** on the photo's card.
+7. **Names:** click the name on a card and type. The copy with the new name appears in `cut/named`; the file in `cut` keeps its number, which ties front, back and raw scan together.
 
 ---
 
@@ -107,13 +111,14 @@ The first start prepares a private Python runtime (python-build-standalone 3.13 
 
 ### Prints: detection and cutting
 
-The cutting engine (`engine.py`, ~8,300 lines) works on the uncut scan and is deterministic: the same raw scan always gives the same cut, pixel for pixel.
+The cutting engine (`engine.py`, ~8,700 lines) works on the uncut scan and is deterministic: the same raw scan always gives the same cut, pixel for pixel.
 
 - **Detection on the preview.** One low-resolution pass of the whole glass; SCN separates each print from the scanner bed by colour, texture and edge evidence, and proposes one box per item. Boxes can be moved, resized, added or deleted by hand before the real scan.
 - **One high-resolution scan per item** (or the whole glass, depending on the scanner). The resolution follows the scanner: when the driver declares its real steps (eSCL, WSD, SANE, most WIA) only those are offered, and the maximum is the scanner's real one (film up to 6400 dpi).
 - **Straightening** from the paper edges, then **cutting along the real outline**. Shape families:
-  - *straight* rectangles, *white border* prints (keeps the border), *deckled* edges (keeps every tooth), *follow edge* for any irregular outline, *polygon* for cut-down prints, *instant* (Polaroid-type frames), *card mount* (cabinet cards, CDVs), *torn pieces* (each fragment kept), and *by hand*.
+  - *straight* rectangles, *white border* prints (keeps the border), *deckled* edges (keeps every tooth), *follow edge* for any irregular outline, *polygon* for cut-down prints, *instant* (Polaroid, Instax and peel-apart frames), *card mount* (cabinet cards, CDVs), *torn pieces* (each fragment kept), and *by hand*.
   - Round and oval prints are cut on their real shape; PNG files keep transparency outside the paper.
+- **INSTANT** (in *cut*): turn it on for instant photos. SCN knows 13 formats — Polaroid 600 / SX-70 / i-Type, Round Frame, Go, Spectra, 500; Instax Mini, Square, Wide; peel-apart 100, 80 and 4×5; roll 20 / 30; Kodak Instant and Fotorama —, looks for their exact paper sizes on the glass and keeps the whole frame, even when it is as white as the lid. Other photos on the same glass are cut as usual. Leave a little space between the prints.
 - **Never worse than the scan.** The engine is tuned to keep paper rather than lose it: when the paper is as white as the scanner lid, SCN prefers a safe margin to eating into the border.
 - **Depth and passes** for prints: 24-bit or 48-bit, and 1, 2 or 4 passes (the scanner reads the photo several times and SCN averages them: smoother shadows and skies).
 - **Parallel cutting.** `cutworker.py` runs the cutter in as many separate processes as the machine allows, so the photos of one pass are cut at the same time. The protocol is length-prefixed pickle messages over stdin/stdout.
@@ -157,6 +162,8 @@ Optional, per print (`restore.py`). Always applied to a **copy**: the scanned or
 - **Dust and scratches**: only small specks and thin lines that stand out from their surroundings much more than the photo's grain are rebuilt; faces are detected (YuNet) and protected — eyes, teeth and highlights are never touched.
 - **Faded colours**: per-channel levels (the cyan that fades first leaves prints red/magenta), a little saturation back. Black-and-white and sepia prints keep their tone.
 - The restore panel exposes every parameter, with reset per group.
+- **More tools in the same panel** (`esperto.py`), on every photo and film frame: levels with the histogram, curves per channel, black / grey / white droppers, noise, sharpness, printing dots, red eyes, paper and ink; film balance after the scan on film frames.
+- **Zoom** with the wheel or a trackpad pinch, move by dragging or with two fingers, double-click for real pixels: before and after are shown at full resolution.
 
 ### Documents and PDF
 
@@ -176,6 +183,15 @@ The DOCUMENTS tab treats written pages as pages, not photographs (`documenti.py`
 ### People
 
 **PEOPLE** groups the faces found in your finished photos so you can sort the archive by person (`volti.py`). Two small OpenCV Zoo networks run inside OpenCV, no GPU needed: **YuNet** finds faces and landmarks, **SFace** computes a face embedding; similar embeddings are clustered into *proposals*. You give the names, merge and split groups. SCN never names anyone by itself and never searches outside your archive.
+
+### Names, folders and copies
+
+- Click the name on a card to rename a photo; the copy with the new name goes to `cut/named`.
+- **FOLDER ▾ → settings** (off until you switch it on): SCN keeps tidy copies of the finished photos in a folder of yours, with the names, subfolders, formats and resolutions you choose, plus a safety copy on another disk (`copie.py`). SCN only touches files it wrote itself: a copy you edited is never overwritten.
+
+### Shared scanner
+
+One scanner, several computers (`condivisione.py`, off until you turn it on in the **SCANNER** window): the scanner stays plugged into one computer and the other copies of SCN on the same network take turns using it. Pair them once with a code; the connection is encrypted and local only.
 
 ### Colour management
 
@@ -226,7 +242,7 @@ SCANS/
   .scn/         thumbnails, faces and names, cut settings, unrestored copies — keep it with the archive
 ```
 
-- Windows and Linux: `SCANS` is next to the program. macOS: in the folder chosen on first start. The archive folder can be moved from **SCANNER → archive → CHOOSE FOLDER**.
+- Windows and Linux: `SCANS` is next to the program. macOS: in the folder chosen on first start. The archive folder can be moved from **FOLDER ▾ → settings → archive → CHOOSE FOLDER**.
 - `log.txt` (program folder) is the technical log.
 
 ---
@@ -235,16 +251,18 @@ SCANS/
 
 Your photos, scans, faces and text are **never uploaded**. SCN works offline and sends **no statistics**. It goes online only in these cases:
 
-- **New versions**: at start SCN asks GitHub once (`api.github.com/repos/criticalhitclub/SCN/releases/latest`) which is the latest release and shows a notice if there is a newer one. Nothing about you or your photos is sent; **DOWNLOAD** only opens the zip in your browser, nothing installs by itself. Turn it off in **SCANNER → updates → OFF**.
+- **New versions**: at start SCN asks GitHub once (`api.github.com/repos/criticalhitclub/SCN/releases/latest`) which is the latest release and shows a notice if there is a newer one. Nothing about you or your photos is sent; press **UPDATE** and SCN downloads it from GitHub, checks its SHA-256 and installs it. Nothing installs by itself unless you turn on **SETTINGS → updates → install by itself when SCN closes**. To stop the check: **SETTINGS → updates → OFF**.
 - **Linux** (and Mac when SCN.sh is run by hand), first start: Python 3.13 from python-build-standalone (~25 MB) if needed, and numpy, opencv-python-headless, Pillow, onnxruntime from PyPI (optional pyusb, rawpy).
 - **Photo orientation model** (~100 MB, OpenCV Zoo on GitHub): inside the Windows and Mac packages; downloaded in the background on Linux.
 - **Reading** engine (rapidocr, onnxruntime) from PyPI if missing; **optional readers**: llama.cpp from GitHub and the chosen model from Hugging Face (1–7 GB), only when you choose one.
 - **People**, first use: two face models (~39 MB) from Hugging Face.
 - **Windows**: the 32-bit Python and pytwain for the TWAIN helper, and the SANE drivers from the MSYS2 mirror, only if their folders are missing.
+- **Clean with AI** (noise): the SCUNet model (77 MB) from Hugging Face, only when you press *download the model*.
 - **REPORT**: only when you press it (see below).
 
 Programs and models are fetched at fixed versions and checked against the size and SHA-256 written in `verifica.py` (SANE packages against the MSYS2 index): an interrupted or different file is discarded, never used.
 - Network scanners (eSCL, WSD) are searched on the **local** network only.
+- **Shared scanner** (SCANNER window): off until you turn it on. Then SCN answers on ports 8790 (TCP, encrypted, paired computers only) and 8791 (UDP, search) of the **local** network. **FIND** asks the local network once, when you press it.
 
 ---
 
@@ -273,7 +291,7 @@ window.py ──(pywebview: WebView2 on Windows, WKWebView on macOS)──┐
                                                                  │    ├─ sane.py, escl.py, scanengine_lite.py, scandrivers_pubblici.py
                                                                  ├─ engine.py      detection, straightening, cutting   ◄── cutworker.py ×N
                                                                  ├─ film.py        frames, density inversion, roll statistics
-                                                                 ├─ restore.py     dust, scratches, fading
+                                                                 ├─ restore.py     dust, scratches, fading · esperto.py  levels, curves, noise
                                                                  ├─ documenti.py   pages; pdfout.py  PDF writer
                                                                  ├─ colour.py      ICC output, IT8 calibration
                                                                  ├─ ocr.py, deep.py  reading; volti.py  people
@@ -301,14 +319,29 @@ Then open `http://127.0.0.1:8765/` if the browser does not open by itself. On Li
 
 ---
 
+## Repository layout
+
+| Where | What |
+|---|---|
+| `*.py`, `ui.html`, `splash.html` | the program: `server.py` (local web server), `core.py` (scanner and archive), `engine.py` (cutting), `film.py`, `restore.py`, `esperto.py`, `window.py`… |
+| `SCN.bat`, `SCN.sh`, `SCN.command` | start SCN on Windows, Linux and macOS from source |
+| `DIAGNOSI.bat` | Windows check-up, for when SCN does not open |
+| `lingue/`, `temi/` | translations and looks |
+| `mac/` | what the macOS app is made of |
+| `strumenti/` | package builder and tests |
+| `docs/` | text manuals shipped in the packages |
+| `licenze/` | licence texts |
+
+---
+
 ## Building the packages
 
-`crea_pacchetto.py` builds the three release zips from a working copy:
+`strumenti/crea_pacchetto.py` builds the three release zips from a working copy:
 
 ```sh
-python3 crea_pacchetto.py --unix                                  # Linux zip
-python3 crea_pacchetto.py --riusa <previous win zip> --tempo 140   # Windows zip (reuses unchanged, already-compressed files)
-python3 crea_pacchetto.py --mac --riusa <previous mac app zip>     # macOS zip (signed SCN.app inside "Install SCN")
+python3 strumenti/crea_pacchetto.py --unix                                  # Linux zip
+python3 strumenti/crea_pacchetto.py --riusa <previous win zip> --tempo 140   # Windows zip (reuses unchanged, already-compressed files)
+python3 strumenti/crea_pacchetto.py --mac --riusa <previous mac app zip>     # macOS zip (signed SCN.app inside "Install SCN")
 ```
 
 Packages never contain the builder's archive, logs or personal corrections. `strumenti/prepara_mac_runtime.py` prepares the embedded Python runtimes for the Mac app.
@@ -317,7 +350,7 @@ Packages never contain the builder's archive, logs or personal corrections. `str
 
 ## Updating
 
-SCN tells you when a new release is out (see [Privacy and network](#privacy-and-network)).
+SCN tells you when a new release is out (see [Privacy and network](#privacy-and-network)). From 5.32 on, press **UPDATE** in the notice: SCN downloads the new version, checks it, closes and opens again; if the new version does not start, the one you had comes back. Your archive is not touched. Updating by hand:
 
 - **Windows / Linux**: close SCN, unzip the new version **over the old one** and replace the files when asked. Your `SCANS` folder is not in the zip and is never touched.
 - **macOS**: run the new **Install SCN**; it replaces the app in Applications. Your archive stays in the folder you chose.
@@ -327,7 +360,7 @@ SCN tells you when a new release is out (see [Privacy and network](#privacy-and-
 ## Problems and reports
 
 - In SCN press **REPORT** (or LOG → *report a problem*). It builds a technical report — log, settings, scanner model, system information, **no photos**; your account name and computer name are removed from every file — and sends it to the SCN team, or, if no report address is configured in your copy, saves it as `SCN_report_<date>.zip` next to the archive so you can send it by hand. Reports made offline are queued and sent at the next start.
-- **Windows**, if SCN does not open: run `programma\DIAGNOSI.bat` and send the `diagnosi.txt` it creates. `CHIUDI_SCN.bat` closes every running copy of SCN.
+- **Windows**, if SCN does not open: run `programma\DIAGNOSI.bat` and send the `diagnosi.txt` it creates.
 - **macOS**: send `install.log`, `avvio.log` and `log.txt` from the SCN folder in your home folder.
 - **Linux**: send `programma/log.txt`.
 
@@ -341,7 +374,8 @@ SCN is free software: you can redistribute it and/or modify it under the terms o
 
 SCN stands on the work of many people:
 
-- **filmscan** by TheTartalex (MIT) — ideas and thresholds for roll colour classes and infrared dust cleaning.
+- Special thanks to **[TheTartalex](https://github.com/TheTartalex)**, whose proposal (pull request #1) is behind much of 5.32: levels and curves in the before / after panel, one-click update, shared scanner, SETTINGS and FOLDER windows, true black and white, 16-bit export, ARM support; and whose **filmscan** (MIT) gave the ideas and thresholds for roll colour classes and infrared dust cleaning.
+- Thanks to **[sickn33](https://github.com/sickn33)**, who found and reported three faults in reading files with several pages (pull requests #2, #3 and #4), fixed in 5.32.
 - **scanengine** (`scanengine_lite.py`, `scandrivers_pubblici.py`, MIT) — WIA, TWAIN, eSCL/AirScan and WSD acquisition.
 - **SANE** and **MSYS2** — the scanner drivers shipped for Windows (GPL with the SANE exception). Their complete source code is published next to every release as `SCN_sorgenti_SANE_1.4.0.zip`.
 - **Python**, **NumPy**, **OpenCV**, **Pillow**, **ONNX Runtime**, **RapidOCR / PaddleOCR**, **rawpy / LibRaw**, **pywebview**, **zeroconf** and the other packages in [`THIRD_PARTY_LICENSES.txt`](THIRD_PARTY_LICENSES.txt).
@@ -350,6 +384,6 @@ SCN stands on the work of many people:
 - Fonts: **Inter** (SIL OFL 1.1), **Yellowtail** by Astigmatic (Apache 2.0).
 - **pytwain** (GPL-2.0), used only by the separate 32-bit TWAIN helper process.
 
-Full list with licences and copyright lines: [`CREDITS.txt`](CREDITS.txt), [`THIRD_PARTY_LICENSES.txt`](THIRD_PARTY_LICENSES.txt) and the `licenze/` folder. The full manual and change log, in Italian, is [`LEGGIMI.txt`](LEGGIMI.txt).
+Full list with licences and copyright lines: [`CREDITS.txt`](CREDITS.txt), [`THIRD_PARTY_LICENSES.txt`](THIRD_PARTY_LICENSES.txt) and the `licenze/` folder. The full manual and change log, in Italian, is [`docs/LEGGIMI.txt`](docs/LEGGIMI.txt).
 
 Epson, Perfection, Nikon, Coolscan, Canon, Plustek and the other names mentioned are trademarks of their owners; SCN is an independent project, not affiliated with them.

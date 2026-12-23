@@ -6,12 +6,25 @@
 # funzionano subito; quelli USB su Linux passano da SANE (sudo apt install sane-utils). WIA e TWAIN sono solo di Windows.
 cd "$(dirname "$0")" || exit 1
 OS=${SCN_OS:-$(uname -s)}; ARCH=${SCN_ARCH:-$(uname -m)}
+# (5.32, di TheTartalex) il processore vero: un terminale sotto Rosetta dice x86_64 anche su un Mac Apple Silicon
+[ "$OS-$ARCH" = Darwin-x86_64 ] && [ -z "$SCN_ARCH" ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ] && ARCH=arm64
+if [ "$OS" = Linux ] && [ "$(getconf LONG_BIT 2>/dev/null)" = 32 ]; then
+  echo "SCN needs a 64-bit system / A SCN serve un sistema a 64 bit ($ARCH)"; exit 1
+fi
 # (4.17) Python portatile: python-build-standalone (lo stesso che usa uv), versione e impronte fisse
 PBS_TAG=20261026; PBS_VER=3.13.18
 # (5.31) librerie a versione fissa: le stesse dei pacchetti Windows/Mac. Un aggiornamento fatto da altri non cambia SCN.
 REQ="numpy==2.5.5 opencv-python-headless==5.0.0.93 pillow==13.0.0"
 OPT_ORT="onnxruntime==1.32.0"; OPT_WEB="pywebview==6.2.1"
 OPT_EXTRA="pyusb==1.3.1 rawpy==0.28.0 zeroconf==0.154.0"; OPT_MAC="pyobjc-framework-ImageCaptureCore==13.1"
+if [ "$OS" = Darwin ]; then                                   # (5.32) Mac Intel e macOS 13: le ultime versioni che ci girano
+  OSM=${SCN_OSV:-$(sw_vers -productVersion 2>/dev/null)}; OSM=${OSM%%.*}
+  [ "$ARCH" = x86_64 ] && OPT_ORT="onnxruntime==1.23.2" && OPT_EXTRA="pyusb==1.3.1 rawpy==0.25.1 zeroconf==0.148.0"
+  if [ "${OSM:-14}" -lt 14 ] 2>/dev/null; then
+    OPT_ORT="onnxruntime==1.23.2"
+    [ "$ARCH" = x86_64 ] && REQ="numpy==2.5.5 opencv-python-headless==4.12.0.88 pillow==13.0.0"
+  fi
+fi
 
 # file scaricati col browser: macOS li segna "in quarantena" e blocca il doppio clic. Sono i file di SCN: si toglie.
 [ "$OS" = Darwin ] && xattr -dr com.apple.quarantine . 2>/dev/null

@@ -3,6 +3,12 @@ chcp 65001 >nul
 title SCN
 cd /d "%~dp0"
 
+rem (5.32) aggiornamento interrotto a meta' (corrente): c'e' il giornale ma non c'e' ancora il Python. Si rimette la versione di prima
+if not exist "python\pythonw.exe" if exist "..\.aggiorna\scambio.json" if exist "..\.aggiorna\py\pythonw.exe" (
+  start "" "..\.aggiorna\py\pythonw.exe" -I -B "..\.aggiorna\esegui.py" --annulla "the update was interrupted"
+  exit /b 0
+)
+
 rem ---- pacchetto autonomo: Python e tutti i componenti sono nella cartella "python" (niente da installare)
 rem (4.16) la finestra con la schermata di caricamento parte SUBITO. Prima qui c'era un controllo dei componenti
 rem (numpy, OpenCV, ONNX...) che da solo teneva qualche secondo di schermo vuoto: ora, se il motore non parte,

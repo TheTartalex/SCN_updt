@@ -15,23 +15,37 @@ import numpy as np
 import cv2
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DIR = os.path.join(HERE, 'modelli', 'llama')          # binari
-CACHE = os.path.join(HERE, 'modelli', 'gguf')         # modelli scaricati (LLAMA_CACHE)
+import modelli                                        # (5.32) la cartella dei modelli si puo' scegliere (SETTINGS)
+
+
+def _cache(): return os.path.join(modelli.cartella(), 'gguf')         # modelli scaricati (LLAMA_CACHE)
+def _caches(): return [os.path.join(r, 'gguf') for r in modelli.radici()]
 LOGF = os.path.join(HERE, 'lettura_profonda_log.txt')
 PORT = 8766
 VERSION = 8            # (8 = 3.42: verso scelto dalla sicurezza del modello, zoom sulla scritta, campionamento da trascrizione; 7 = le domande della 5) versione della lettura profonda
 FRONT_VERSION = 3      # versione della descrizione dei fronti (3 = indizi prima delle conclusioni, eta' apparente per persona, piu' risoluzione)
 REDO = (6,)            # letture fatte con le domande della versione 6 (peggiori): si rifanno da sole
-TAG = 'b11669'
-BUILDS = {'vulkan': f'https://github.com/ggml-org/llama.cpp/releases/download/{TAG}/llama-{TAG}-bin-win-vulkan-x64.zip',
-          'cpu': f'https://github.com/ggml-org/llama.cpp/releases/download/{TAG}/llama-{TAG}-bin-win-cpu-x64.zip'}
 
 
 # (4.15) i lettori anche su macOS e Linux: la stessa llama.cpp, nella build del sistema. 'vulkan' = quella con la scheda
 # video (su Mac la build arm64 usa Metal da sola), 'cpu' = senza.
-import platform as _pf
-_ARM = _pf.machine().lower() in ('arm64', 'aarch64')
-if os.name == 'nt': _OSB = {'vulkan': 'win-vulkan-x64', 'cpu': 'win-cpu-x64'}; _EXT = '.zip'
+# (5.32, di TheTartalex) il processore vero, non quello del Python: su Windows ARM SCN e' x64 emulato ma il lettore puo' essere nativo
+import macchina, verifica
+_ARM = macchina.ARM
+WIN_ARM = os.name == 'nt' and _ARM
+TAG = 'b12110' if WIN_ARM else 'b11669'               # la build provata; quella nuova solo dove serve: Windows ARM (e German HW)
+# le impronte della b11669, per ogni sistema (quelle della b12110 stanno in verifica.py)
+verifica.PINS_LLAMA.update({
+    'llama-b11669-bin-win-vulkan-x64.zip': (32182350, '2c07574e7bde71321cb785282b20cc821e951132149eeceeea32ddebdbf0598e'),
+    'llama-b11669-bin-win-cpu-x64.zip': (19537886, '37b3efcf962847ca869745fd4ccf7f5e7e8dacfeff9fa3523b4ca8cdc66d632b'),
+    'llama-b11669-bin-macos-arm64.tar.gz': (12191582, 'dbed55493d72bc1ba2babc8770d669c2289b5bc4ee9fb2a4dfc158d45b7d13fd'),
+    'llama-b11669-bin-macos-x64.tar.gz': (11677404, 'cab28238d78158109b48deb27b05d50e0dcef56275d2e76da9ca8281526c7532'),
+    'llama-b11669-bin-ubuntu-vulkan-x64.tar.gz': (30497889, 'e8709e5ba6c1b093dea7f3de57f4aba842f9a188fba6b465782d65d6fcfa4d9f'),
+    'llama-b11669-bin-ubuntu-vulkan-arm64.tar.gz': (24187561, 'd283522e479c0d532e3a04d715dd852ffb2d95925caa6d41ef2ba53a65e46a51'),
+    'llama-b11669-bin-ubuntu-x64.tar.gz': (17851611, 'cf07c1c112d709bd67e522017471de57ed0ec8bea031d732c5422351c07f65ac'),
+    'llama-b11669-bin-ubuntu-arm64.tar.gz': (13900160, '9ac6fda2058d35677608a06f751a50122ddfa4ce0ddb7f084466b8e79b6d4a99'),
+})
+if os.name == 'nt': _OSB = {'vulkan': 'win-cpu-arm64' if _ARM else 'win-vulkan-x64', 'cpu': 'win-cpu-arm64' if _ARM else 'win-cpu-x64'}; _EXT = '.zip'
 elif sys.platform == 'darwin': _OSB = {'vulkan': 'macos-arm64' if _ARM else 'macos-x64', 'cpu': 'macos-arm64' if _ARM else 'macos-x64'}; _EXT = '.tar.gz'
 else: _OSB = {'vulkan': 'ubuntu-vulkan-arm64' if _ARM else 'ubuntu-vulkan-x64', 'cpu': 'ubuntu-arm64' if _ARM else 'ubuntu-x64'}; _EXT = '.tar.gz'
 EXE_NAME = 'llama-server.exe' if os.name == 'nt' else 'llama-server'
@@ -103,7 +117,8 @@ _RUN = [None]                   # quale file gira adesso in llama-server
 
 def _repo_dir(model):
     org, _, rest = model.partition('/')
-    return os.path.join(CACHE, 'models--%s--%s' % (org, rest.partition(':')[0]))
+    n = 'models--%s--%s' % (org, rest.partition(':')[0])
+    return next((os.path.join(c, n) for c in _caches() if os.path.isdir(os.path.join(c, n))), os.path.join(_cache(), n))
 
 
 VRAM_GB = gpu_vram_gb()
@@ -302,20 +317,23 @@ def _download(url, dst, label, expect_mb=None, pin=None):
 
 
 def _bin_dir(kind, tag=None):
-    return os.path.join(DIR, kind if not tag or tag == TAG else f'{kind}-{tag}')
+    n = f'arm64-{tag or TAG}' if WIN_ARM else kind if not tag or tag == TAG else f'{kind}-{tag}'
+    return next((d for d in (os.path.join(r, 'llama', n) for r in modelli.radici()) if os.path.exists(os.path.join(d, EXE_NAME))), os.path.join(modelli.cartella(), 'llama', n))
 
 
-def _ensure_binaries(kind, tag=None):
+def _ensure_binaries(kind, tag=None, scarica=None):
     """-> llama-server.exe per quel backend (scaricata se manca). tag: una build diversa per un lettore che la vuole."""
     d = _bin_dir(kind, tag)
     exe = os.path.join(d, EXE_NAME)
     if os.path.exists(exe): return exe
-    os.makedirs(DIR, exist_ok=True)
+    os.makedirs(os.path.dirname(d), exist_ok=True)
     z = d + _EXT
-    _set('download_bin', f'downloading llama.cpp ({kind}{" " + tag if tag else ""})…', 0)
+    if not scarica: _set('download_bin', f'downloading llama.cpp ({kind}{" " + tag if tag else ""})…', 0)
     import verifica
     u = _build_url(kind, tag)
-    _download(u, z, f'llama.cpp {kind}', pin=verifica.expected(u.rsplit('/', 1)[1]))    # (5.31) la build esatta del tag
+    pin = verifica.expected(u.rsplit('/', 1)[1])
+    if scarica: scarica(u, z, pin)                      # (5.32) dalla finestra SETTINGS: lo stato del lettore non cambia
+    else: _download(u, z, f'llama.cpp {kind}', pin=pin)    # (5.31) la build esatta del tag
     tmpd = d + '_tmp'
     shutil.rmtree(tmpd, ignore_errors=True)
     if _EXT == '.zip':
@@ -399,8 +417,10 @@ def kill_orphans():
     la porta e la memoria della scheda video, e il nuovo non parte. Chiudo solo quelli della nostra cartella."""
     if os.name != 'nt':
         try:                                            # (4.15) macOS / Linux: i llama-server partiti dalla nostra cartella
-            r = subprocess.run(['pgrep', '-f', os.path.join(DIR, '')], capture_output=True, text=True, timeout=10)
-            pids = [int(x) for x in (r.stdout or '').split() if x.strip().isdigit() and int(x) != os.getpid()]
+            pids = []
+            for d in (os.path.join(r_, 'llama', '') for r_ in modelli.radici()):
+                r = subprocess.run(['pgrep', '-f', re.escape(d)], capture_output=True, text=True, timeout=10)
+                pids += [int(x) for x in (r.stdout or '').split() if x.strip().isdigit() and int(x) != os.getpid()]
             for pid in pids:
                 try: os.kill(pid, 15)
                 except OSError: pass
@@ -409,8 +429,9 @@ def kill_orphans():
             _log(f'pulizia llama-server: {e}')
         return
     try:
-        ps = ("Get-CimInstance Win32_Process -Filter \"Name='llama-server.exe'\" | "
-              f"Where-Object {{ $_.ExecutablePath -like '{DIR}*' }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force; $_.ProcessId }}")
+        noi = ','.join("'" + os.path.join(r_, 'llama', '').replace("'", "''") + "'" for r_ in modelli.radici())
+        ps = (f"$n = @({noi}); Get-CimInstance Win32_Process -Filter \"Name='llama-server.exe'\" | "
+              "Where-Object { $e = [string]$_.ExecutablePath; @($n | Where-Object { $e.StartsWith($_, 'OrdinalIgnoreCase') }).Count } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force; $_.ProcessId }")
         r = subprocess.run(['powershell', '-NoProfile', '-Command', ps], capture_output=True, text=True, timeout=30,
                            creationflags=0x08000000)
         pids = [x for x in (r.stdout or '').split() if x.strip().isdigit()]
@@ -427,7 +448,7 @@ def _port_free():
 
 
 def _direct_dir(model):
-    return os.path.join(CACHE, 'direct', model.partition(':')[0].replace('/', '--'))
+    return os.path.join(_cache(), 'direct', model.partition(':')[0].replace('/', '--'))
 
 
 def _direct_files(model, full=False):
@@ -438,7 +459,7 @@ def _direct_files(model, full=False):
     out = []
     for f in spec['files']:
         pin = _pin(model, f)
-        p = os.path.join(_direct_dir(model), f)
+        p = modelli.trova('gguf', 'direct', model.partition(':')[0].replace('/', '--'), f)
         if not verifica.is_good(p, pin) if full else not _size_ok(p, pin):
             p = _legacy_file(model, f, pin, full)              # (5.31) gia' scaricato da llama-server (-hf) prima della 5.31
         if not p: return None
@@ -477,7 +498,7 @@ def _download_direct(model, name, gen=None):
         if gen is not None and gen != _GEN[0]: raise _Superseded()
         dst = os.path.join(d, f); pin = _pin(model, f)
         import verifica
-        if verifica.is_good(dst, pin) or _legacy_file(model, f, pin, True): continue
+        if verifica.is_good(modelli.trova('gguf', 'direct', repo.replace('/', '--'), f), pin) or _legacy_file(model, f, pin, True): continue
         _set('download_model', f'downloading {name} {i}/{len(files)}…', 0.0)
         rev = DIRECT[model].get('commit') or 'main'          # (5.31) sempre la stessa versione dei file
         _download(f'https://huggingface.co/{repo}/resolve/{rev}/{f}', dst, f'downloading {name} {i}/{len(files)}', pin=pin)
@@ -519,8 +540,8 @@ def _local_files(model):
 def _launch(exe, model, ngl, ctx=6144):
     """avvia llama-server: dai file sul disco se ci sono, altrimenti -hf (scarica modello + mmproj in CACHE). -> Popen"""
     global _PROC
-    os.makedirs(CACHE, exist_ok=True)
-    env = dict(os.environ, LLAMA_CACHE=CACHE)
+    os.makedirs(_cache(), exist_ok=True)
+    env = dict(os.environ, LLAMA_CACHE=_cache())
     if os.name != 'nt':                                 # (4.15) le librerie della build stanno accanto al programma
         k_ = 'DYLD_LIBRARY_PATH' if sys.platform == 'darwin' else 'LD_LIBRARY_PATH'
         env[k_] = os.path.dirname(exe) + (os.pathsep + env[k_] if env.get(k_) else '')
@@ -576,7 +597,7 @@ class _Superseded(Exception):
 
 def _cache_bytes():
     n = 0
-    for root, _d, files in os.walk(CACHE):
+    for root, _d, files in os.walk(_cache()):
         for f in files:
             try: n += os.path.getsize(os.path.join(root, f))
             except OSError: pass
@@ -619,8 +640,8 @@ def _model_cached(model):
     name = repo.split('/')[-1].lower()                       # qwen3.8-27b-gguf
     stem = name[:-5] if name.endswith('-gguf') else name     # qwen3.8-27b
     try:
-        for root, _dirs, files in os.walk(CACHE):
-            here = (os.path.relpath(root, CACHE) + '/').replace('\\', '/').lower()
+        for root, _dirs, files in (x for c in _caches() for x in os.walk(c)):
+            here = (os.path.relpath(root, os.path.dirname(os.path.dirname(root))) + '/').replace('\\', '/').lower()
             for f in files:
                 fl = f.lower()
                 if not fl.endswith('.gguf') or 'mmproj' in fl: continue

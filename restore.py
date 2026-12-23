@@ -6,6 +6,7 @@
                          un po' di saturazione indietro. Le foto in bianco e nero o seppia restano del loro tono.
 """
 import os
+import threading
 import numpy as np
 import cv2
 
@@ -341,6 +342,19 @@ def _rettangolo(alpha):
     return float(cv2.contourArea(c) / max(1.0, w * h))
 
 
+FINE = threading.local()                          # FINE.on = True: L*a*b* preciso (il lavoro a 16 bit di core._rest_16)
+
+
+def _lab(f):
+    """BGR 0..1 float -> L*a*b*. (5.32) COLOR_BGR2LAB di OpenCV passa da una tabella: la luminosita' esce a ~500 gradini, quanti
+    ne bastano a un file a 8 bit ma non a uno a 16. Col lavoro a 16 bit la luce lineare si calcola qui, poi il conto e' esatto"""
+    if not getattr(FINE, 'on', False): return cv2.cvtColor(f, cv2.COLOR_BGR2LAB)
+    out = np.empty_like(f)
+    for y in range(0, f.shape[0], 512):
+        x = f[y:y + 512]; out[y:y + 512] = cv2.cvtColor(np.where(x <= 0.04045, x / 12.92, ((x + 0.055) / 1.055) ** 2.4).astype(np.float32), cv2.COLOR_LBGR2LAB)
+    return out
+
+
 def _posa(lo, hi, g, out_lo, out_hi):
     """(5.08) dove va il nero dopo i livelli. Con tutto il guadagno che serve, il nero va a out_lo e il bianco a out_hi.
     Se il guadagno e' limitato, i toni si allargano attorno al loro centro, senza uscire da out_lo..out_hi: prima il nero
@@ -364,7 +378,7 @@ def fade(img, alpha, info=None, back=False):
     if sel.sum() < 1000: return img
     step = max(1, int(np.sqrt(sel.sum() / 400000)))            # percentili su un campione: veloce anche a 2400 dpi
     px = f[::step, ::step][sel[::step, ::step]]
-    lab = cv2.cvtColor(f, cv2.COLOR_BGR2LAB)
+    lab = _lab(f)
     ab = lab[..., 1:][::step, ::step][sel[::step, ::step]]
     # bianco e nero (anche su carta ingiallita o virata seppia): il colore e' quasi lo stesso dappertutto
     mono = float(np.sqrt(ab.var(0).sum())) < 6.0
@@ -454,7 +468,7 @@ def fade(img, alpha, info=None, back=False):
             neri_dopo.append(round((0.015 + sposta) * 255, 1)); bianchi_dopo.append(round((hi_o[c] + sposta) * 255, 1))
             out[..., c] = (f[..., c] - lo) * g + 0.015 + sposta
         out = np.clip(out, 0, 1)
-        lab2 = cv2.cvtColor(out, cv2.COLOR_BGR2LAB)
+        lab2 = _lab(out)
         ch2 = np.hypot(lab2[..., 1], lab2[..., 2])[::step, ::step][sel[::step, ::step]]
         s = float(np.clip(18.0 / max(4.0, float(np.median(ch2))), 1.0, 1.2))   # saturazione: solo se e' rimasta spenta
         lab2[..., 1] *= s; lab2[..., 2] *= s
@@ -487,7 +501,7 @@ def adjust(img, alpha, reg):
         lin = lin / (1.0 + np.maximum(0, lin - 1.0))                 # le alte si piegano invece di bruciare
         f = np.where(lin <= 0.0031308, lin * 12.92, 1.055 * np.power(np.maximum(lin, 0), 1 / 2.4) - 0.055)
         f = np.clip(f, 0, 1).astype(np.float32)
-    lab = cv2.cvtColor(f, cv2.COLOR_BGR2LAB)
+    lab = _lab(f)
     L = lab[..., 0] / 100.0
     def ss(a, b, x):                                               # smoothstep
         t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)

@@ -164,7 +164,9 @@ def discover(seconds=2.5):
             label = props.get('ty') or name.split('.')[0]
             key = (label, ip)
             if key in out and scheme == 'https': continue      # stesso scanner in http e https: tengo http
-            out[key] = {'backend': 'escl', 'id': base, 'name': f'{label} · network'}
+            # (5.32) uno scanner USB condiviso da LanUSB (opzione "scanner di rete senza driver") si dice com'e'
+            via = 'LAN USB' if props.get('note') == 'LanUSB' else 'network'
+            out[key] = {'backend': 'escl', 'id': base, 'name': f'{label} · {via}'}
     finally:
         zc.close()
     return list(out.values())

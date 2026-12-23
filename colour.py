@@ -159,13 +159,15 @@ _ICC = {}
 
 def icc_profile(space='srgb'):
     if space in _ICC: return _ICC[space]
-    M = M_ADOBE if space == 'adobe' else M_SRGB
+    M = M_ADOBE if space == 'adobe' else M_SRGB; bn = space == 'grigio'
     A = adapt(D65, D50) @ M                             # primari adattati al bianco D50 del PCS
     name = 'SCN sRGB IEC61966-2.1' if space == 'srgb' else 'SCN Adobe RGB (1998) compatible'
-    trc = _curve(space)
+    if bn: name = 'SCN Grey, sRGB tone curve'                    # (5.32) un canale solo, per i file in bianco e nero
+    trc = _curve('srgb' if bn else space)
     tags = [(b'desc', _desc_tag(name)), (b'cprt', _text_tag('No copyright, use freely')),
             (b'wtpt', _xyz_tag(D50)), (b'rXYZ', _xyz_tag(A[:, 0])), (b'gXYZ', _xyz_tag(A[:, 1])), (b'bXYZ', _xyz_tag(A[:, 2])),
             (b'rTRC', trc), (b'gTRC', trc), (b'bTRC', trc)]
+    if bn: tags = tags[:3] + [(b'kTRC', trc)]
     n = len(tags); off = 128 + 4 + 12 * n
     table = b''; data = b''; seen = {}
     for sig, body in tags:
@@ -178,7 +180,7 @@ def icc_profile(space='srgb'):
     while len(data) % 4: data += b'\0'
     size = off + len(data)
     now = datetime.datetime(2026, 1, 1)
-    hdr = struct.pack('>I', size) + b'lcms' + struct.pack('>I', 0x02100000) + b'mntr' + b'RGB ' + b'XYZ ' + \
+    hdr = struct.pack('>I', size) + b'lcms' + struct.pack('>I', 0x02100000) + b'mntr' + (b'GRAY' if bn else b'RGB ') + b'XYZ ' + \
         struct.pack('>6H', now.year, now.month, now.day, 0, 0, 0) + b'acsp' + b'MSFT' + b'\0' * 4 + b'\0' * 8 + \
         b'\0' * 8 + struct.pack('>I', 0) + b''.join(_s15(v) for v in D50) + b'\0' * 4 + b'\0' * 16 + b'\0' * 28
     assert len(hdr) == 128, len(hdr)
@@ -271,10 +273,10 @@ def tiff_with_icc(buf, icc):
     return bytes(buf)
 
 
-def finish(buf, ext, medium=None):
+def finish(buf, ext, medium=None, grigio=False):
     """Bytes del file (cv2.imencode) -> con il profilo ICC dello spazio scelto."""
     try:
-        icc = current_icc(medium)
+        icc = icc_profile('grigio') if grigio else current_icc(medium)
         if ext.lower() in ('.jpg', '.jpeg'): return jpeg_with_icc(buf, icc)
         if ext.lower() in ('.tif', '.tiff'): return tiff_with_icc(buf, icc)
     except Exception:

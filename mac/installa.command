@@ -35,9 +35,16 @@ fine_male() {
 OSV=$(sw_vers -productVersion 2>/dev/null)
 echo "---- $(date '+%Y-%m-%d %H:%M:%S') · install · macOS $OSV · $(uname -m) · da: $QUI" >> "$ILOG" 2>/dev/null
 
-if [ "${OSV%%.*}" -lt 14 ] 2>/dev/null; then
-  dico "SCN needs macOS 14 (Sonoma) or newer. This Mac has macOS $OSV." \
-       "SCN ha bisogno di macOS 14 (Sonoma) o piu' recente. Questo Mac ha macOS $OSV."
+# (5.32) da macOS 13.4 (Ventura). Prima serviva macOS 14.
+OSM=${OSV%%.*}; OSN=${OSV#*.}; OSN=${OSN%%.*}; [ "$OSN" = "$OSV" ] && OSN=0
+if [ "$OSM" -lt 13 ] 2>/dev/null; then
+  dico "SCN needs macOS 13 (Ventura) or newer. This Mac has macOS $OSV." \
+       "SCN ha bisogno di macOS 13 (Ventura) o piu' recente. Questo Mac ha macOS $OSV."
+  fine_male "macOS $OSV"
+fi
+if [ "$OSM" -eq 13 ] 2>/dev/null && [ "$OSN" -lt 4 ] 2>/dev/null; then
+  dico "SCN needs macOS 13.4 or newer. This Mac has macOS $OSV: update it in System Settings > General > Software Update." \
+       "SCN ha bisogno di macOS 13.4 o piu' recente. Questo Mac ha macOS $OSV: aggiornalo da Impostazioni di Sistema > Generali > Aggiornamento Software."
   fine_male "macOS $OSV"
 fi
 

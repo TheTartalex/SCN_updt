@@ -65,6 +65,26 @@ def _tiff_plain(path):
         return None
 
 
+def tiff_grigio(path):
+    """(5.32) TIFF in scala di grigi scritto da write_tiff -> (H,W) o (H,W,2) con la trasparenza, 8 o 16 bit; altrimenti None"""
+    import struct
+    try:
+        with open(path, 'rb') as fh:
+            hd = fh.read(8)
+            if hd[:4] != b'II*\0': return None
+            fh.seek(struct.unpack('<I', hd[4:])[0]); T = {}
+            for _ in range(struct.unpack('<H', fh.read(2))[0]):
+                t, typ, cnt, val = struct.unpack('<HHI4s', fh.read(12)); T[t] = (cnt, struct.unpack('<H', val[:2])[0] if typ == 3 else struct.unpack('<I', val)[0])
+            W, H, spp = T[256][1], T[257][1], T.get(277, (1, 1))[1]
+            if spp not in (1, 2) or T.get(259, (1, 1))[1] != 1 or T[262][1] != 1 or T[273][0] != 1: return None
+            bps = T[258][1]
+        if bps not in (8, 16): return None
+        a = np.fromfile(path, '<u2' if bps == 16 else np.uint8, W * H * spp, offset=T[273][1])
+        return a.reshape((H, W) if spp == 1 else (H, W, spp))
+    except Exception:
+        return None
+
+
 def load_raw(path):
     """-> (array RGB uint16/uint8 come nel file, valore massimo, dpi o None)."""
     a = _tiff_plain(path)
@@ -88,10 +108,28 @@ def load_raw(path):
     return a, mx, dpi
 
 
-def write_tiff(path, rgb, dpi=None, icc=None):
-    """TIFF non compresso a una striscia (8 o 16 bit, RGB): si scrive alla velocita' del disco, senza comprimere.
+def _exif_tag(exif):
+    """(5.32) i dati EXIF (Image.Exif().tobytes()) nelle voci di un TIFF -> ([voci principali], [voci della parte Exif]), ognuna
+    (numero, tipo, byte). Solo testi e byte: e' tutto quello che SCN ci scrive"""
+    from PIL import Image
+    ex = Image.Exif(); ex.load(exif)
+    def voci(d):
+        out = []
+        for t, v in d.items():
+            if isinstance(v, str): out.append((int(t), 2, v.encode('ascii', 'replace') + b'\0'))
+            elif isinstance(v, (bytes, bytearray)): out.append((int(t), 1 if t == 0x9C9C else 7, bytes(v)))
+            elif isinstance(v, tuple) and v and all(isinstance(x, int) and 0 <= x < 256 for x in v): out.append((int(t), 1, bytes(v)))
+        return sorted(out)
+    sotto = voci(ex.get_ifd(0x8769))
+    return [v for v in voci(ex) if v[0] not in (0x8769, 700, 34675)], sotto
+
+
+def write_tiff(path, rgb, dpi=None, icc=None, xmp=None, exif=None):
+    """TIFF non compresso a una striscia (8 o 16 bit; RGB, grigio, o uno dei due con la trasparenza in coda): si scrive alla velocita' del disco, senza comprimere.
     Va su un nome temporaneo e poi prende il nome vero: un file a meta' non sembra mai finito."""
     import struct
+    if rgb.nbytes > 4.2e9: raise RuntimeError('this image is too big for a TIFF file (more than 4 GB): use a lower resolution')
+    ex0, ex1 = _exif_tag(exif) if exif else ([], [])
     a = rgb if rgb.ndim == 3 else rgb[..., None]
     H, W, spp = a.shape
     bps = 16 if a.dtype == np.uint16 else 8
@@ -103,7 +141,7 @@ def write_tiff(path, rgb, dpi=None, icc=None):
         data_len = W * H * spp * bps // 8
         ifd = fh.tell()
         if ifd % 2: fh.write(b'\0'); ifd += 1
-        n_tags = 13 if icc else 12; extra = bytearray(); extra_off = ifd + 2 + n_tags * 12 + 4
+        n_tags = 12 + bool(icc) + (spp in (2, 4)) + bool(xmp) + len(ex0) + bool(ex1); extra = bytearray(); extra_off = ifd + 2 + n_tags * 12 + 4
 
         def add_extra(b):
             off = extra_off + len(extra); extra.extend(b)
@@ -111,11 +149,19 @@ def write_tiff(path, rgb, dpi=None, icc=None):
             return off
         r = int(round(float(dpi or 300) * 10000))
         tags = [(256, 4, 1, W), (257, 4, 1, H),
-                (258, 3, spp, add_extra(struct.pack('<' + 'H' * spp, *([bps] * spp))) if spp > 2 else bps),
+                (258, 3, spp, add_extra(struct.pack('<' + 'H' * spp, *([bps] * spp))) if spp > 2 else bps | bps << 16 if spp == 2 else bps),
                 (259, 3, 1, 1), (262, 3, 1, 2 if spp >= 3 else 1), (273, 4, 1, 8), (277, 3, 1, spp), (278, 4, 1, H),
                 (279, 4, 1, data_len), (282, 5, 1, add_extra(struct.pack('<II', r, 10000))),
                 (283, 5, 1, add_extra(struct.pack('<II', r, 10000))), (296, 3, 1, 2)]
+        if spp in (2, 4): tags.append((338, 3, 1, 2))                        # l'ultimo canale e' trasparenza
+        if xmp: tags.append((700, 1, len(xmp), add_extra(bytes(xmp))))
         if icc: tags.append((34675, 7, len(icc), add_extra(bytes(icc))))      # profilo colore dentro il file
+        posto = lambda b: struct.unpack('<I', b.ljust(4, b'\0'))[0] if len(b) <= 4 else add_extra(b)      # fino a 4 byte stanno nella voce stessa
+        for t, typ, b in ex0: tags.append((t, typ, len(b), posto(b)))
+        if ex1:                                                              # (5.32) la parte Exif: data scritta sulla foto e data di scansione
+            v1 = [(t, typ, len(b), posto(b)) for t, typ, b in ex1]
+            tags.append((0x8769, 4, 1, add_extra(struct.pack('<H', len(v1)) + b''.join(struct.pack('<HHII', *v) for v in v1) + struct.pack('<I', 0))))
+        assert len(tags) == n_tags
         out = struct.pack('<H', len(tags))
         for t, typ, cnt, val in sorted(tags):
             if typ == 3 and cnt == 1: out += struct.pack('<HHIHH', t, typ, cnt, val, 0)
@@ -123,6 +169,50 @@ def write_tiff(path, rgb, dpi=None, icc=None):
         fh.write(out + struct.pack('<I', 0)); fh.write(bytes(extra))
         fh.seek(4); fh.write(struct.pack('<I', ifd))
     os.replace(tmp, path)
+
+
+def tiff_metti_exif(buf, exif):
+    """(5.32) un TIFF gia' scritto (da Pillow, compresso) con in piu' i dati EXIF: Pillow, se gli si danno anche altre voci, li
+    lascia fuori e la data scritta sulla foto non arrivava ai programmi. Si riscrive solo l'elenco delle voci, in coda"""
+    import struct
+    b = bytearray(buf)
+    if b[:4] not in (b'II*\0', b'MM\0*'): return bytes(b)
+    e = '<' if b[:2] == b'II' else '>'; ex0, ex1 = _exif_tag(exif); ifd = struct.unpack(e + 'I', b[4:8])[0]; n = struct.unpack(e + 'H', b[ifd:ifd + 2])[0]
+    V = {struct.unpack(e + 'H', b[ifd + 2 + 12 * i:ifd + 4 + 12 * i])[0]: bytes(b[ifd + 2 + 12 * i:ifd + 14 + 12 * i]) for i in range(n)}; fine = bytes(b[ifd + 2 + 12 * n:ifd + 6 + 12 * n])
+
+    def voce(t, typ, v):
+        if len(v) > 4:
+            if len(b) % 2: b.append(0)
+            v, off = struct.pack(e + 'I', len(b)), v; b.extend(off); return struct.pack(e + 'HHI', t, typ, len(off)) + v
+        return struct.pack(e + 'HHI', t, typ, len(v)) + v.ljust(4, b'\0')
+    for x in ex0: V[x[0]] = voce(*x)
+    if ex1:
+        v1 = [voce(*x) for x in ex1]
+        if len(b) % 2: b.append(0)
+        V[0x8769] = struct.pack(e + 'HHII', 0x8769, 4, 1, len(b)); b.extend(struct.pack(e + 'H', len(v1)) + b''.join(v1) + struct.pack(e + 'I', 0))
+    if len(b) % 2: b.append(0)
+    b[4:8] = struct.pack(e + 'I', len(b)); b.extend(struct.pack(e + 'H', len(V)) + b''.join(V[t] for t in sorted(V)) + fine)
+    return bytes(b)
+
+
+def bit_veri(a):
+    """(5.32) quanti bit porta davvero una lettura: 8 per uint8; per uint16 si guarda se i bit bassi sono sempre zero (12 o 14 bit
+    spostati in alto) o solo la copia di quelli alti (8 bit allargati a 16 dal driver). -> 8..16"""
+    if a.dtype != np.uint16: return 8
+    s = max(1, int((a.size / 3e6) ** 0.5)); v = a[::s, ::s].ravel()
+    if not v.size or v.max() == v.min(): return 16                    # tutta uguale: non si puo' dire
+    b = int(np.bitwise_or.reduce(v)); z = 0
+    while z < 8 and not (b >> z) & 1: z += 1
+    if z >= 2: return 16 - z
+    for n in (8, 10, 12, 14):
+        t = (v >> (16 - n)).astype(np.uint32)
+        if np.array_equal((t << (16 - n)) | (t >> (2 * n - 16)), v): return n
+    return 16
+
+
+def otto(a):
+    """uint16 -> uint8 arrotondato (0..65535 -> 0..255)"""
+    return a if a.dtype == np.uint8 else ((np.arange(65536, dtype=np.uint32) * 255 + 32767) // 65535).astype(np.uint8)[a]
 
 
 def tiff_dpi(path):
@@ -827,6 +917,91 @@ def sharpen16(img, amount, dpi, rows=1024):
         out[y:min(img.shape[0], y + rows)] = r[y - a:y - a + min(rows, img.shape[0] - y)].astype(np.uint16)
     _parallel(strip, range(0, img.shape[0], rows))
     return out
+
+
+# ---------------------------------------------------------------- (5.32) i comandi della pellicola cambiati dopo la scansione
+# di TheTartalex (pull request #1), adattata: serve alla modalita' esperto del pannello R (esperto.py)
+RITOCCHI = {'luce': (-2.0, 2.0, 0.0), 'contrasto': (0.5, 2.0, 1.0), 'temp': (-1.0, 1.0, 0.0), 'tinta': (-1.0, 1.0, 0.0), 'nitid': (0.0, 2.0, 0.0)}
+
+
+def ritocchi(v):
+    """exposure, contrast, temp, tint, sharpen: completi e dentro i limiti dei cursori della pellicola"""
+    o = {}
+    for k, (lo, hi, d) in RITOCCHI.items():
+        try: x = float((v or {}).get(k, d))
+        except (TypeError, ValueError): x = d
+        o[k] = round(min(hi, max(lo, x if np.isfinite(x) else d)), 2)
+    return o
+
+
+def _tone_inv(y):
+    """al contrario di _tone (senza esposizione): dal tono della stampa alla luce"""
+    a, b, c, d, e = 2.51, 0.03, 2.43, 0.59, 0.14
+    q = np.clip(y, 0, 1) * ((a + b) / (c + d + e))
+    A, B = a - q * c, b - q * d
+    return (-B + np.sqrt(np.maximum(B * B + 4 * A * q * e, 0))) / (2 * A)
+
+
+def ritocco_curve(da, a, tipo):
+    """(3, 65536) RGB: dal valore del fotogramma convertito coi comandi 'da' a quello che avrebbe coi comandi 'a'. Ogni passo di
+    convert_frame dopo le misure del rullino e' una curva per canale: si torna indietro e si rifa' coi numeri nuovi, senza
+    riscansionare. Cio' che era gia' bianco o nero pieno resta senza dettaglio."""
+    v = np.arange(65536, dtype=np.float64) / 65535
+    y = np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4); out = []
+    for c in range(3):
+        if tipo == 'diapo':
+            f = lambda k: (1 + 0.12 * k['temp'], 1 - 0.10 * k['tinta'], 1 - 0.12 * k['temp'])[c] * 2.0 ** k['luce']
+            x = 0.18 * np.power(np.maximum(y / f(da), 1e-9) / 0.18, a['contrasto'] / da['contrasto']) * f(a) if a['contrasto'] != da['contrasto'] else y / f(da) * f(a)
+            r = np.clip(x, 0, 1)
+        else:
+            f = lambda k: 0.0 if tipo == 'bn' else (0.035 * k['temp'], -0.030 * k['tinta'], -0.035 * k['temp'])[c]
+            n = np.log10(np.maximum(_tone_inv(y) / 2.0 ** da['luce'], 1e-7)) / 2.4 + 1.0
+            n = 0.62 + (n - f(da) - 0.62) / da['contrasto'] * a['contrasto'] + f(a)
+            r = _tone(np.power(10.0, (n - 1.0) * 2.4), a['luce'])
+        s = np.where(r <= 0.0031308, r * 12.92, 1.055 * np.power(r, 1 / 2.4) - 0.055)
+        if tipo != 'diapo': s[0] = 0.0
+        out.append(np.clip(s * 65535 + 0.5, 0, 65535).astype(np.uint16))
+    return np.stack(out)
+
+
+def sfoca_indietro(img, amount, dpi, giri=14):
+    """toglie la nitidezza messa da sharpen16 (stesso raggio): si cerca l'immagine che, resa nitida, da' questa"""
+    if amount <= 0: return img
+    sig = max(0.6, 1.1 * dpi / 2400.0); out = np.empty_like(img)
+    for c in range(img.shape[2]):                                 # un canale per volta: un fotogramma a 6400 dpi non riempie la memoria
+        y = img[..., c].astype(np.float32); t = y
+        for _ in range(giri): t = (y + amount * cv2.GaussianBlur(t, (0, 0), sig)) / (1 + amount)
+        out[..., c] = np.clip(t + 0.5, 0, 65535).astype(np.uint16)
+    return out
+
+
+def _matrice(img, M, spazio, indietro):
+    """spazio colore e calibrazione del fotogramma (colour.convert): tolti per lavorare come durante la conversione, poi rimessi"""
+    import colour
+    A = np.linalg.inv(np.asarray(M, np.float64)) if indietro else np.asarray(M, np.float64)
+    v = np.arange(65536, dtype=np.float64) / 65535
+    dec = (np.power(v, colour.ADOBE_GAMMA) if indietro and spazio == 'adobe' else colour.srgb_to_lin(v)).astype(np.float32)
+    out = np.empty_like(img); Mb = A[::-1, ::-1].astype(np.float32); sp = 'srgb' if indietro else spazio
+    def st(i): out[i:i + 512] = np.round(np.clip(colour.lin_to_space(np.clip(dec[img[i:i + 512]] @ Mb.T, 0, 1), sp), 0, 1) * 65535).astype(np.uint16)
+    _parallel(st, range(0, img.shape[0], 512)); return out
+
+
+def ritocca(img, reg, a, dpi, intera=True):
+    """img BGR (8 o 16 bit) di un fotogramma scansionato coi comandi 'reg' -> BGR a 16 bit coi comandi 'a'. intera=False: anteprima
+    rimpicciolita, la nitidezza li' non si vede e non si tocca"""
+    da, a = ritocchi(reg), ritocchi(a); tipo = reg.get('tipo') or 'colore'
+    if tipo == 'bn': da.update(temp=0.0, tinta=0.0); a.update(temp=0.0, tinta=0.0)
+    if da == a: return img
+    r = img if img.dtype == np.uint16 else img.astype(np.uint16) * 257; M = reg.get('M'); nit = intera and da['nitid'] != a['nitid']
+    if M: r = _matrice(r, M, reg.get('spazio') or 'srgb', True)
+    if nit: r = sfoca_indietro(r, da['nitid'], reg.get('dpi') or dpi)
+    if any(da[k] != a[k] for k in ('luce', 'contrasto', 'temp', 'tinta')):
+        L = ritocco_curve(da, a, tipo); q = np.empty_like(r)
+        def st(i):
+            for c in range(3): q[i:i + 512, :, c] = L[2 - c][r[i:i + 512, :, c]]
+        _parallel(st, range(0, r.shape[0], 512)); r = q
+    if nit and a['nitid']: r = sharpen16(r, a['nitid'], reg.get('dpi') or dpi)
+    return _matrice(r, M, reg.get('spazio') or 'srgb', False) if M else r
 
 
 def expand_corners(c, m):

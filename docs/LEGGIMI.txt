@@ -11,6 +11,60 @@ PRIMA VOLTA (pacchetto autonomo per Windows 10/11 a 64 bit)
   Problemi? In SCN: LOG > "report a problem" e manda lo zip che crea. Se SCN non si apre: DIAGNOSI.bat.
   Mac e Linux, e come fare il beta test: BETA.txt.
 
+NOVITA' 5.32 · INSTANT, LIVELLI E CURVE, SCANNER CONDIVISO, AGGIORNAMENTO CON UN CLIC, MACOS 13
+  - INSTANT, il tasto nuovo in CUT, staccato accanto a on / off / torn: Polaroid 600 / SX-70 / i-Type, Round Frame, Go,
+    Spectra e 500, Instax Mini, Square e Wide, pellicole a strappo (serie 100, 80 e 4x5), rullini 20 e 30, Kodak Instant e
+    Fotorama. SCN cerca sul vetro le misure della loro carta, le righe del bordo e della finestra, e tiene tutta la cornice
+    anche quando e' bianca come il coperchio; va anche col coperchio nero. Le altre foto si tagliano come sempre: si possono
+    mischiare. Acceso con l'anteprima gia' sul vetro aggiorna i riquadri; resta acceso al prossimo avvio.
+    Provato su 80 Polaroid vere scansionate da altri: 76 riquadri giusti; tagli entro 0,35 mm 68 volte, gli altri quasi tutti a
+    mezzo millimetro. Gli altri formati sono provati su vetri simulati. Meglio lasciare un po' di spazio tra una e l'altra.
+  - ISTANTANEE ANCHE CON CUT ON (segnalazione di un utente, Canon MG5100: 4 Polaroid sul vetro, 3 tagliate male): la cornice
+    chiara si cerca anche nel taglio normale, col lato largo dalla parte giusta. Archivio di prova: 126 tagli su 126 identici
+    al pixel alla 5.31.
+  - IL NOME DELLE FOTO (richiesta di un utente): un clic sul nome della scheda, si scrive, Invio. La copia col nome nuovo e' in
+    cut\named (negli archivi vecchi pronte_con_nomi) e nelle copie JPEG / TIFF di export; il file in cut tiene il suo numero, che
+    serve ad abbinare fronte, retro e scansione. Vale anche per i fotogrammi; il retro prende il nome del suo fronte.
+  - SCN per Mac parte da macOS 13.4 (prima serviva macOS 14). Tre librerie dell'app sono compilate per macOS 14: per il 13
+    l'app ne porta con se' una versione adatta (numpy, OpenCV 4.12 su Intel, onnxruntime 1.23 su Apple Silicon) e la usa
+    solo li'. Da macOS 14 in su SCN usa esattamente le librerie di prima. Su macOS 13.0-13.3 dice di aggiornare Ventura.
+    Provato su 80 scansioni vere con le due versioni di OpenCV: stesso tipo di taglio in tutte, differenza massima
+    0,5 mm; volti trovati e riconosciuti uguali. Da provare su un Mac vero con macOS 13.
+  Le novita' qui sotto nascono dalla proposta di TheTartalex su GitHub (pull request #1), riviste, corrette e adattate a SCN:
+  - PANNELLO PRIMA / DOPO, piu' strumenti e un ordine nuovo: in alto i livelli con l'istogramma (uno solo: la riga bianca e' il
+    risultato), poi restauro e polvere, luce, colore, curve, rumore e nitidezza (anche con la rete SCUNet, che si scarica solo a
+    richiesta) e retino di stampa, occhi rossi, carta e inchiostro. Si apre su ogni foto e fotogramma, anche senza restauro; sulla
+    pellicola ci sono anche i suoi comandi, che volendo valgono per le scansioni dopo. SHOW CHANGES, in basso, mostra dove la
+    foto e' cambiata. L'originale non si tocca mai.
+  - ZOOM NEL PANNELLO PRIMA / DOPO, come nel ritaglio: mouse, rotella = zoom dove c'e' il puntatore e Shift + rotella = di lato;
+    trackpad, pizzico = zoom e due dita = spostarsi; trascinando ci si sposta, anche con uno strumento in mano. Doppio clic =
+    pixel veri / foto intera; tasti + − 0 e i tasti in basso a destra. Ingrandita, il pezzo che guardi arriva ai pixel veri,
+    prima e dopo. I tasti BEFORE / AFTER / COMPARE non stanno piu' sopra la foto: escono dal bordo sinistro quando il mouse
+    arriva sulla linea chiara, a meta' altezza (o tasti 1, 2, 3).
+  - AGGIORNAMENTO CON UN CLIC: quando esce una versione nuova l'avviso ha UPDATE. SCN la scarica dalle Release ufficiali,
+    controlla l'impronta SHA-256, la prova a parte, si chiude, si aggiorna e si riapre. Se la versione nuova non parte torna da
+    sola quella di prima. Che si installi da sola alla chiusura e' una scelta (SETTINGS > updates), spenta di partenza.
+  - SCANNER CONDIVISO (finestra SCANNER, spento di partenza): lo scanner resta attaccato a un computer e gli altri SCN della
+    stessa rete lo usano a turno. Si abbinano una volta con un codice; il collegamento e' cifrato e vale solo sulla rete locale.
+    C'e' anche l'accordo con LAN USB, per chi usa quel programma con lo stesso scanner (spento di partenza).
+  - FOLDER > settings: copie delle foto finite con i nomi, le sottocartelle e i formati scelti da te, e una copia di sicurezza su
+    un altro disco. Spento di partenza. SCN tocca solo i file che ha scritto lui; una copia cambiata da te non si sovrascrive.
+  - SETTINGS: lingua, aspetto, suoni, spazio colore, modelli AI (dove stanno, controlla, elimina) e aggiornamenti in una
+    finestra sola. La finestra SCANNER parla solo dello scanner.
+  - BIANCO E NERO: le foto in b/w e la pellicola in bianco e nero si salvano con un canale solo (file piu' leggeri, nessuna
+    dominante); la pellicola in bianco e nero ha il TIFF a 16 bit veri.
+  - EXPORT TIFF a 16 bit: le stampe scansionate a 48 bit si esportano a 16 bit con polvere, restauro, livelli e curve rifatti sulla
+    scansione a 16 bit (non si allungano gli 8 bit), con data, profilo colore e dpi.
+  - Stampe oltre 1200 dpi quando lo scanner ci arriva: il numero si scrive a mano e SCN dice quanta memoria serve.
+  - ARM: SCN riconosce i computer Windows e Linux con processore ARM e prende i componenti adatti. Da provare su uno vero.
+  - SCN.command adesso usa SCN.sh (era una copia rimasta indietro); un terminale sotto Rosetta non prende piu' il Python
+    per Intel; su un Linux a 32 bit SCN dice subito che serve un sistema a 64 bit.
+  - SCN.sh lanciato a mano su un Mac Intel: si installano le ultime versioni di onnxruntime, rawpy e zeroconf che
+    esistono per Intel (con le versioni fisse della 5.31 la lettura dei retri e il verso automatico restavano fuori).
+  - FILE CON PIU' PAGINE (segnalati da sickn33 su GitHub): due TIFF a piu' pagine con lo stesso nome non si sovrascrivono piu',
+    ne' l'originale messo via ne' le pagine in attesa; ogni pagina tiene i suoi dpi; le pagine si separano solo quando il file
+    e' arrivato tutto; si leggono anche i PDF che scrivono a parte la lunghezza delle immagini.
+
 NOVITA' 5.31 · LE CORREZIONI DELLA PRIMA SEGNALAZIONE
   - PELLICOLA CON PIU' DI UN EPSON (primo report di un utente: V850 Pro + stampante Epson): SCN apriva il primo driver
     Epson dell'elenco, che poteva essere quello della stampante, e la scansione non partiva. Adesso apre il driver dello

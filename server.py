@@ -7,7 +7,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 T_START = time.time()
-VERSION = '5.31'
+VERSION = '5.32'
 JXL_OK = None                 # JPEG XL: componente pillow-jxl presente? (si controlla all'avvio)
 
 
@@ -65,6 +65,11 @@ def open_splash():
 
 
 if __name__ == '__main__':
+    try:                                               # (5.32) prima di caricare il resto: aperto mentre si aggiorna, si riapre da solo alla fine
+        import aggiorna
+        _via = aggiorna.in_corso()
+    except Exception: _via = False
+    if _via: sys.exit(0)
     open_splash()
 
 
@@ -100,6 +105,7 @@ except Exception:
            'Manca un componente o un file e\' danneggiato. Esegui DIAGNOSI.bat e manda diagnosi.txt.\n\n'
            f'Python: {sys.executable}\n\n' + traceback.format_exc())
 
+import macchina
 import layout as LY                                                     # (5.03) i nomi dell'archivio
 DIR_MINI = core.DIR_MINI; os.makedirs(DIR_MINI, exist_ok=True)          # (5.03) quella di core (era definita due volte)
 
@@ -164,7 +170,7 @@ class Hub:
                             polvere=bool(self.state['polvere']), restauro=bool(self.state['restauro']), svg=bool(self.state['svg']))
         # (4.53) SCONTORNO: on (SCN scontorna) / off (il riquadro com'e') / pezzi (strappata in pezzi). 'pezzi' vale per una
         # sessione: alla riapertura si torna a 'on', cosi' le foto normali non escono a pezzi per una scelta dimenticata
-        if self.state.get('taglio') not in ('on', 'off'): self.state['taglio'] = 'on'
+        if self.state.get('taglio') not in ('on', 'instant', 'off'): self.state['taglio'] = 'on'      # (5.32) instant resta: le altre foto si tagliano come sempre
         core.QUALITY['taglio'] = self.state['taglio']
         self.state.setdefault('supporto', 'auto'); self.state.setdefault('tipo', 'auto')
         if not self.state.get('auto_328'):                # da questa versione si parte in AUTO (stampe, negativi, diapositive)
@@ -215,6 +221,7 @@ class Hub:
                 # (solo verso il basso: il massimo di un driver puo' essere interpolato, quindi non si sale oltre 6400)
                 info = self.state.get('scanner_info') or {}
                 rm = float(info.get('res_max') or (max(info.get('resolutions') or [0]) if len(info.get('resolutions') or []) < 60 else 0) or 0)
+                rm = max(rm, float(info.get('ottica') or 0))
                 if 0 < rm < top: top = int(rm)
         except Exception:
             pass
@@ -227,7 +234,10 @@ class Hub:
         if not (3 <= len(raw) < 60): return None
         try: r = sorted({int(float(x)) for x in raw if float(x) >= 50})
         except Exception: return None
-        return r if len(r) >= 3 else None
+        if len(r) < 3: return None
+        # (5.32) l'elenco del driver puo' valere per il vetro intero e fermarsi prima dell'ottica: sopra si aggiungono gli scatti tondi
+        m = self.print_max()
+        return r + [d for d in (1600, 2400, 3200, 4800, 6400, 9600, 12800) if r[-1] < d < m] + ([m] if m > r[-1] else [])
 
     def print_max(self):
         """il massimo VERO dello scanner per le stampe: risoluzione ottica dal driver (TWAIN), se no la piu' alta che
@@ -236,7 +246,9 @@ class Hub:
         opt = lim.get('ottica') if isinstance(lim.get('ottica'), (int, float)) and lim.get('ottica') > 0 else None
         top = info.get('res_max') or (max(info.get('resolutions') or [0]) if len(info.get('resolutions') or []) < 60 else 0)
         try:
-            v = int(float(opt or top or 1200))      # l'ottica (TWAIN) vince: il massimo WIA vale per il vetro intero
+            ott = float(info.get('ottica') or 0); top = float(top or 0)
+            if ott < 2400: ott = max(ott, top)          # (5.32) un'ottica cosi' bassa puo' essere un driver che non la sa: vale il massimo
+            v = int(float(opt or ott or 1200))      # l'ottica (TWAIN) vince: il massimo WIA vale per il vetro intero
         except Exception:
             v = 1200
         return max(300, min(12800, v))
@@ -272,7 +284,7 @@ class Hub:
                         t0=self.job_t0, pending_fronts=len(self.fronts()), device=self.device_json(),
                         first_run=not self.state.get('setup_done'), film_preview=self.film_live,
                         has_raw=self.preview_raw is not None, film_geo=self.film_geo, fkind=getattr(self, 'film_kind', None),
-                        layout=LY.public_info(), update=dict(UPDATE) or None)                         # (5.29) versione nuova                                                        # (5.03) i nomi dell'archivio per la pagina
+                        nomi=core.nomi_load(), layout=LY.public_info(), update=dict(UPDATE) or None, agg=agg_json(), cond=cond_json())                         # (5.29) versione nuova                                                        # (5.03) i nomi dell'archivio per la pagina
 
     def device_json(self):
         sc = self.state.get('scanner') or {}; info = self.state.get('scanner_info') or {}
@@ -324,7 +336,7 @@ class Hub:
                     supporto=s.get('supporto', 'auto'), tipo=s.get('tipo', 'auto'), dpi_film=int(s.get('dpi_film', 3200)),
                     luce=float(s.get('luce', 0.0)), contrasto=float(s.get('contrasto', 1.0)), film_max=self.film_max(),
                     print_max=self.print_max(), print_steps=self.res_steps(), res_known=bool(s.get('scanner_info') or s.get('film_limits')), formato=s.get('formato', 'png'), jxl_ok=JXL_OK,
-                    film_speed=core.film_speed(), spazio=s.get('spazio', 'srgb'), deep=s.get('deep', 'off'), aggiorna='on' if s.get('aggiorna', True) else 'off', ai_auto='on' if s.get('ai_auto', True) else 'off', pr48=bool(s.get('pr48')), taglio=s.get('taglio', 'on'), prpass=str(int(s.get('prpass') or 1)), polvere=bool(s.get('polvere')), restauro=bool(s.get('restauro')), svg=bool(s.get('svg')), deep_status=deep.status(), sempre=bool(s.get('sempre_attivo')),
+                    film_speed=core.film_speed(), spazio=s.get('spazio', 'srgb'), deep=s.get('deep', 'off'), aggiorna='on' if s.get('aggiorna', True) else 'off', aggiorna_auto='on' if s.get('aggiorna_auto') else 'off', film_lega='on' if s.get('film_lega') else 'off', ai_auto='on' if s.get('ai_auto', True) else 'off', pr48=bool(s.get('pr48')), taglio=s.get('taglio', 'on'), prpass=str(int(s.get('prpass') or 1)), polvere=bool(s.get('polvere')), restauro=bool(s.get('restauro')), svg=bool(s.get('svg')), deep_status=deep.status(), sempre=bool(s.get('sempre_attivo')),
                     ocr_engine=core.ocr.engine_name(), **{k: s.get(k, v) for k, v in FILM_OPTS.items()})
 
     def cmd_pick(self, x, y):
@@ -338,6 +350,9 @@ class Hub:
             self.set_status('I can’t see the edges of a photo there. Click right in the middle of the photo, '
                             'or drag a box around it.', 'warn')
             return {'found': False}
+        if core.QUALITY.get('taglio') == 'instant':                         # (5.32) la carta intera dell'istantanea
+            try: r = engine.instant_attorno(img, PREVIEW_DPI, r, self.bg, self.contrast)
+            except Exception as e: core.log_line(f'instant, clic: {e}')
         (cx, cy), (w, h), a = r
         r = ((float(cx), float(cy)), (float(w), float(h)), float(a))
         with self.lock:
@@ -353,6 +368,28 @@ class Hub:
         self.set_status(f'Photo found ({wmm:.0f} × {hmm:.0f} mm). {n} ready: click any other photo, then SCAN.')
         self.push('boxes', boxes=self.boxes_json())
         return {'found': True, 'n': n}
+
+    def cmd_instant(self):
+        """(5.32) INSTANT acceso o spento con l'anteprima gia' sul vetro: i riquadri si ricalcolano da soli, ma solo se sono
+        ancora quelli trovati da SCN (spostati, disegnati a mano o gia' scansionati: non si toccano)"""
+        img = self.preview_img; ora = [b['rect'] for b in self.boxes]
+        if (self.busy or img is None or self.preview is None or self.film_live or self.state.get('supporto') == 'pellicola'
+                or img.ndim != 3 or not ora or any(b.get('state') != 'todo' or b.get('whole') for b in self.boxes)): return
+        acceso = core.QUALITY.get('taglio') == 'instant'
+        def lavora():
+            try:
+                def uguali(a, b): return len(a) == len(b) and all(np.allclose(np.hstack([*x[:2], x[2]]), np.hstack([*y[:2], y[2]]), atol=0.6) for x, y in zip(a, b))
+                prima, _, _ = engine.find_prints(img, PREVIEW_DPI, instant=not acceso)
+                if not uguali(ora, [r for r, _ in prima]):
+                    return self.set_status('You changed the boxes by hand, so they stay as they are. To find the photos again, press PREVIEW ONLY.')
+                nuove = [r for r, _ in engine.find_prints(img, PREVIEW_DPI, instant=acceso)[0]]
+                if uguali(ora, nuove): return
+                with self.lock:
+                    if self.busy or self.preview_img is not img or [b['rect'] for b in self.boxes] != ora: return
+                    self.boxes = [{'rect': r, 'on': True, 'state': 'todo', 'whole': False} for r in nuove]
+                self.push('boxes', boxes=self.boxes_json())
+            except Exception as e: core.log_line(f'instant: {e}')
+        threading.Thread(target=lavora, daemon=True).start()
 
     def boxes_json(self):
         out = []
@@ -417,6 +454,7 @@ class Hub:
         self.busy = on
         self.job_t0 = time.time() if on else None
         self.push('busy', on=on, t0=self.job_t0, reviewed=self.reviewed)
+        if not on: import copie; copie.sveglia()              # (5.32) finito un lavoro: le copie di FOLDER
 
     # --- comandi
     def cmd_preview(self, auto=False, path=None):
@@ -459,6 +497,7 @@ class Hub:
                 self.state['counter'] += 1; names.append(f'CS_{self.state["counter"]:04d}')
             self.state['last_front'] = []
             save_state(self.state)
+            if set(names) & set(core.nomi_load()): self.push('nomi', nomi=core.nomi_set({n_: '' for n_ in names}))   # (5.32) numero riusato: il nome era della foto di prima
         else:
             stamp = datetime.datetime.now().strftime('%H%M%S')
             names = [LY.inflight_name(stamp, i + 1) for i in range(len(sel))]   # (5.03)
@@ -767,6 +806,9 @@ def _lab_worker():
         log_line('laboratorio coda: ' + traceback.format_exc()[-600:]); LAB_RUN[0] = False
 
 
+ESP_VIA = 'edits made by hand removed: they were made on the old cut'       # (5.32)
+
+
 def lab_save(nm, tipo):
     """(4.83) SALVA DAL LABORATORIO anche mentre SCN scansiona: prima l'apply aspettava la fine della scansione (e il
     laboratorio non si apriva nemmeno). Il taglio rifatto usa il motore in questo processo sotto lo stesso lucchetto
@@ -782,7 +824,8 @@ def lab_save(nm, tipo):
     if card is not None:
         card.update(note=r['note'], warn=bool(r.get('warn')), v=v, secs=r['secs'], tipo=r.get('tipo'), tipo_det=r.get('tipo_det', ''),
                     forzato=bool(r.get('forzato')))
-        if r.get('rest'): card['rest'] = r['rest']
+        if r.get('rest') or r.get('esp_via'): card['rest'] = r.get('rest')      # (5.32) una foto che aveva solo ritocchi esperto torna semplice
+    if r.get('esp_via'): h.push('results_reset', results=h.results[:60]); h.set_status(f'{nm}: {ESP_VIA}', 'warn')
     h.push('result_update', name=nm, v=v); h.push('result_note', name=nm, note=r['note'])
     h.push('result_tipo', name=nm, tipo=r.get('tipo'), tipo_det=r.get('tipo_det', ''), forzato=bool(r.get('forzato')))
     threading.Thread(target=core.rebuild_catalog, daemon=True).start()
@@ -802,7 +845,7 @@ def recut_job(names, backs=True, tipo=None):
     if h.busy: return {'ok': 0, 'error': 'busy'}
     h.tool, h.tool_stop = 'Recut', False
     h.set_busy(True)
-    ok, bad, last = 0, 0, ''
+    ok, bad, last, via = 0, 0, '', 0
     try:
         for i, n in enumerate(todo, 1):
             if h.tool_stop: break
@@ -821,13 +864,15 @@ def recut_job(names, backs=True, tipo=None):
                 h.results.insert(0, card)
             card.update(note=r['note'], warn=bool(r.get('warn')), v=v, secs=r['secs'], tipo=r.get('tipo'), tipo_det=r.get('tipo_det', ''),
                         forzato=bool(r.get('forzato')))
-            if r.get('rest'): card['rest'] = r['rest']
+            if r.get('rest') or r.get('esp_via'): card['rest'] = r.get('rest')
+            via += bool(r.get('esp_via'))
             h.push('results_reset', results=h.results[:60])
     finally:
         stopped = h.tool_stop; h.tool = None; h.tool_stop = False
         h.set_busy(False)
     msg = f'Recut: {ok} redone' + (f' · {bad} untouched ({last})' if bad else '') + (' · stopped' if stopped else '')
     if ok: msg += ' · old files kept in ' + LY.display_path('before_recut')   # (5.03)
+    if via: msg += f' · {ESP_VIA}'                                              # (5.32)
     h.set_status(msg, 'warn' if bad else 'ok')
     if ok: threading.Thread(target=core.rebuild_catalog, daemon=True).start()
     return {'ok': ok, 'bad': bad, 'error': last}
@@ -1155,8 +1200,10 @@ def rest_thumb(name):
 def view_jpeg(name, src, w):
     """foto intera rimpicciolita su fondo scuro, per il confronto: src 'orig' (pronte) o 'rest' (restaurate)"""
     # (3.60) originale in 'originali' e restaurata in 'pronte'; le foto della 3.58-3.59: originale in pronte, copia in restaurate
-    f = os.path.join(core.DIR_REST if src == 'rest' else core.DIR_ORIG, name + '.png')
-    if not os.path.exists(f): f = os.path.join(DIR_PRONTE, name + '.png')
+    fp = film_paths(name)
+    if fp: f = fp[1] if src == 'rest' else core.rest_files(name)[1][:-4] + '.jpg'     # (5.32) pellicola: il JPG di adesso e quello com'era
+    else: f = os.path.join(core.DIR_REST if src == 'rest' else core.DIR_ORIG, name + '.png')
+    if not os.path.exists(f): f = fp[1] if fp else os.path.join(DIR_PRONTE, name + '.png')
     if not os.path.exists(f): return None
     # (5.0) il confronto riaperto (o la stessa foto chiesta di nuovo) non rifa' tutto: si tiene l'ultima manciata di JPEG,
     # riconosciuti da file, data di modifica, peso e misura (un file cambiato ha un'altra chiave e si rifa')
@@ -1241,7 +1288,7 @@ def make_report(dest=None, commento=None):
     import zipfile, platform
     out = os.path.join(dest or os.path.dirname(core.OUT), f'SCN_report_{datetime.datetime.now():%Y%m%d_%H%M%S}.zip')   # (4.24) accanto a SCANSIONI
     info = [f'SCN {VERSION}  codice {CODE}', f'creato {datetime.datetime.now():%Y-%m-%d %H:%M:%S}',
-            f'sistema {platform.platform()}  {platform.machine()}  core {os.cpu_count()}',
+            f'sistema {platform.platform()}  {macchina.descrivi()}  core {os.cpu_count()}',
             f'python {sys.version.split()[0]}  {sys.executable}', f'cartella {HERE}']
     for mod in ('numpy', 'cv2', 'PIL', 'onnxruntime', 'webview', 'rapidocr'):
         try: info.append(f'  {mod} {getattr(__import__(mod), "__version__", "ok")}')
@@ -1338,7 +1385,7 @@ def send_report(commento, contatto='', crash=False):
     os.makedirs(REPORT_DIR, exist_ok=True)
     with _REP_LOCK:
         f = make_report(REPORT_DIR, head + '\n\n' + (commento or '(nessun commento)') + '\n')
-        meta = {'version': VERSION, 'os': platform.platform(), 'machine': platform.machine(), 'comment': commento,
+        meta = {'version': VERSION, 'os': platform.platform(), 'machine': macchina.descrivi(), 'comment': commento,
                 'contact': contatto, 'crash': bool(crash), 'when': datetime.datetime.now().isoformat(timespec='seconds')}
         with open(f[:-4] + '.json', 'w', encoding='utf-8') as fh: json.dump(meta, fh, ensure_ascii=False)
         ok, err = _report_post(meta, f)
@@ -1356,8 +1403,12 @@ def send_report(commento, contatto='', crash=False):
 # All'avvio una sola domanda a GitHub: qual e' l'ultima Release pubblica di SCN. Non si manda niente (nessun dato, nessuna
 # statistica): e' la stessa richiesta che fa un browser aprendo la pagina. Se c'e' una versione piu' nuova, la pagina mostra
 # un avviso con DOWNLOAD (lo zip giusto per questo sistema, nel browser) e LATER. Si spegne nella finestra SCANNER (updates).
-UPDATE_API = os.environ.get('SCN_UPDATE_API') or 'https://api.github.com/repos/criticalhitclub/SCN/releases/latest'
 UPDATE = {}
+# (5.32) INSTALLAZIONE DA SOLA (aggiorna.py), solo se accesa in SETTINGS > updates. AGG: a che punto e', per la finestra.
+# Di serie SCN avvisa soltanto: un clic su UPDATE la scarica, la controlla e la installa; accesa "install by itself" lo fa da solo
+# quando SCN si chiude. _AGG_REL: la Release trovata, _AGG_CHIESTA: l'ha chiesta chi usa SCN col tasto.
+AGG = {'fase': '', 'perc': None, 'testo': ''}
+_AGG_REL, _AGG_CHIESTA, _AGG_PUO = [None], [False], [0.0, None]
 
 
 def _vtuple(v):
@@ -1367,24 +1418,144 @@ def _vtuple(v):
 
 def check_update():
     """chiede a GitHub l'ultima Release; se e' piu' nuova di questa, la ricorda e avvisa la pagina"""
-    import platform, urllib.request
+    import aggiorna
     if not HUB.state.get('aggiorna', True): return
-    req = urllib.request.Request(UPDATE_API, headers={'User-Agent': 'SCN/' + VERSION, 'Accept': 'application/vnd.github+json'})
-    try:
-        with urllib.request.urlopen(req, timeout=12) as r: j = json.loads(r.read().decode('utf-8', 'replace'))
+    try: j = aggiorna.ultima()
     except Exception as e:
         log_line('aggiornamenti: nessuna risposta (%s)' % type(e).__name__); return
     tag = str(j.get('tag_name') or '')
-    if not tag or j.get('draft') or j.get('prerelease') or _vtuple(tag) <= _vtuple(VERSION): return
-    key = 'mac' if sys.platform == 'darwin' else ('win64' if os.name == 'nt' else 'linux')
-    url = ''
-    for a_ in j.get('assets') or []:
-        n = str(a_.get('name') or '').lower()
-        if n.endswith('.zip') and ('_' + key) in n and 'sane' not in n: url = a_.get('browser_download_url') or ''; break
-    page = j.get('html_url') or 'https://github.com/criticalhitclub/SCN/releases/latest'
-    UPDATE.clear(); UPDATE.update(version=re.sub(r'^[vV]', '', tag), url=url or page, page=page)
-    log_line('aggiornamenti: c\'e\' SCN ' + UPDATE['version'])
+    if not re.fullmatch(r'[vV]?\d+(\.\d+){1,2}', tag) or j.get('draft') or j.get('prerelease') or _vtuple(tag) <= _vtuple(VERSION): return
+    p = aggiorna.posto(); asset = aggiorna.scegli(j, p['tipo'] if p else None)
+    url = str((asset or {}).get('browser_download_url') or ''); page = str(j.get('html_url') or '')
+    if not page.startswith('https://github.com/criticalhitclub/SCN/'): page = 'https://github.com/criticalhitclub/SCN/releases/latest'
+    if not url.startswith('https://github.com/criticalhitclub/SCN/'): url = page
+    v = re.sub(r'^[vV]', '', tag)
+    si = bool(asset and p and aggiorna.impronta(asset) and not aggiorna.puo(p))       # si puo' fare con un clic? se no resta DOWNLOAD
+    _AGG_REL[0] = (j, asset) if si else None
+    UPDATE.clear(); UPDATE.update(version=v, url=url, page=page)
+    log_line('aggiornamenti: c\'e\' SCN ' + v)
     HUB.push('update', **UPDATE)
+    if si and HUB.state.get('aggiorna_auto'):
+        if HUB.state.get('agg_salta') == v: log_line('aggiornamenti: questa versione non si e\' installata, da sola non si riprova')
+        else: prepara_update(j, asset)
+
+
+def agg_json():
+    if _AGG_PUO[1] is None or time.time() - _AGG_PUO[0] > 600:      # la prova di scrittura nella cartella di SCN: non a ogni messaggio
+        try:
+            import aggiorna
+            p = aggiorna.posto(); _AGG_PUO[:] = [time.time(), {'puo': bool(p), 'perche': aggiorna.puo(p)}]
+        except Exception as e: _AGG_PUO[:] = [time.time(), {'puo': False, 'perche': str(e)[:200]}]
+    return dict(AGG, **_AGG_PUO[1], trovata=bool(_AGG_REL[0]), chiesta=_AGG_CHIESTA[0])
+
+
+def agg_dico(fase, testo='', perc=None):
+    AGG.update(fase=fase, testo=testo, perc=perc); HUB.push('agg', agg=agg_json())
+
+
+_AGG_LOCK = threading.Lock()
+
+
+def prepara_update(rel, asset, chiesta=False):
+    """(5.32) scarica e controlla la versione nuova in sottofondo; si installa alla chiusura di SCN (o col tasto)"""
+    import aggiorna
+    if not _AGG_LOCK.acquire(blocking=False): return
+    try:
+        v = UPDATE['version']; p = aggiorna.posto()
+        if not p or aggiorna.puo(p): return                      # il motivo sta scritto nella finestra SCANNER
+        male = aggiorna._json(os.path.join(p['lavoro'], 'esito.json'))
+        if not chiesta and male.get('versione') == v and not male.get('ok'):     # gia' provata e non andata: resta l'avviso col download
+            log_line(f'aggiornamento: SCN {v} non si era installato ({male.get("errore")}), non riprovo da solo'); return
+        ult = [-1]
+
+        def avanti(fatto, tot):
+            pc = int(fatto * 100 / tot) if tot else 0
+            if pc != ult[0]: ult[0] = pc; agg_dico('scarico', '', pc)
+        agg_dico('scarico', '', 0)
+        aggiorna.prepara(rel, asset, v, VERSION, p, log_line, avanti)
+        agg_dico('pronto')
+    except Exception as e:
+        log_line(f'aggiornamento: {type(e).__name__} {e}'); agg_dico('errore', str(e))
+    finally:
+        _AGG_LOCK.release()
+
+
+def installa_update(riapri):
+    """SCN si sta chiudendo: se la versione nuova e' pronta, la installa un processo a parte. Non ferma mai la chiusura."""
+    try:
+        import aggiorna
+        if not (HUB.state.get('aggiorna_auto') or riapri or _AGG_CHIESTA[0]) or not aggiorna.pronto(): return False
+        pids = [os.getpid()] + ([os.getppid()] if '--hosted' in sys.argv else []) + list(core.CUTPOOL.pids)
+        return aggiorna.lancia(riapri, pids, log_line)
+    except Exception:
+        log_line('aggiornamento: ' + traceback.format_exc()[-600:]); return False
+
+
+def esito_update():
+    """all'avvio: com'e' andato l'aggiornamento fatto mentre SCN era chiuso"""
+    try:
+        import aggiorna
+        r = aggiorna.esito()
+        if r.get('ok'):
+            log_line(f'aggiornamento: da SCN {r.get("da")} a {r.get("versione")}'); HUB.set_status(f'SCN was updated to {r.get("versione")}.', 'ok')
+        elif r and not r.get('vecchio'):
+            log_line(f'aggiornamento non riuscito: {r.get("errore")}')
+            HUB.state['agg_salta'] = r.get('versione'); save_state(HUB.state)         # (5.32) permesso negato o versione guasta: non si riscarica a ogni avvio
+            HUB.set_status(f'SCN {r.get("versione")} could not be installed ({r.get("errore")}): this version keeps working. You can update by hand.', 'warn')
+        if aggiorna.pronto(): agg_dico('pronto')                 # scaricata la volta scorsa e non ancora installata
+    except Exception:
+        log_line('aggiornamento: ' + traceback.format_exc()[-600:])
+
+
+# ------------------------------------------------------------------ (5.32) SCANNER CONDIVISO (condivisione.py)
+def _cond_info():
+    """lo scanner di questo computer, come lo vedono le postazioni"""
+    c = core.CFG; be = c.get('backend', 'wia'); i = HUB.state.get('scanner_info') or {}
+    ok = be not in ('cartella', 'remoto') and HUB.health != 'scollegato'
+    return {'ok': ok, 'name': c.get('name') or HUB.scanner_name or be.upper(), 'scn': VERSION, 'bed': i.get('bed'),
+            'fogli': be in FEEDER_BE, 'resolutions': i.get('resolutions')}
+
+
+def _cond_libero():
+    # due sguardi: fra "anteprima pronta" e la vera fine del lavoro SCN sembra libero per un attimo
+    ok = lambda: HUB.ready and not HUB.busy and not HUB.worker.busy and not _QUITTING[0] and HUB.worker.jobs.empty()
+    if not ok(): return False
+    time.sleep(0.3); return ok()
+
+
+def _cond_esegui(p):
+    import condivisione
+    if core.CFG.get('backend') in ('cartella', 'remoto', None): raise condivisione.Errore('non_trovato', 'no scanner is selected on the computer that shares it')
+    if p.ric['tipo'] == 'fogli' and core.CFG.get('backend') not in FEEDER_BE: raise condivisione.Errore('no_feeder', 'the shared scanner has no document feeder that SCN can use')
+    fine, esito = threading.Event(), []
+    with HUB.lock:
+        if HUB.busy: raise condivisione.Errore('occupato', 'the scanner was just taken')
+        HUB.busy = True
+    HUB.set_busy(True)
+    HUB.worker.jobs.put(('remoto', {'p': p, 'fatto': lambda e: (esito.append(e), fine.set())}))
+    fine.wait()
+    if esito[0]: raise condivisione.Errore(*esito[0])
+
+
+def _cond_crea():
+    import condivisione
+    return condivisione.Server(_cond_info, _cond_libero, _cond_esegui, log_line, lambda: HUB.push('condiviso', cond=COND.pubblico()))
+
+
+COND = _cond_crea()
+
+
+def cond_json():
+    """per la finestra SCANNER, che lo richiede aprendosi: spenta e senza scanner abbinati non si prova niente (None)"""
+    try:
+        import condivisione
+        c = condivisione.leggi()
+        return COND.pubblico() if c['attivo'] or c['server'] else None
+    except Exception:
+        log_line('condivisione: ' + traceback.format_exc()[-300:]); return None
+
+
+FEEDER_BE = ('wia', 'twain64', 'wsd', 'ipp', 'escl', 'esclusb', 'ica')      # driver con l'alimentatore dei fogli
 
 
 def flush_reports():
@@ -1415,6 +1586,7 @@ def run_mark_start():
 
 
 _QUITTING = [False]
+_RIAPRI = [False]                                    # (5.32) RESTART AND UPDATE: alla fine SCN si riapre
 
 
 def quit_now(why='finestra chiusa'):
@@ -1426,6 +1598,8 @@ def quit_now(why='finestra chiusa'):
     log_line(f'{why}: spengo SCN')
     try:
         w = HUB.worker; w.cancel.set(); w.hard.set(); w.kill_current()
+    except Exception: pass
+    try: COND.ferma()                                  # (5.32) scanner condiviso: porte chiuse, niente immagini lasciate sul disco
     except Exception: pass
     try: core.bridge_stop(2)
     except Exception: pass
@@ -1460,6 +1634,7 @@ def quit_now(why='finestra chiusa'):
                 os.kill(pid, 9)
     except Exception: pass
     run_mark_end()
+    installa_update(_RIAPRI[0])                        # (5.32) la versione nuova, se e' pronta: con SCN chiuso
     os._exit(0)
 
 
@@ -1564,7 +1739,9 @@ class Handler(BaseHTTPRequestHandler):
             except Exception: pass
         try:
             if p in ('/', '/index.html'):
-                return self._send(200, open(os.path.join(HERE, 'ui.html'), 'rb').read(), 'text/html; charset=utf-8')
+                import lingua
+                pagina = open(os.path.join(HERE, 'ui.html'), 'rb').read()      # (5.32) con la lingua scelta con la bandierina, se SCN la sa
+                return self._send(200, pagina.replace(b'<html lang="en">', f'<html lang="en" data-lingua="{lingua.scelta()}">'.encode(), 1), 'text/html; charset=utf-8')
             if p == '/events':
                 return self.events()
             if p == '/api/temi':
@@ -1612,6 +1789,12 @@ class Handler(BaseHTTPRequestHandler):
                     res = {'devices': [{'backend': 'cartella', 'id': None, 'name': 'FOLDER · any scanner and any program'}],
                            'twain_installed': False, 'current': HUB.state.get('scanner'), 'error': True}
                 return self._send(200, res)
+            if p == '/api/cartella':                         # (5.32) FOLDER: menu e impostazioni
+                import copie
+                return self._send(200, copie.info())
+            if p == '/api/modelli':                          # (5.32) finestra SETTINGS
+                import modelli
+                return self._send(200, modelli.elenco())
             if p == '/api/deep':
                 return self._send(200, dict(deep.status(), backfill=core.BACKFILL))
             if p == '/api/sane':
@@ -1632,8 +1815,12 @@ class Handler(BaseHTTPRequestHandler):
                 # veri del profilo, da mostrare, in orig_path / rest_path
                 jp = os.path.join(core.DIR_ORIG, name + '.json'); where = ('originali', 'pronte'); keys = ('unrestored', 'cut')
                 if not os.path.exists(jp): jp = os.path.join(core.DIR_REST, name + '.json'); where = ('pronte', 'restaurate'); keys = ('cut', 'restored_old')
-                if not os.path.exists(jp): return self._send(404, {'error': 'no restored copy'})
-                with open(jp, encoding='utf-8') as fh: d = json.load(fh)
+                if os.path.exists(jp):
+                    with open(jp, encoding='utf-8') as fh: d = json.load(fh)
+                elif os.path.exists(core.rest_files(name)[1]):       # (5.32) anche le foto senza restauro e la pellicola
+                    d = {'info': {}, 'punti': [], 'summary': 'not restored yet', 'senza': True}; where = ('originali', 'pronte'); keys = ('unrestored', 'cut')
+                else: return self._send(404, {'error': 'no restored copy'})
+                if film_paths(name): d['film'] = True; keys = ('unrestored', 'cut_film')
                 d['orig_dir'], d['rest_dir'] = where
                 d['orig_path'], d['rest_path'] = (LY.display_path(k) for k in keys)
                 return self._send(200, d)
@@ -1702,7 +1889,12 @@ class Handler(BaseHTTPRequestHandler):
             elif p == '/api/scan': h.cmd_scan()
             elif p == '/api/rescan': h.cmd_rescan()
             elif p == '/api/stop': h.cmd_stop()
+            elif p == '/api/lingua':                         # (5.32) la bandierina in alto
+                import lingua; lingua.scegli(data.get('lingua'))
             elif p == '/api/settings':
+                if 'aggiorna_auto' in data:                       # (5.32) la versione nuova si installa da sola
+                    h.state['aggiorna_auto'] = data['aggiorna_auto'] in (True, 'on'); h.state.pop('agg_salta', None)
+                    if h.state['aggiorna_auto'] and AGG['fase'] in ('', 'errore'): threading.Thread(target=check_update, daemon=True).start()
                 if 'aggiorna' in data: h.state['aggiorna'] = data['aggiorna'] in (True, 'on')     # (5.29) controllo delle versioni nuove
                 before = (h.state.get('tipo'), h.state.get('formato_35'), h.state.get('formato_120')); prof0 = h.state.get('profilo')
                 sup0 = h.state.get('supporto')
@@ -1747,9 +1939,12 @@ class Handler(BaseHTTPRequestHandler):
                 if 'taglio' in data and h.state.get('formato') not in ('png', 'tiff'):
                     data.pop('taglio')                       # (4.54) con JPEG lo scontorno non si accende
                 if 'taglio' in data:
-                    tg = data['taglio'] if data['taglio'] in ('on', 'off', 'pezzi') else 'on'
-                    h.state['taglio'] = tg; core.QUALITY['taglio'] = tg
+                    tg = data['taglio'] if data['taglio'] in ('on', 'instant', 'off', 'pezzi') else 'on'
+                    era = core.QUALITY.get('taglio'); h.state['taglio'] = tg; core.QUALITY['taglio'] = tg
+                    if (era == 'instant') != (tg == 'instant'): h.cmd_instant()                # (5.32)
                     h.set_status({'on': 'Cut ON: SCN straightens each photo and cuts it along its real edge.',
+                                  'instant': 'INSTANT: SCN looks for Polaroid, Instax and peel-apart photos and keeps the whole white frame. '
+                                             'Other photos on the glass are cut as usual.',
                                   'off': 'Cut OFF: each photo is saved as the box you see on the glass, nothing cut away, nothing straightened.',
                                   'pezzi': 'TORN PIECES: every piece of paper in the box is cut along its torn edge and kept where it lies, '
                                            'all in one file with a transparent background. Lay the pieces close together, not touching if you can. '
@@ -1761,6 +1956,7 @@ class Handler(BaseHTTPRequestHandler):
                 if any(k_ in data for k_ in ('pr48', 'prpass', 'polvere', 'restauro')):
                     q = core.QUALITY
                     h.set_status(' · '.join(x for x in (
+                        (f'16-BIT GREY: TIFF master in {LY.display_path("master16")}' if q['bit16'] else '8-bit grey') if h.state['uscita'] == 'bn' else
                         f'48-BIT COLOUR: TIFF master in {LY.display_path("master16")}' if q['bit16'] else '24-bit colour',   # (5.03)
                         f'{q["passate"]} passes per photo' if q['passate'] > 1 else '',
                         'dust removal' if q['polvere'] else '', 'faded colours restored' if q['restauro'] else '') if x)
@@ -1768,6 +1964,7 @@ class Handler(BaseHTTPRequestHandler):
                 if 'svg' in data:                                  # (5.03) contorno vettoriale accanto alla foto: a scelta
                     h.set_status('OUTLINE SVG ON: next to each cut photo SCN also saves its outline as a vector file.' if h.state['svg'] else
                                  'OUTLINE SVG OFF: no outline file is saved. The ones already saved stay where they are.')
+                if 'film_lega' in data: h.state['film_lega'] = data['film_lega'] in (True, 'on', 'true', 1)   # (5.32) i comandi della pellicola seguono i ritocchi applicati nel pannello (di TheTartalex)
                 if 'ai_auto' in data:
                     on = data['ai_auto'] in (True, 'on', 'true', 1)
                     h.state['ai_auto'] = on; core.AI_AUTO['on'] = on
@@ -1851,6 +2048,48 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(400, {'error': 'bad action'})
                 h.set_status(msg, 'ok' if ok else 'warn')
                 return self._send(200, {'ok': ok, 'msg': msg, 'next': nxt, 'now': core.OUT})
+            elif p == '/api/cartella':
+                # (5.32) FOLDER: apri, cartelle recenti, nomi / sottocartelle / formati / automazioni
+                import copie
+                act = data.get('action'); msg = ''
+                if not isinstance(data.get('cfg') or {}, dict): return self._send(400, {'error': 'bad settings'})
+                try:
+                    if act == 'salva': copie.salva(data.get('cfg') or {}); copie.sveglia()
+                    elif act == 'anteprima':
+                        c = copie.controlla({k: v for k, v in (data.get('cfg') or {}).items() if k not in ('dest', 'sicurezza')})
+                        return self._send(200, {'ok': True, 'esempi': copie.anteprima(c)})
+                    elif act == 'fai': threading.Thread(target=copie.giro, args=(True,), daemon=True).start()
+                    elif act == 'apri':
+                        t = data.get('path') or copie.da_aprire()
+                        if t not in copie.recenti(): return self._send(400, {'error': 'bad folder'})
+                        if os.path.isdir(t): core.open_path(t)
+                        else: msg = 'Folder not found: maybe its disk is not connected.'
+                    elif act == 'usa': copie.salva({'dest': data.get('path') or '', 'attivo': True}); copie.sveglia()
+                    elif act == 'pick':
+                        k = data.get('cosa') if data.get('cosa') in ('dest', 'sicurezza') else 'dest'; c = copie.leggi()
+                        got = core.pick_folder_native(c[k] or copie.dest(c), 'SCN: choose the folder')
+                        if got is None: return self._send(200, {'ok': False, 'nodialog': True})
+                        if not got: return self._send(200, {'ok': False, 'cancel': True})
+                        copie.salva({k: got}); copie.sveglia()
+                    else: return self._send(400, {'error': 'bad action'})
+                except ValueError as e: return self._send(200, dict(copie.info(), ok=False, msg=str(e)))
+                return self._send(200, dict(copie.info(), ok=not msg, msg=msg))
+            elif p == '/api/modelli':
+                # (5.32) i modelli AI: scarica / controlla / ferma / elimina, e la cartella
+                import modelli
+                act = data.get('action'); ok, msg = True, ''
+                if act == 'scarica': ok, msg = modelli.scarica(str(data.get('id')))
+                elif act == 'elimina': ok, msg = modelli.elimina(str(data.get('id')))
+                elif act == 'ferma': modelli.ferma()
+                elif act == 'reset': ok, msg = modelli.scegli('')
+                elif act == 'set': ok, msg = modelli.scegli(data.get('path') or '')
+                elif act == 'pick':
+                    got = core.pick_folder_native(modelli.scelta() or modelli.cartella(), 'SCN: choose the folder for the AI models')
+                    if got is None: return self._send(200, {'ok': False, 'nodialog': True})
+                    if not got: return self._send(200, {'ok': False, 'cancel': True})
+                    ok, msg = modelli.scegli(got)
+                else: return self._send(400, {'error': 'bad action'})
+                return self._send(200, dict(modelli.elenco(), ok=ok, msg=msg))
             elif p == '/api/quit':
                 # (4.33) la X della finestra: risponde subito e si spegne in sottofondo
                 threading.Thread(target=quit_now, args=('finestra chiusa con la X',), daemon=True).start()
@@ -1865,16 +2104,24 @@ class Handler(BaseHTTPRequestHandler):
                 try: core.open_path(HERE)
                 except Exception: pass
                 return self._send(200, {'ok': True, 'file': os.path.basename(f)})
+            elif p == '/api/rest_tile':                             # (5.32) zoom del pannello R: un pezzo della foto ai pixel veri
+                nm = os.path.basename(data.get('name', ''))
+                try: return self._send(200, core.rest_tile(nm, data.get('params') if isinstance(data.get('params'), dict) else {}, data))
+                except Exception as e:
+                    log_line(f'pannello R {nm}, zoom: ' + traceback.format_exc()[-400:]); return self._send(200, {'ok': False, 'error': str(e)[:200]})
             elif p in ('/api/rest_try', '/api/rest_apply'):
                 # (4.69) pannello R: prova e salva il restauro scelto a mano (forza della polvere, puntini da lasciare o
                 # da togliere, quanto restauro dei colori)
-                nm = os.path.basename(data.get('name', ''))
+                nm = os.path.basename(data.get('name', '')); fp = film_paths(nm)
                 try:
                     if p == '/api/rest_try':
                         w_ = max(600, min(3000, int(_num(data.get('w', 1600), 1600))))
-                        return self._send(200, core.rest_try(nm, data.get('params') or {}, w_))
+                        if fp and not os.path.exists(core.rest_files(nm)[1][:-4] + '.tif'): h.worker._bg_wait()   # (5.32) il TIFF di un fotogramma si scrive dopo il JPG
+                        return self._send(200, core.rest_try(nm, data.get('params') or {}, w_, data.get('esp') if isinstance(data.get('esp'), dict) else None))
                     if HUB.busy: return self._send(200, {'ok': False, 'error': 'scanner at work: try again in a moment'})
+                    if fp: h.worker._bg_wait()                # (5.32) come per la rotazione: prima finiscono le scritture in coda
                     r_ = core.rest_apply(nm, data.get('params') or {})
+                    import copie; copie.sveglia()
                     make_thumb(r_['path'], nm)
                     v_ = int(time.time() * 1000); card = next((x for x in HUB.results if x['name'] == nm), None)
                     if card is not None:
@@ -1883,6 +2130,67 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as e:
                     log_line(f'pannello R {nm}: ' + traceback.format_exc()[-400:])
                     return self._send(200, {'ok': False, 'error': str(e)})
+            elif p == '/api/esperto_rete':                        # (5.32) il rumore con la rete SCUNet, su una foto, quando lo chiede chi usa SCN
+                import esperto
+                nm = os.path.basename(str(data.get('name') or '')); az = data.get('azione')
+                if not re.fullmatch(r'[\w\-]{1,80}', nm): return self._send(400, {'error': 'bad name'})
+                if az == 'ferma': esperto.rete_ferma(); return self._send(200, {'ok': True, 'stato': esperto.STATO})
+                src = core.rest_files(nm)[1]
+                if az == 'via' and os.path.exists(src):
+                    if HUB.busy: return self._send(200, {'ok': False, 'error': 'scanner at work: try again in a moment'})
+                    ok, m = esperto.rete_avvia(nm, lambda: (core.extras_wait(nm), core._rest_load(nm)['g'])[1], core.rest_rete(nm))
+                    return self._send(200, {'ok': ok, 'error': m, 'stato': esperto.STATO})
+                n = 0
+                try:
+                    with Image.open(src) as im: n = im.width * im.height
+                except Exception: pass
+                return self._send(200, {'ok': True, 'modello': bool(esperto.modello()), 'fatta': os.path.exists(core.rest_rete(nm)), 'stato': esperto.STATO, 'mpx': round(n / 1e6, 1)})
+            elif p == '/api/update_get':                          # (5.32) UPDATE: scarica e controlla la versione nuova; poi la pagina chiama update_now
+                import aggiorna
+                if not agg_json()['puo'] or agg_json()['perche']: return self._send(200, {'ok': False, 'error': agg_json()['perche'] or 'not possible here'})
+                if AGG['fase'] == 'pronto' and aggiorna.pronto(): _AGG_CHIESTA[0] = True; return self._send(200, {'ok': True, 'pronto': True})
+                if not _AGG_REL[0]: return self._send(200, {'ok': False, 'error': 'no new version found'})
+                _AGG_CHIESTA[0] = True; h.state.pop('agg_salta', None)
+                threading.Thread(target=prepara_update, args=(*_AGG_REL[0], True), daemon=True).start()
+                return self._send(200, {'ok': True})
+            elif p == '/api/update_now':                          # (5.32) si chiude, si aggiorna e si riapre
+                import aggiorna
+                if h.busy: return self._send(200, {'ok': False, 'error': 'busy'})
+                if not aggiorna.pronto(): return self._send(200, {'ok': False, 'error': 'not ready'})
+                _RIAPRI[0] = True; self._send(200, {'ok': True})
+                threading.Thread(target=quit_now, args=('aggiornamento',), daemon=True).start(); return
+            elif p == '/api/condivisione':                        # (5.32) scanner condiviso: accendi, codice, abbina, togli
+                import condivisione
+                a_ = data.get('azione')
+                try:
+                    if a_ == 'attiva':
+                        on = bool(data.get('on')); condivisione.modifica(lambda c: c.update(attivo=on))
+                        COND.avvia() if on else COND.ferma()
+                    elif a_ == 'codice':
+                        if not COND.srv: return self._send(200, {'ok': False, 'error': COND.errore or 'turn on sharing first'})
+                        COND.crea_codice()
+                    elif a_ == 'togli': COND.togli(str(data.get('id')))
+                    elif a_ == 'lanusb':                   # (5.32) lo scanner e' condiviso anche con LAN USB: di serie no
+                        import vicini
+                        if not hasattr(vicini, 'accendi'): return self._send(400, {'error': 'bad action'})
+                        vicini.accendi(data.get('on') is True)
+                    elif a_ == 'cerca':
+                        io_ = condivisione.server_id()
+                        return self._send(200, {'ok': True, 'trovati': [v for v in condivisione.cerca() if v['id'] != io_]})
+                    elif a_ == 'abbina':
+                        sid = condivisione.abbina(data.get('indirizzo'), data.get('codice'))
+                        try: condivisione.Remoto(sid, ricorda=True).stato()       # il nome dello scanner, per l'elenco
+                        except Exception as e: log_line(f'condivisione: {e}')
+                        return self._send(200, {'ok': True, 'cond': COND.pubblico(), 'scanner': {'backend': 'remoto', 'id': sid, 'name': condivisione.nome_remoto(sid)}})
+                    elif a_ == 'dimentica':
+                        if h.busy: return self._send(200, {'ok': False, 'error': 'busy'})
+                        condivisione.dimentica(str(data.get('id')))
+                    elif a_ != 'stato': return self._send(400, {'error': 'bad action'})
+                except condivisione.Rifiutato:
+                    return self._send(200, {'ok': False, 'error': 'the other computer did not accept the code: it is wrong, already used or expired. Make a new one there.'})
+                except (OSError, ValueError, RuntimeError) as e:
+                    return self._send(200, {'ok': False, 'error': ('no SCN that shares a scanner answers there: check that sharing is on, and the firewall of that computer. ' if isinstance(e, OSError) else '') + str(e)})
+                return self._send(200, {'ok': True, 'cond': COND.pubblico()})
             elif p == '/api/update':                              # (5.29) DOWNLOAD dall'avviso: lo zip nel browser
                 u_ = UPDATE.get('page' if data.get('what') == 'page' else 'url', '')
                 if u_.startswith('https://'): webbrowser.open(u_)
@@ -1890,11 +2198,20 @@ class Handler(BaseHTTPRequestHandler):
             elif p == '/api/open':
                 what = data.get('what')
                 nm = os.path.basename(data.get('name', '')); fp = film_paths(nm)
-                target = {'cartella': DIR_PRONTE, 'registro': core.REGISTRO, 'arrivo': core.DIR_ARRIVO}.get(what) or \
+                import copie
+                target = {'cartella': copie.da_aprire() if what == 'cartella' else '', 'registro': core.REGISTRO, 'arrivo': core.DIR_ARRIVO}.get(what) or \
                     (fp[1] if fp else os.path.join(DIR_PRONTE, nm + '.png'))
                 rp = os.path.join(core.DIR_REST, nm + '.png')          # (3.59) c'e' la copia restaurata: si apre quella
                 if not what and not fp and os.path.exists(rp): target = rp
                 if os.path.exists(target): core.open_path(target)
+            elif p == '/api/nome':                                       # (5.32) il nome scritto a mano sulla scheda
+                nm = LY.front_of(os.path.basename(str(data.get('name') or '')))
+                if not core.NOMINABILE.fullmatch(nm) or not (film_paths(nm) or os.path.exists(os.path.join(DIR_PRONTE, nm + '.png'))):
+                    return self._send(404, {'error': 'no such photo'})
+                d = core.nomi_set({nm: str(data.get('nome') or '')[:300]}); h.push('nomi', nomi=d)
+                h.set_status(f'{nm} is now called “{d[nm]}”. The copy with this name is in {LY.display_path("named")}.' if d.get(nm) else f'{nm}: name removed.', 'ok')
+                threading.Thread(target=core.rebuild_catalog, daemon=True).start()
+                return self._send(200, {'ok': True, 'nome': d.get(nm, '')})
             elif p == '/api/rotate':
                 name = os.path.basename(data['name']); k = int(data.get('k') or 0)
                 if k not in (1, 2, 3): return self._send(400, {'error': 'invalid rotation'})
@@ -1906,6 +2223,7 @@ class Handler(BaseHTTPRequestHandler):
                 if fp:                                       # pellicola: TIFF 16 bit e JPG insieme
                     h.worker._bg_wait()                       # (5.31) i TIFF si scrivono dietro le quinte dopo il JPG: prima finiscono
                     with core.FILE_LOCK:
+                        core.film_extras(name, k)             # (5.32) prima il suo originale, se era stato ritoccato nel pannello R
                         core.film_rotate(fp[0], fp[1], k)     # (5.31) profilo colore e dpi restano, JPG rifatto dal TIFF, scrittura sicura
                     f = fp[1]
                 else:
@@ -1983,8 +2301,11 @@ class Handler(BaseHTTPRequestHandler):
             elif p == '/api/scanner':
                 if h.busy: return self._send(409, {'error': 'busy'})
                 be = data.get('backend', 'wia')
-                if be not in ('wia', 'twain', 'twain64', 'cartella', 'escl', 'sane', 'wsd', 'ipp', 'esclusb', 'ica'): return self._send(400, {'error': 'invalid scanner type'})
+                if be not in ('wia', 'twain', 'twain64', 'cartella', 'escl', 'sane', 'wsd', 'ipp', 'esclusb', 'ica', 'remoto'): return self._send(400, {'error': 'invalid scanner type'})
                 sc = {'backend': be, 'id': data.get('id') or None, 'name': data.get('name') or ''}
+                if be == 'remoto':                            # (5.32) solo uno scanner gia' abbinato
+                    import condivisione
+                    if sc['id'] not in condivisione.leggi()['server']: return self._send(400, {'error': 'Pair that scanner first: SCANNER, shared scanner.'})
                 if be == 'escl':                              # indirizzo scritto a mano: controllo che risponda
                     import escl
                     try:
@@ -2013,6 +2334,7 @@ class Handler(BaseHTTPRequestHandler):
                        'ipp': f'Network scanner (IPP Scan): {sc["name"]}. Press SCAN ALL.',
                        'esclusb': f'USB scanner (eSCL): {sc["name"]}. Press SCAN ALL.',
                        'ica': f'Scanner: {sc["name"]}. Press SCAN ALL.',
+                       'remoto': f'Shared scanner: {sc["name"]}. Put the photos on that scanner and press SCAN ALL.',
                        'escl': f'Network scanner (AirScan / eSCL, no driver): {sc["name"]}. Press SCAN ALL.',
                        'sane': f'Universal driver (SANE): {sc["name"]}. Press SCAN ALL (prints) or choose FILM for the film unit.',
                        'cartella': f'Folder mode: scan the whole glass with ANY program and save it in {LY.display_path("inbox")}. '   # (5.03)
@@ -2135,7 +2457,7 @@ class Handler(BaseHTTPRequestHandler):
                 if h.busy: return self._send(200, {'ok': False, 'error': 'busy'})
                 src_ = 'glass' if data.get('source') == 'glass' else 'feeder'
                 be_ = (h.state.get('scanner') or {}).get('backend', 'wia')
-                if src_ == 'feeder' and be_ not in ('wia', 'twain64', 'wsd', 'ipp', 'escl', 'esclusb', 'ica'):   # (5.31) anche eSCL di rete
+                if src_ == 'feeder' and be_ not in FEEDER_BE + ('remoto',):   # (5.31) anche eSCL di rete
                     h.set_status("The document feeder works with the WIA or the 64-bit TWAIN driver: choose one in SCANNER, or scan the pages FROM THE GLASS.", 'warn')
                     return self._send(200, {'ok': False, 'error': 'not wia'})
                 if src_ == 'glass' and be_ == 'cartella':
@@ -2343,6 +2665,8 @@ def list_devices(twain=False):
             log_line('elenco scanner: risposta inattesa: ' + repr((r.stdout or '')[-300:]) + ' ' + repr((r.stderr or '')[-300:]))
             devs = []
         devs = [d for d in devs if isinstance(d, dict) and d.get('backend')]
+        import condivisione
+        devs += condivisione.elenco()                    # (5.32) gli scanner condivisi gia' abbinati
         # (5.03) le note della ricerca (un errore del gestore TWAIN, per esempio) prima sparivano: ora nel registro e, se
         # si e' chiesto TWAIN e non ne e' uscito nessuno, anche nella finestra SCANNER
         notes = [ln[9:].strip() for ln in (r.stderr or '').splitlines() if ln.startswith('SCN-NOTE ')]
@@ -2455,9 +2779,10 @@ def deep_monitor():
     core.BACKFILL['rileggi'] = bool(HUB.state.get('rileggi'))      # rilettura dell'archivio chiesta e non finita: riprende
     deep.BUSY = lambda: bool(HUB.busy)                             # durante una passata il modello resta in memoria
     if lv != 'off': deep.enable(lv, log_line)
-    last = None; was_ready = False; last_fill = 0.0; was_dl = ''
+    last = None; was_ready = False; last_fill = 0.0; was_dl = ''; giro = 0
     while True:
-        time.sleep(2)
+        time.sleep(2); giro += 1
+        if giro % 5 == 0 and not HUB.busy: core.nomi_controlla()                # (5.32)
         st = deep.status()
         if bool(HUB.state.get('rileggi')) != core.BACKFILL['rileggi']:          # finita (o fermata): me lo ricordo
             HUB.state['rileggi'] = core.BACKFILL['rileggi']; save_state(HUB.state)
@@ -2671,8 +2996,16 @@ if __name__ == '__main__':
     threading.Thread(target=pump, daemon=True).start()
     threading.Thread(target=watchdog, daemon=True).start()
     run_mark_start()
+    import condivisione                                  # (5.32) lo scanner di qui per gli altri SCN, se e' acceso
+    if condivisione.leggi()['attivo']: threading.Thread(target=COND.avvia, daemon=True).start()
     threading.Thread(target=lambda: (time.sleep(20), flush_reports()), daemon=True).start()   # (4.31) report rimasti in coda
     threading.Thread(target=lambda: (time.sleep(8), check_update()), daemon=True).start()     # (5.29) c'e' una versione nuova?
+    import copie                                         # (5.32) FOLDER
+    copie.OCCUPATO = lambda: HUB.busy; copie.AVVISA = lambda: HUB.push('copie', stato=dict(copie.STATO))
+    threading.Thread(target=copie.ciclo, daemon=True).start()
+    import modelli                                       # (5.32) i download dei modelli si vedono nella finestra SETTINGS
+    modelli.log = log_line; modelli._AVVISA[0] = lambda: HUB.push('modelli', lavoro=modelli.stato())
+    import esperto; esperto.log = log_line; esperto._AVVISA[0] = lambda s: HUB.push('esperto_rete', stato=s)
     threading.Thread(target=first_run_tuning, daemon=True).start()
     threading.Thread(target=lambda: (core.flatten_film_folders(), core.prune_previews()) if not HUB.busy else None, daemon=True).start()
     # lettura dei retro: il motore si installa da solo la prima volta (serve internet), poi legge anche i retro vecchi
@@ -2684,6 +3017,7 @@ if __name__ == '__main__':
     threading.Thread(target=sane_startup, daemon=True).start()
     HUB.ready = True
     if HUB.status.startswith('Starting'): HUB.set_status('Ready.', 'ok')
+    esito_update()                                       # (5.32)
     log_line(f'SCN {VERSION} avviato sulla porta {port} in {time.time() - T_START:.1f} s')
     if '--no-window' not in sys.argv:
         open_window(port)

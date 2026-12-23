@@ -94,8 +94,6 @@ B. FONTS (embedded in ui.html)
                  says license "APACHE2" and carries the copyright line above
                  (https://github.com/google/fonts/tree/main/apache/yellowtail). Yellowtail is NOT under
                  the SIL OFL.
-                 ui.html (comment above ABC_ICON) and LEGGIMI.txt (line 220) still say "SIL Open Font
-                 License": that is wrong and should be corrected to Apache License 2.0.
 
 All other text in the app uses the fonts of the user's system (Segoe UI, system-ui) which are not distributed by SCN.
 
@@ -133,7 +131,7 @@ C. BUNDLED PYTHON AND PACKAGES (Windows package; macOS package: see C4)
     URL:         https://www.python.org/ftp/python/3.12.8/python-3.12.8-embed-win32.zip
     Licence:     Python-2.0.1
     Use in SCN:  downloaded on first TWAIN use by SCN (core.py ensure_py32); the package builder
-                 (crea_pacchetto.py, DIRS) also copies the py32 folder of the builder PC into the
+                 (strumenti/crea_pacchetto.py) also copies the py32 folder of the builder PC into the
                  Windows zip, so it can be bundled as well
     Text:        licenze/Python-2.0.1.txt
 
@@ -252,7 +250,8 @@ C-pkg  PYTHON PACKAGES IN THE WINDOWS PACKAGE (python\Lib\site-packages), versio
     Licence:     MIT
     Use in SCN:  bundled in the Windows package
     Text:        licenze/MIT.txt
-    Notes:       runs the ONNX models; wheel ships ThirdPartyNotices.txt, to be kept
+    Notes:       runs the ONNX models; wheel ships ThirdPartyNotices.txt, to be kept. In the Mac app, version
+                 1.23.2 is used on Intel Macs and on macOS 13 (same licence)
 
 [C-13] opencv-python-headless 5.0.0.93
     Copyright:   Packaging: Copyright (c) Olli-Pekka Heinisuo (MIT). OpenCV library: Apache-2.0, see the
@@ -265,7 +264,8 @@ C-pkg  PYTHON PACKAGES IN THE WINDOWS PACKAGE (python\Lib\site-packages), versio
     Use in SCN:  bundled in the Windows package
     Text:        licenze/Apache-2.0.txt, licenze/MIT.txt, licenze/LGPL-2.1-or-later.txt
     Notes:       FFmpeg DLL is dynamically loaded and replaceable (LGPL condition); source:
-                 https://github.com/opencv/opencv-python
+                 https://github.com/opencv/opencv-python. The Mac app also carries version 4.12.0.88 for
+                 Intel Macs with macOS 13 (same licence)
 
 [C-14] packaging 26.3
     Copyright:   Copyright (c) Donald Stufft and individual contributors.
@@ -753,5 +753,13 @@ D. INSTALLED OR DOWNLOADED AT RUN TIME (not inside the release zip unless stated
     Use in SCN:  NOT shipped: already part of Windows 10/11 or installed by Microsoft; free of charge.
                  If missing, SCN opens the classic Edge window
     Text:        no text: Microsoft terms at the URL
+
+[D18] SCUNet, colour real-image denoising (scunet_color_real_psnr, ONNX) - before / after panel, "clean with AI"
+    Copyright:   Copyright 2022 Kai Zhang (cskaizhang@gmail.com, https://cszn.github.io/)
+    Author:      Kai Zhang and co-authors; ONNX conversion by Heliosoph
+    URL:         https://github.com/cszn/SCUNet and https://huggingface.co/Heliosoph/scunet-onnx
+    Licence:     Apache-2.0
+    Use in SCN:  optional, downloaded only when the user asks (77 MB, modelli.py), at a fixed commit (6d11417) and checked by SHA-256
+    Text:        licenze/Apache-2.0.txt
 
 End of list.

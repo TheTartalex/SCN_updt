@@ -10,7 +10,7 @@ Fuori restano: SCANSIONI, _vecchi, log, stato dello scanner di questo PC (twain_
 il collegamento SCN.lnk (l'app lo rifa' da sola), la cache della finestra, i modelli della lettura profonda (26 GB: chi
 la accende li scarica dall'app) e gli esempi/correzioni imparati dalle foto di questo archivio.
 
-Uso:   python\python.exe crea_pacchetto.py            (oppure doppio clic su FAI_PACCHETTO.bat)
+Uso:   python\python.exe strumenti\crea_pacchetto.py      (dalla cartella di SCN)
 Esce:  _pacchetto\SCN_<versione>_win64.zip
        --mac          invece: _pacchetto\SCN_<versione>_mac.zip. (5.04) Dentro c'e' UNA cosa sola, "Install SCN.command",
                       con SCN.app compressa in fondo (tar.gz dopo la riga __SCN_APP__) e la sua icona (__MACOSX/._...):
@@ -30,14 +30,15 @@ STOP = []                                        # (4.17) "timeout" o chiusura: 
 try: signal.signal(signal.SIGTERM, lambda *a: STOP.append(1))     # per bene (interrotto a meta' lo zip restava rotto)
 except Exception: pass
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # la cartella di SCN (questo file sta in strumenti)
+DOCS = ('LEGGIMI.txt', 'README.txt', 'BETA.txt')     # (5.32) nel repo stanno in docs, nel pacchetto accanto al programma
 ROOT = 'SCN'                                    # cartella dentro lo zip
 TOP_FILES = ['SCN.bat', 'DIAGNOSI.bat', 'LEGGIMI.txt', 'README.txt', 'BETA.txt', 'CREDITS.txt', 'LICENSE', 'THIRD_PARTY_LICENSES.txt', 'ui.html', 'splash.html',
              'scn.ico', 'scn_icon.svg', 'scn_logo.svg']
 MAC = '--mac' in sys.argv                       # (4.17) SCN.app per macOS
 UNIX = '--unix' in sys.argv or MAC              # (4.17) pacchetto per Linux (e il contenuto di SCN.app)
 if MAC: ROOT = 'SCN per Mac'                    # (4.21) non "SCN": si confondeva con la cartella SCN dei dati (~/SCN)
-MAC_RT = os.environ.get('SCN_MAC_RT') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '_build', 'mac_runtime')
+MAC_RT = os.environ.get('SCN_MAC_RT') or os.path.join(HERE, '_build', 'mac_runtime')
 MAC_ARCH = ['arm64', 'x86_64']
 # (4.24) pacchetto ordinato (Windows e Linux): fuori solo l'avvio con l'icona (SCN.exe / SCN.sh) e il LEGGIMI,
 # tutto il resto nella cartella "programma". SCANSIONI la crea SCN accanto all'avvio (core.OUT).
@@ -47,67 +48,13 @@ MAC_ARCH = ['arm64', 'x86_64']
 APP = ROOT + '/Manual install/SCN.app'
 BASE = APP + '/Contents/Resources/scn' if MAC else ROOT + '/programma'   # dove stanno i file del programma
 LEGGIMI_FUORI = 'LEGGIMI - README.txt'
-AVVIO_EXE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'strumenti', 'avvio', 'SCN.exe')
+AVVIO_EXE = os.path.join(HERE, 'strumenti', 'avvio', 'SCN.exe')
 RIUSA = sys.argv[sys.argv.index('--riusa') + 1] if '--riusa' in sys.argv else None   # zip di prima: i file uguali si copiano gia' compressi
 if UNIX:
     TOP_FILES = ['SCN.command', 'SCN.sh', 'requirements.txt', 'LEGGIMI.txt', 'README.txt', 'BETA.txt', 'CREDITS.txt', 'LICENSE', 'THIRD_PARTY_LICENSES.txt', 'ui.html', 'splash.html',
                  'scn.ico', 'scn.icns', 'scn_icon.svg', 'scn_logo.svg']
-PY_SKIP = {'firma_mac.py', 'crea_pacchetto.py'}                  # sorgenti che non fanno parte dell'app
-# (4.64) --pubblico: fuori la lettura dei retri e PEOPLE (per GITHUB, se servira'). deep.py diventa quello vuoto
-# (deep_spento.py), volti.py non c'e', edizione.py dice COMPLETA = False, da ui.html si tolgono i pezzi tra
-# <!--PRIV--> <!--/PRIV--> e /*PRIV*/ /*/PRIV*/, dal LEGGIMI le novita' che ne parlano. (4.65) Di serie NO: i pacchetti
-# hanno tutte le funzioni. In TUTTI i pacchetti invece niente memoria delle foto di chi lo prepara (vedi SOLO_MIE).
-PUBBLICO = '--pubblico' in sys.argv
-PY_SKIP |= {'deep_spento.py'} | ({'deep.py', 'volti.py'} if PUBBLICO else set())
 # (4.65) l'archivio di base del verso (le caratteristiche di 232 foto di chi ha fatto SCN) resta fuori. (4.66) Il giudice
 # del verso invece e' quello di questo PC, con le correzioni: solo numeri, nessuna foto (deciso dal team di SCN, the SCN team - 5.0)
-MODELLI_DA = {}
-PRIV_KW = re.compile(r'lettur|lettor|reading|\bread\b|\bocr|ocr\b|qwen|olmocr|paddle|chandra|llama|people|volti|facce|faccia|'
-                     r'\bfaces?\b|\bdeep\b|handwrit|\ba mano\b|scritte a mano|scrittura a mano|corsivo|\b(9|27|4)b\b|modell[oi] ai|'
-                     r'\bai\b|retri\b|retro\b|vram|gguf|installing', re.I)
-
-
-def _leggimi_pubblico(t):
-    """le novita' senza le parti non pubbliche: via le novita' col titolo che ne parla e i punti che ne parlano;
-    una novita' rimasta senza punti si toglie"""
-    out, sez = [], []
-    def chiudi():
-        if not sez: return
-        tit, blocchi = sez[0], []
-        for r in sez[1:]:
-            if blocchi and (r.startswith('    ') or (not r.strip() and False)): blocchi[-1].append(r)
-            else: blocchi.append([r])
-        sez.clear()
-        if PRIV_KW.search(tit): return
-        buoni = [b for b in blocchi if not PRIV_KW.search(' '.join(b))]
-        if not any(r.strip() for b in buoni for r in b): return
-        out.extend([tit] + [r for b in buoni for r in b])
-    for r in t.split('\n'):
-        if r.startswith("NOVITA' "): chiudi(); sez.append(r)
-        elif sez: sez.append(r)
-        else: out.append(r)
-    chiudi()
-    return re.sub(r'\n{3,}', '\n\n', '\n'.join(out))
-
-
-def trasforma(n, data):
-    """(4.64) contenuto del file nel pacchetto pubblico (None = uguale al disco)"""
-    if not PUBBLICO: return None
-    if n.endswith('/edizione.py'):
-        return b'# -*- coding: utf-8 -*-\n"""SCN - edition."""\nCOMPLETA = False\n'
-    if n.endswith('/ui.html'):
-        t = data.decode('utf-8')
-        t = re.sub(r'[ \t]*<!--PRIV-->.*?<!--/PRIV-->\n?', '', t, flags=re.S)
-        t = re.sub(r'[ \t]*/\*PRIV\*/.*?/\*/PRIV\*/\n?', '', t, flags=re.S)
-        if 'PRIV' in t: raise SystemExit('ui.html: segni PRIV non chiusi')
-        for x in (", named from what is written on the back, with the date written on the back as the 'date taken' that Windows, Google Photos and Apple Photos read",
-                  "The back is read (stamps, dates) before this, on the untouched scan. "):
-            if x not in t: raise SystemExit('ui.html: frase da togliere non trovata: ' + x[:40])
-            t = t.replace(x, '')
-        return t.encode('utf-8')
-    if n.endswith('/LEGGIMI.txt'):
-        return _leggimi_pubblico(data.decode('utf-8')).encode('utf-8')
-    return None
 DIRS = ['python', 'py32', 'sane', 'sane_extra', 'temi', 'lingue', 'licenze']  # cartelle intere (senza __pycache__); sane_extra = driver aggiuntivi (3.77)
 MODELLI = ['yunet.onnx', 'resnet50_imagenet.onnx', 'verso.npz']
 SKIP_DIRS = {'__pycache__'}
@@ -138,7 +85,7 @@ def elenco():
     # (5.30) l'indirizzo del postino dei report: sta solo nei pacchetti (report.json e' fuori dal repo, .gitignore)
     if os.path.isfile(os.path.join(HERE, 'report.json')): out.append('report.json')
     for f in sorted(os.listdir(HERE)):
-        if f.endswith('.py') and f not in PY_SKIP and os.path.isfile(os.path.join(HERE, f)): out.append(f)
+        if f.endswith('.py') and os.path.isfile(os.path.join(HERE, f)): out.append(f)
     for f in MODELLI:
         out.append('modelli/' + f)
     for d in DIRS:
@@ -155,26 +102,26 @@ def elenco():
     for r in out:
         if r in seen: continue
         src = 'twain_bridge.py' if r == 'py32/twain_bridge.py' else r      # la copia in py32 la rifa' l'app a ogni avvio: nello zip va quella di adesso
-        src = MODELLI_DA.get(r, src)                                        # (4.65) il verso senza le correzioni di questo PC
+        if r in DOCS: src = 'docs/' + r
         seen.add(r); res.append((os.path.join(HERE, src.replace('/', os.sep)), BASE + '/' + r))
-    if PUBBLICO: res.append((os.path.join(HERE, 'deep_spento.py'), BASE + '/deep.py'))   # (4.64) il lettore vuoto
     if not MAC:                                  # (4.24) fuori dalla cartella programma: l'avvio e il LEGGIMI
-        res += [(os.path.join(HERE, 'BETA.txt'), ROOT + '/' + LEGGIMI_FUORI)]
+        res += [(os.path.join(HERE, 'docs', 'BETA.txt'), ROOT + '/' + LEGGIMI_FUORI)]
         res += [(None, ROOT + '/SCN.sh')] if UNIX else [(AVVIO_EXE, ROOT + '/SCN.exe')]
     if MAC:                                      # l'app: avvio, icona, Python con le librerie, istruzioni accanto all'app
-        # (4.38) il doppio clic parte da un vero programma per Mac (mac_lanciatore, firmato alla fine con firma_mac):
+        # (4.38) il doppio clic parte da un vero programma per Mac (mac/lanciatore, firmato alla fine con firma_mac):
         # lo script di avvio sta in Resources. Il programma firmato e il sigillo dei file si aggiungono in firma_zip().
-        res += [(os.path.join(HERE, 'mac_app_avvio.sh'), APP + '/Contents/Resources/avvio.sh'),
+        res += [(os.path.join(HERE, 'mac', 'avvio.sh'), APP + '/Contents/Resources/avvio.sh'),
                 (os.path.join(HERE, 'scn.icns'), APP + '/Contents/Resources/scn.icns'),
                 # (5.04) "Install SCN", l'aiuto e il LEGGIMI non stanno piu' accanto all'app: lo zip finale contiene solo
                 # "Install SCN.command" con l'app dentro (fai_installer). Lo zip qui e' solo l'app firmata.
                 ]
-        for a in MAC_ARCH:                       # (4.21) Python di SCN per Apple Silicon e per Intel, dentro l'app
-            d = os.path.join(MAC_RT, 'python-' + a)
+        for parte in ['python-' + a for a in MAC_ARCH] + ['ventura-' + a for a in MAC_ARCH]:
+            # (4.21) Python di SCN per Apple Silicon e per Intel, dentro l'app; (5.32) ventura-*: le librerie per macOS 13
+            d = os.path.join(MAC_RT, parte)
             if not os.path.isdir(d) and RIUSA:   # (4.24) Python per Mac non preparato: si prende identico dallo zip di prima
                 with zipfile.ZipFile(RIUSA) as z:
-                    for pre in (f'{APP}/Contents/Resources/python-{a}/', f'{ROOT}/SCN.app/Contents/Resources/python-{a}/'):
-                        tro = [('zip:' + n, f'{APP}/Contents/Resources/python-{a}/' + n[len(pre):])
+                    for pre in (f'{APP}/Contents/Resources/{parte}/', f'{ROOT}/SCN.app/Contents/Resources/{parte}/'):
+                        tro = [('zip:' + n, f'{APP}/Contents/Resources/{parte}/' + n[len(pre):])
                                for n in z.namelist() if n.startswith(pre) and not n.endswith('/')]
                         if tro: res += tro; break      # (4.61) lo zip di prima puo' avere l'app ancora fuori da "Manual install"
                 continue
@@ -183,7 +130,7 @@ def elenco():
                 for f in sorted(files):
                     if f.endswith('.pyc'): continue
                     rel = os.path.relpath(os.path.join(base, f), d).replace(os.sep, '/')
-                    res.append((os.path.join(base, f), f'{APP}/Contents/Resources/python-{a}/{rel}'))
+                    res.append((os.path.join(base, f), f'{APP}/Contents/Resources/{parte}/{rel}'))
         res += [(None, n) for n in generati()]
     return res
 
@@ -214,7 +161,7 @@ def generati():
   <key>CFBundleIconFile</key><string>scn</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSMinimumSystemVersion</key><string>13.4</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.photography</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSHumanReadableCopyright</key><string>CRIT - Critical Hit Club</string>
@@ -254,7 +201,7 @@ def firma_zip(zp):
             if rel.startswith(('MacOS/', '_CodeSignature/')): continue
             files[rel] = firma_mac.hash_file(z.read(n))
     if info is None: raise SystemExit('firma: manca Info.plist')
-    with open(os.path.join(HERE, 'mac_lanciatore'), 'rb') as fh: lan = fh.read()
+    with open(os.path.join(HERE, 'mac', 'lanciatore'), 'rb') as fh: lan = fh.read()
     exe, cr = firma_mac.firma_app(lan, info, files, 'club.criticalhit.scn')
     with zipfile.ZipFile(zp, 'a', zipfile.ZIP_DEFLATED) as z:
         for n, data, mode in ((MAC_SIGILLO, cr, 0o100644), (MAC_EXE, exe, 0o100755)):
@@ -351,12 +298,9 @@ def main():
                 crudo = vec.by_name[p[4:]]; zi = zipfile.ZipInfo(n, crudo.date_time)
             else:
                 zi = zipfile.ZipInfo.from_file(p, n)
-                with open(p, 'rb') as fh: tr = trasforma(n, fh.read()) if PUBBLICO else None
-                if tr is not None: data = tr                       # (4.64) pubblico: cambiato, mai copiato dallo zip di prima
-                else:
-                    if vec: crudo = vec.uguale(p, n, size[p])
-                    if crudo is None:
-                        with open(p, 'rb') as fh: data = fh.read()
+                if vec: crudo = vec.uguale(p, n, size[p])
+                if crudo is None:
+                    with open(p, 'rb') as fh: data = fh.read()
             zi.compress_type = zipfile.ZIP_DEFLATED
             if UNIX:                             # permessi Unix scritti a mano: anche se lo zip si fa su Windows,
                 zi.create_system = 3             # SCN.sh e l'avvio di SCN.app devono arrivare eseguibili
@@ -380,32 +324,23 @@ def main():
     vietati = [n for n in nomi if re.search(r'^%s/(SCANSIONI|SCANS|_vecchi|_pacchetto|_video_interfacce|_confronto_modelli|\.finestra_wv|modelli/gguf|modelli/llama)(/|$)' % re.escape(BASE), n)
                or re.search(r'(^|/)__pycache__(/|$)', n)
                or re.search(r'^%s/(modelli/)?(log\.txt|lettura_profonda_log\.txt|twain_errori\.txt|diagnosi.*\.txt|twain_sonda\.json|velocita_scanner\.json|'
-                            r'sempre_attivo\..*|riavvia_scanner\.ps1|.*\.lnk|verso_esempi\.npz|verso_correzioni\.jsonl|verso_base\.npz|verso_pulito\.npz|qwen38_q3\.json|crea_pacchetto\.py|FAI_PACCHETTO\.bat|CRIT_SCAN\.bat)$' % re.escape(BASE), n)]
+                            r'sempre_attivo\..*|riavvia_scanner\.ps1|.*\.lnk|verso_esempi\.npz|verso_correzioni\.jsonl|verso_base\.npz|verso_pulito\.npz|qwen38_q3\.json|crea_pacchetto\.py|report_coda.*|stato\.json|cartella_archivio\.txt|condivisione\.json.*|vicini\.json.*)$' % re.escape(BASE), n)]
     assenti = [o for o in OBBLIGATORI if BASE + '/' + o not in nomi]
     if MAC: assenti += [n for n in [MAC_EXE, MAC_SIGILLO, APP + '/Contents/Resources/avvio.sh', APP + '/Contents/Info.plist',
                                     APP + '/Contents/Resources/scn.icns']
                         + [f'{APP}/Contents/Resources/python-{a}/{x}' for a in MAC_ARCH for x in
                            ('bin/python3.13', 'lib/python3.13/site-packages/cv2/__init__.py', 'lib/python3.13/site-packages/webview/__init__.py',
-                            'lib/python3.13/site-packages/numpy/__init__.py', 'lib/python3.13/site-packages/certifi/cacert.pem')] if n not in nomi]
+                            'lib/python3.13/site-packages/numpy/__init__.py', 'lib/python3.13/site-packages/certifi/cacert.pem')]
+                        + [f'{APP}/Contents/Resources/ventura-{x}' for x in ('arm64/numpy/__init__.py', 'arm64/onnxruntime/__init__.py',
+                                                                            'x86_64/numpy/__init__.py', 'x86_64/cv2/__init__.py')] if n not in nomi]
     doppi = len(nomi) - len(set(nomi))
-    privati = []                                 # (4.64) pubblico: niente lettura dei retri ne' PEOPLE nello zip
-    if PUBBLICO:
-        with zipfile.ZipFile(zp) as z:
-            if BASE + '/volti.py' in nomi: privati.append('volti.py')
-            if BASE + '/deep_spento.py' in nomi: privati.append('deep_spento.py')
-            if b'nothing to install in this edition' not in z.read(BASE + '/deep.py'): privati.append('deep.py vero')
-            if b'COMPLETA = False' not in z.read(BASE + '/edizione.py'): privati.append('edizione completa')
-            u = z.read(BASE + '/ui.html')
-            privati += [k for k in (b'id="bRead"', b'id="bPpl"', b'id="readm"', b'id="ppl"', b'PRIV', b'class="ai"', b'/api/volti') if k in u]
-    ok = not rotto and not vietati and not assenti and not doppi and not privati and len(nomi) == len(files) + (2 if MAC else 0)
+    ok = not rotto and not vietati and not assenti and not doppi and len(nomi) == len(files) + (2 if MAC else 0)
     print(f'zip: {zp}')
     print(f'     {len(nomi)} file · {peso / 1e6:.0f} MB -> {os.path.getsize(zp) / 1e6:.0f} MB · {time.time() - t0:.0f} s')
     if rotto: print('     ROTTO:', rotto)
     if vietati: print('     NON DOVEVANO ESSERCI:', vietati[:10])
     if assenti: print('     MANCANO:', assenti)
     if doppi: print('     nomi doppi:', doppi)
-    if privati: print('     PARTI NON PUBBLICHE:', privati)
-    print('     edizione: ' + ('PUBBLICA' if PUBBLICO else 'COMPLETA'))
     if MAC and ok:
         print('     (app firmata, zip di lavoro: lo zip da dare e\' il prossimo)', flush=True)
         return fai_installer(zp, zp_fin, t0)
@@ -432,21 +367,21 @@ INSTALLER = 'Install SCN.command'
 MAC_EXTRA = ['How to install SCN.mp4', 'README.txt']
 
 
-def mac_extra_scrivi(zf):
+def extra_scrivi(zf):
     for nome in MAC_EXTRA:
         zi = zipfile.ZipInfo(nome, time.localtime()[:6]); zi.create_system = 3; zi.external_attr = 0o100644 << 16
         zi.compress_type = zipfile.ZIP_STORED if nome.endswith('.mp4') else zipfile.ZIP_DEFLATED
-        with open(os.path.join(HERE, 'mac_extra', nome), 'rb') as fh: zf.writestr(zi, fh.read())
+        with open(os.path.join(HERE, 'mac', 'extra', nome), 'rb') as fh: zf.writestr(zi, fh.read())
 
 
 def fai_installer(zp_app, zp_fin, t0):
     """(5.04) lo zip per Mac come quello provato il 17.12.2026: UNA cosa sola, "Install SCN.command" = lo script
-    mac_installa.command + la riga __SCN_APP__ + SCN.app in tar.gz (permessi 700/600, proprietario 0). Accanto, nascosto,
+    mac/installa.command + la riga __SCN_APP__ + SCN.app in tar.gz (permessi 700/600, proprietario 0). Accanto, nascosto,
     __MACOSX/._Install SCN.command con l'icona. Lo script, se trova la riga, scompatta l'app da se' e la installa."""
     if not os.path.exists(zp_app): print('manca l\'app pronta:', zp_app); return 2
-    with open(os.path.join(HERE, 'mac_installa.command'), 'rb') as fh: sc = fh.read().replace(b'\r\n', b'\n')
+    with open(os.path.join(HERE, 'mac', 'installa.command'), 'rb') as fh: sc = fh.read().replace(b'\r\n', b'\n')
     if not sc.startswith(b'#!/bin/bash') or b'\n__SCN_APP__\n' in sc or not sc.endswith(b'\nexit 0\n'):
-        print('mac_installa.command non e\' quello giusto (deve iniziare con #!/bin/bash, finire con exit 0 e non avere la riga __SCN_APP__)'); return 2
+        print('mac/installa.command non e\' quello giusto (deve iniziare con #!/bin/bash, finire con exit 0 e non avere la riga __SCN_APP__)'); return 2
     pre = APP + '/'
     nfile = ndir = 0
     with open(os.path.join(HERE, 'scn.icns'), 'rb') as fh: icona = fh.read()
@@ -475,7 +410,7 @@ def fai_installer(zp_app, zp_fin, t0):
                     ti.mtime = int(time.mktime(i.date_time + (0, 0, -1))); ti.uid = ti.gid = 0; ti.uname = ti.gname = ''
                     with z.open(i) as src: tf.addfile(ti, src)
                     nfile += 1
-        mac_extra_scrivi(zf)
+        extra_scrivi(zf)
         zi = zipfile.ZipInfo('__MACOSX/._' + INSTALLER, time.localtime()[:6]); zi.create_system = 3
         zi.external_attr = 0o100600 << 16; zi.compress_type = zipfile.ZIP_STORED   # come nello zip provato
         zf.writestr(zi, appledouble_icona(icona))
@@ -485,11 +420,11 @@ def fai_installer(zp_app, zp_fin, t0):
         nomi = z.namelist()
         if nomi != [INSTALLER] + MAC_EXTRA + ['__MACOSX/._' + INSTALLER]: errori.append(f'voci nello zip: {nomi}')
         for nome in MAC_EXTRA:
-            with open(os.path.join(HERE, 'mac_extra', nome), 'rb') as fh:
-                if z.read(nome) != fh.read(): errori.append(f'{nome} diverso da mac_extra/{nome}')
+            with open(os.path.join(HERE, 'mac', 'extra', nome), 'rb') as fh:
+                if z.read(nome) != fh.read(): errori.append(f'{nome} diverso da mac/extra/{nome}')
         with z.open(INSTALLER) as fh:
             testa = fh.read(len(sc) + 12)
-            if testa != sc + b'__SCN_APP__\n': errori.append('lo script dentro non e\' mac_installa.command')
+            if testa != sc + b'__SCN_APP__\n': errori.append('lo script dentro non e\' mac/installa.command')
             with gzip.GzipFile(fileobj=fh) as gz, tarfile.open(fileobj=gz, mode='r|') as tf:
                 tn = [m.name for m in tf]
         if z.read('__MACOSX/._' + INSTALLER)[82 + 256 + 4:82 + 256 + 4 + len(icona)] != icona: errori.append('icona diversa da scn.icns')
@@ -502,7 +437,6 @@ def fai_installer(zp_app, zp_fin, t0):
     print(f'     dentro: "{INSTALLER}" (script + SCN.app: {nfile} file, {ndir} cartelle) e la sua icona, ' + ', '.join(MAC_EXTRA) + ' · '
           f'{os.path.getsize(zp_fin) / 1e6:.0f} MB · {time.time() - t0:.0f} s')
     for e in errori: print('     ERRORE:', e)
-    print('     edizione: ' + ('PUBBLICA' if PUBBLICO else 'COMPLETA'))
     print('PACCHETTO PRONTO' if not errori else 'PACCHETTO DA RIFARE')
     return 0 if not errori else 1
 

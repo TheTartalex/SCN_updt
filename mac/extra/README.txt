@@ -4,7 +4,7 @@ SCN for Mac - how to install
 SCN is a free photo-scanner app by Critical Hit Club. You put photos, negatives or slides on the glass
 of your scanner and press SCAN ALL: SCN finds every photo, scans it, straightens it and cuts it out.
 
-You need: macOS 14 or newer (Apple Silicon or Intel). The video "How to install SCN" in this folder
+You need: macOS 13.4 or newer (Apple Silicon or Intel). The video "How to install SCN" in this folder
 shows every step below.
 
 

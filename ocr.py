@@ -62,6 +62,10 @@ def ensure(log=lambda m: None):
     try:
         # (5.31) versioni fisse, le stesse dei pacchetti Windows/Mac (un ambiente vecchio con Python 3.10/3.11 non le ha: li' com'era)
         want = ['rapidocr==3.10.0', 'onnxruntime==1.32.0', 'opencv-python-headless==5.0.0.93'] if sys.version_info >= (3, 12) else ['rapidocr', 'onnxruntime']
+        if sys.platform == 'darwin':              # (5.32) Mac Intel e macOS 13 ne hanno una versione piu' vecchia, gia' messa da SCN.sh: si tiene quella
+            import importlib.util
+            want = [w for w in want if not (w.startswith('onnxruntime') and importlib.util.find_spec('onnxruntime'))
+                    and not (w.startswith('opencv') and importlib.util.find_spec('cv2'))]
         r = subprocess.run([py, '-m', 'pip', 'install', '--disable-pip-version-check', '-q'] + want,
                            capture_output=True, text=True, creationflags=0x08000000 if os.name == 'nt' else 0, timeout=900)
         log('lettura retro: motore OCR installato' if r.returncode == 0 else f'lettura retro: installazione fallita {r.stderr[-300:]}')

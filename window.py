@@ -279,12 +279,24 @@ def _on_closing(win):
 
 
 def _watch_engine(proc, win):
-    """(4.16) il motore si chiude da solo nei primi secondi (un componente non si carica): lo dico nella schermata"""
-    for _ in range(600):
-        time.sleep(0.2)
+    """(4.16) il motore si chiude da solo nei primi secondi (un componente non si carica): lo dico nella schermata.
+    (5.32) RESTART AND UPDATE: il motore si spegne e lascia il posto a chi installa, che aspetta anche questa finestra: si chiude"""
+    giri = 0
+    while True:
+        time.sleep(0.2); giri += 1
         rc = proc.poll()
         if rc is None: continue
-        if rc == 0: return
+        if rc == 0:
+            try: import aggiorna; via = aggiorna.si_chiude_per_aggiornare()
+            except Exception: via = False
+            if via:
+                _log('SCN si aggiorna: chiudo la finestra'); _CLOSE['go'] = True
+                try: win.destroy()
+                except Exception as e: _log(f'chiusura per aggiornare: {e}')
+            return
+        if giri > 600: return
+        try: import aggiorna; aggiorna.motore_morto(rc)    # la versione appena installata non va: torna quella di prima
+        except Exception: pass
         _log(f'il motore si e\' chiuso all\'avvio (codice {rc})')
         msg = ('The engine did not start: a component of the package does not load. '
                + ('Close SCN, open it again; if it happens again, send log.txt from the SCN folder in your home folder.' if IS_MAC else
@@ -423,7 +435,16 @@ def _mac_chiedi_cartella():
     _log('cartella delle scansioni: tre tentativi non riusciti (restano in ' + HERE + ')')
 
 
+def _lingua():
+    try: import lingua; return lingua.attuale()      # (5.32)
+    except Exception: return 'en'
+
+
 def main():
+    try:                                                   # (5.32) prima di tutto: si sta aggiornando, o l'aggiornamento si e' interrotto a meta'?
+        import aggiorna
+        if aggiorna.in_corso(): _log('SCN si sta aggiornando (o rimette la versione di prima): si riapre da solo appena finito'); return
+    except Exception as e: _log(f'aggiornamento: {e}')
     # (5.05) Mac, primo avvio: prima chiede dove vanno le scansioni (il motore legge la scelta quando parte)
     if IS_MAC:
         try: _mac_chiedi_cartella()
@@ -453,7 +474,7 @@ def main():
         with open(os.path.join(HERE, 'splash.html'), encoding='utf-8') as fh: html = fh.read()
     except Exception:
         html = '<body style="background:#0e0e0d"></body>'
-    html = html.replace("new URLSearchParams(location.search)", f"new URLSearchParams('ports={PORT}-{PORT + 9}&v={ver}')")
+    html = html.replace("new URLSearchParams(location.search)", f"new URLSearchParams('ports={PORT}-{PORT + 9}&v={ver}&l={_lingua()}')")
     title = 'SCN'
     W, H, big = _fit_size(1560, 980)
     try:
@@ -478,6 +499,9 @@ def main():
         return
     # (4.33) finestra chiusa con la X: SCN si spegne del tutto (motore, aiutanti, ponte dello scanner), subito
     _log('chiusa dall\'utente: spengo SCN')
+    if proc.poll() is None:
+        try: import aggiorna; aggiorna.chiusa_da_chi_usa()
+        except Exception: pass
     import urllib.request
     for p_ in range(PORT, PORT + 10):
         try:

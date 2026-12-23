@@ -601,8 +601,14 @@ class WiaScanner:
         img.SaveFile(path)                            # cv2 riconosce il formato dal contenuto
         return {'dpi': real, 'bed': [bw, bh], 'name': self.name, 'id': self.id, 'backend': 'wia',
                 'area': [x_in, y_in, w_in, h_in], 'resolutions': self.resolutions()[:60],
-                'res_max': max(self.resolutions() or [int(real)])}
+                'res_max': max(self.resolutions() or [int(real)]), 'ottica': self.optical()}
 
+    def optical(self):
+        """(5.32) la risoluzione ottica dichiarata dallo scanner (WIA_DPS_OPTICAL_XRES/YRES), o None. Il massimo dell'elemento
+        (6147) in molti driver vale per il vetro intero: 1200 anche su scanner da 4800 o 6400"""
+        try: v = [int(self._prop(self.dev, i).Value) for i in (3090, 3091)]
+        except Exception: return None
+        return min(v) if min(v) >= 150 else None
 
     # --- (3.78) ALIMENTATORE (ADF), anche fronte/retro: documenti a piu' pagine dai multifunzione
     # WIA 2: l'alimentatore e' un elemento a parte (categoria FEEDER); WIA 1: lo stesso elemento, scelto sulla radice con
@@ -934,6 +940,9 @@ def open_scanner(backend='wia', device_id=None, log=print):
         except RuntimeError as e:
             if 'Invalid argument' in str(e) or 'not found' in str(e).lower(): raise ScannerMissing(str(e))
             raise
+    if backend == 'remoto':                              # (5.32) lo scanner condiviso da un altro SCN della rete
+        import condivisione
+        return condivisione.ScannerRemoto(device_id, log=log)
     if backend == 'escl':
         import escl
         try:

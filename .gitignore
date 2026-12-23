@@ -12,6 +12,10 @@ cartella_archivio.txt
 report.json
 .report_coda/
 .in_corso
+# (5.32) chiavi degli scanner condivisi e versione nuova in arrivo
+condivisione.json*
+vicini.json*
+.aggiorna/
 diagnosi*.txt
 _diagnosi.png
 twain_sonda.json
@@ -33,3 +37,6 @@ _video_interfacce/
 *.lnk
 _sorgenti_sane/
 .icona_vista
+lingua.txt
+cartella_modelli.txt
+cartelle_recenti.json

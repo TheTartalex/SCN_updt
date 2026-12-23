@@ -7,9 +7,14 @@ Uno per tipo di Mac:  _build/mac_runtime/python-arm64   (Apple Silicon: M1, M2, 
 Python: python-build-standalone (lo stesso di uv), versione e impronta fisse. Librerie: le stesse del pacchetto Windows,
 prese da pip gia' compilate per macOS 14 (le installa pip con --platform: funziona anche da Windows o da Linux).
 
-Uso:  python strumenti/prepara_mac_runtime.py      (poi: python crea_pacchetto.py --mac)
+(5.32) macOS 13 (Ventura): numpy, OpenCV (Intel) e onnxruntime (Apple Silicon) di sopra vogliono macOS 14. Per il 13 si
+aggiungono SOLO quelle in versione adatta in  _build/mac_runtime/ventura-arm64  e  ventura-x86_64: mac/avvio.sh le mette
+davanti quando il Mac ha macOS 13. Da macOS 14 in su l'app usa esattamente le librerie di prima.
+      python strumenti/prepara_mac_runtime.py --ventura     solo queste (il resto si riusa dallo zip di prima)
+
+Uso:  python strumenti/prepara_mac_runtime.py      (poi: python strumenti/crea_pacchetto.py --mac)
 """
-import hashlib, io, os, shutil, subprocess, sys, tarfile, tempfile, urllib.request
+import hashlib, io, os, shutil, struct, subprocess, sys, tarfile, tempfile, urllib.request
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.environ.get('SCN_MAC_RT') or os.path.join(HERE, '_build', 'mac_runtime')   # non in _pacchetto: li' solo gli zip
@@ -25,6 +30,11 @@ LIBS = ['numpy==2.5.5', 'opencv-python-headless==5.0.0.93', 'Pillow==13.0.0', 'o
         'pyobjc-framework-ImageCaptureCore',      # scanner visti da Acquisizione Immagine
         'rawpy', 'zeroconf', 'zstandard', 'pyusb', 'rapidocr', 'certifi']
 PURE = ['proxy_tools']                            # solo sorgente (puro Python): se ne fa la ruota qui
+VENTURA = {   # (5.32) provate: stessi ritagli di OpenCV 5.0 (vedi strumenti/prova_archivio.py)
+    'arm64':  ('macosx_13_0_arm64',  ['numpy==2.5.5', 'onnxruntime==1.23.2']),
+    'x86_64': ('macosx_13_0_x86_64', ['numpy==2.5.5', 'opencv-python-headless==4.12.0.88']),
+}
+MINOS = (13, 4)                                   # nessun file di ventura-* puo' chiedere un macOS piu' nuovo
 VIA = ['include', 'share', 'lib/pkgconfig', 'lib/python3.13/test', 'lib/python3.13/idlelib', 'lib/python3.13/turtledemo',
        'lib/python3.13/ensurepip', 'lib/python3.13/site-packages/bin']
 
@@ -36,7 +46,45 @@ def scarica(url, sha):
     return data
 
 
+def minos(b):
+    """[(sistema minimo)] di un Mach-O a 64 bit, anche universale"""
+    if b[:4] == b'\xca\xfe\xba\xbe':
+        n = struct.unpack_from('>I', b, 4)[0]
+        if n > 5: return []
+        return sum((minos(b[o:o + z]) for o, z in (struct.unpack_from('>II', b, 8 + 20 * k + 8) for k in range(n))), [])
+    if b[:4] != b'\xcf\xfa\xed\xfe': return []
+    p = 32
+    for _ in range(struct.unpack_from('<I', b, 16)[0]):
+        cmd, size = struct.unpack_from('<II', b, p)
+        if cmd in (0x32, 0x24):
+            v = struct.unpack_from('<I', b, p + (12 if cmd == 0x32 else 8))[0]
+            return [(v >> 16, (v >> 8) & 255)]
+        p += size
+    return []
+
+
+def ventura():
+    """(5.32) le librerie per macOS 13, una cartella per tipo di Mac"""
+    for arch, (plat, libs) in VENTURA.items():
+        dest = os.path.join(OUT, 'ventura-' + arch)
+        shutil.rmtree(dest, ignore_errors=True)
+        subprocess.check_call([sys.executable, '-m', 'pip', 'install', '-q', '--disable-pip-version-check', '--no-compile', '--no-deps',
+                               '--target', dest, '--platform', plat, '--python-version', '3.13', '--implementation', 'cp',
+                               '--only-binary=:all:'] + libs)
+        shutil.rmtree(os.path.join(dest, 'bin'), ignore_errors=True)
+        nuovi = []
+        for base, dirs, files in os.walk(dest):
+            for d in [d for d in dirs if d in ('__pycache__', 'tests')]: shutil.rmtree(os.path.join(base, d)); dirs.remove(d)
+            for f in files:
+                with open(os.path.join(base, f), 'rb') as fh: b = fh.read()
+                if any(v > MINOS for v in minos(b)): nuovi.append(f)
+        if nuovi: raise SystemExit(f'{arch}: vogliono un macOS piu\' nuovo di {MINOS}: {nuovi}')
+        mb = sum(os.path.getsize(os.path.join(b, f)) for b, _, fs in os.walk(dest) for f in fs) / 1e6
+        print(f'== ventura-{arch}: {", ".join(libs)} · {mb:.0f} MB · tutto per macOS {MINOS[0]}.{MINOS[1]} o prima', flush=True)
+
+
 def main():
+    if '--ventura' in sys.argv: return ventura()
     py = sys.executable
     tmp = tempfile.mkdtemp(prefix='scn_macrt_')
     try:
@@ -67,7 +115,8 @@ def main():
             print(f'   pronto: {n} file, {mb:.0f} MB', flush=True)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    print('PRONTO: ora python crea_pacchetto.py --mac')
+    ventura()
+    print('PRONTO: ora python strumenti/crea_pacchetto.py --mac')
 
 
 if __name__ == '__main__':

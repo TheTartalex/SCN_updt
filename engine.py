@@ -438,14 +438,335 @@ def _grow_paper(img, dpi, d, pt, others):
     return None
 
 
-def find_prints(img, dpi):
-    """Ritorna (stampe, colore_sfondo_lab, fondo_a_contrasto)."""
+def find_prints(img, dpi, instant=False, cornici=True):
+    """Ritorna (stampe, colore_sfondo_lab, fondo_a_contrasto). (5.32) instant: cerca prima le istantanee, dalle misure della carta"""
+    if instant and img.ndim == 3:
+        found, bg, contrast = find_prints(img, dpi, cornici=False)
+        return find_instants(img, dpi, found, bg, contrast), bg, contrast
     bg, contrast = background_model(img)
     if contrast and img.ndim == 3:
         return _split_merged(img, dpi, detect_prints_color(img, dpi, bg)), bg, contrast
     if img.ndim == 3:
-        return _split_merged(img, dpi, detect_prints_white(img, dpi, bg)), bg, contrast
+        found = _split_merged(img, dpi, detect_prints_white(img, dpi, bg))
+        return (_frames_white(img, dpi, found, bg) if cornici else found), bg, contrast
     return detect_prints(to_gray(img), dpi), bg, contrast
+
+
+# (5.32) istantanee: (lato corto, lato lungo) della carta e della finestra dell'immagine, in mm
+CORNICI = True
+
+
+# (5.32) INSTANT: tutti i formati di istantanea che stanno su un vetro (mm): nome, carta, finestra dell'immagine, scarto della
+# carta, 1 = finestra tonda. Misure: Polaroid (assistenza) per 600 e Go, schede dei fogli per 500, Spectra, Instax e pellicole a
+# strappo; per Kodak / Fotorama e' certa l'immagine (67 x 91), la carta no: scarto piu' largo. Restano fuori l'8x10 (piu' grande
+# di un vetro A4) e le i-Zone (strisce: le taglia il taglio normale).
+FORMATI_INSTANT = (
+    ('Polaroid 600 / SX-70 / i-Type', 88.5, 107.5, 76.8, 78.9, 0.6, 0), ('Polaroid 600 / SX-70 / i-Type', 88.5, 107.5, 79.0, 79.0, 0.6, 0),
+    ('Polaroid 600 Round Frame', 88.5, 107.5, 76.8, 76.8, 0.6, 1), ('Polaroid Go', 53.9, 66.6, 46.0, 47.0, 0.6, 0),
+    ('Polaroid Spectra / Image', 103.0, 101.0, 91.0, 73.0, 0.9, 0), ('Polaroid 500 / Captiva', 63.5, 111.1, 54.0, 73.0, 0.9, 0),
+    ('Instax Mini', 54.0, 86.0, 46.0, 62.0, 0.6, 0), ('Instax Square', 72.0, 86.0, 62.0, 62.0, 0.6, 0), ('Instax Wide', 108.0, 86.0, 99.0, 62.0, 0.6, 0),
+    ('Peel-apart (100 series, FP-100C)', 85.0, 108.0, 73.0, 95.0, 0.9, 0), ('Peel-apart (80 series)', 85.0, 85.0, 70.0, 73.0, 0.9, 0),
+    ('Peel-apart 4x5', 102.0, 131.0, 90.0, 117.0, 1.5, 0), ('Polaroid roll film (20 / 30 series)', 64.0, 83.0, 54.0, 73.0, 0.9, 0),
+    ('Kodak Instant / Fuji Fotorama', 102.0, 97.0, 91.0, 67.0, 1.8, 0))
+
+
+def instant_nome(w_mm, h_mm, tol=2.0):
+    """il formato di istantanea con queste misure di carta, o None"""
+    a = sorted((w_mm, h_mm)); best = None
+    for f in FORMATI_INSTANT:
+        b = sorted(f[1:3]); d = max(abs(a[0] - b[0]), abs(a[1] - b[1]))
+        if d <= tol and (best is None or d < best[0]): best = (d, f)
+    return best and best[1]
+
+
+def _instant_dist(img, bg, dpi, contrast):
+    """quanto ogni punto e' diverso dal coperchio (bianco o nero)"""
+    return cv2.GaussianBlur(dist_map(img, bg), (0, 0), 0.8).astype(np.float32) if contrast else dist_white(img, bg, dpi)
+
+
+def find_instants(img, dpi, found, bg, contrast):
+    """(5.32) IL TASTO INSTANT: Polaroid, Instax, Kodak e pellicole a strappo sul vetro. La carta di un'istantanea ha misure
+    fisse: dove la ricerca di sempre ha gia' trovato quelle misure non si tocca niente; attorno alle altre macchie (anche a
+    meta', anche con piu' sensibilita' del solito) si cercano le righe dritte della carta e della finestra, e si accetta solo se
+    la cornice c'e' davvero: di un colore solo sui quattro lati, con la foto dentro e il coperchio fuori. Il resto resta com'era."""
+    mm = dpi / 25.4
+    def copre(a, b):
+        z = cv2.rotatedRectangleIntersection(a, b)[1]
+        return 0.0 if z is None or len(z) < 3 else cv2.contourArea(cv2.convexHull(z)) / max(1.0, min(a[1][0] * a[1][1], b[1][0] * b[1][1]))
+    d = _instant_dist(img, bg, dpi, contrast); G = cv2.GaussianBlur(img.astype(np.float32), (0, 0), 0.7)
+    lid = np.median(G[d < 4], axis=0) if (d < 4).sum() > 50 else np.float32([245.0] * 3 if not contrast else [15.0] * 3)
+    fermi = [r for r, _ in found if instant_nome(r[1][0] / mm, r[1][1] / mm, 1.2)]
+    semi = [r for r, _ in found if r not in fermi]
+    for t in (5.5, 3.5, 16.0, 30.0):
+        semi += [r for r, _ in detect_prints_white(img, dpi, bg, min_in=0.8, thr=t, fill_min=0.6, d=d)]
+    for r in list(semi):                                                     # due foto in una macchia sola: si parte anche dalle meta'
+        p = cv2.boxPoints(r); l1, l2 = np.linalg.norm(p[1] - p[0]), np.linalg.norm(p[2] - p[1])
+        if max(l1, l2) < 100 * mm: continue
+        c = p.mean(0); u, v = (p[1] - p[0], p[2] - p[1]) if l1 >= l2 else (p[2] - p[1], p[1] - p[0])
+        for k in (-0.25, 0.25):
+            for j in ((0.0,) if min(l1, l2) < 125 * mm else (-0.25, 0.25)):
+                q = c + k * u + j * v; lt = min(float(min(l1, l2)) * (0.9 if j == 0 else 0.45), 80 * mm); semi.append(((float(q[0]), float(q[1])), (lt, lt), r[2]))
+    trovate = []; visti = []
+    for r in semi:
+        if min(r[1]) < 20 * mm or max(r[1]) > 290 * mm: continue
+        dentro = lambda q: cv2.pointPolygonTest(cv2.boxPoints(q), (float(r[0][0]), float(r[0][1])), False) >= 0
+        if any(dentro(q) for q in fermi) or any(dentro(q[1]) and q[0] >= 6.6 for q in trovate): continue
+        firma = (round(r[0][0] / (3 * mm)), round(r[0][1] / (3 * mm)), round(min(r[1]) / (8 * mm)))
+        if firma in visti or len(visti) >= 24: continue
+        visti.append(firma); q = _instant_at(G, dpi, r, lid)
+        if q is not None: trovate.append(q)
+    trovate.sort(key=lambda q: -q[0]); buone = []
+    for _, R, _ in trovate:
+        if all(copre(R, b) < 0.06 for b in buone + fermi): buone.append(R)
+    # una stampa normale piu' grande della carta che le sta sopra non si butta, a meno che dentro ci siano solo istantanee
+    def spiegata(r):
+        return sum(copre(r, b) * min(r[1][0] * r[1][1], b[1][0] * b[1][1]) for b in buone) / max(1.0, r[1][0] * r[1][1])
+    def avanza(r):
+        """fuori dalle istantanee il riquadro di prima e' ancora carta, non coperchio: era una stampa piu' grande"""
+        m = np.zeros(d.shape, np.uint8); cv2.fillConvexPoly(m, np.int32(np.round(cv2.boxPoints((r[0], (max(1, r[1][0] - 3 * mm), max(1, r[1][1] - 3 * mm)), r[2])))), 1)
+        for b in buone + fermi: cv2.fillConvexPoly(m, np.int32(np.round(cv2.boxPoints((b[0], (b[1][0] + 3 * mm, b[1][1] + 3 * mm), b[2])))), 0)
+        z = d[m > 0]; return len(z) > 0.03 * r[1][0] * r[1][1] and float((z > 5).mean()) > 0.6
+    persi = [r for r, _ in found if r not in fermi and any(copre(r, b) >= 0.25 for b in buone) and (spiegata(r) < 0.70 or avanza(r))]
+    buone = [b for b in buone if not any(copre(r, b) >= 0.25 for r in persi)]
+    if not buone: return found
+    out = [(r, c) for r, c in found if all(copre(r, b) < 0.25 for b in buone)]
+    out += [(b, np.int32(np.round(cv2.boxPoints(b))).reshape(-1, 1, 2)) for b in buone]
+    out.sort(key=lambda x: (round(x[0][0][1] / (dpi * 2)), x[0][0][0]))
+    return out
+
+
+def instant_attorno(img, dpi, r, bg, contrast):
+    """(5.32) INSTANT, clic su una foto: la carta intera dell'istantanea attorno al rettangolo trovato, o il rettangolo com'era"""
+    mm = dpi / 25.4
+    if img.ndim != 3 or instant_nome(r[1][0] / mm, r[1][1] / mm, 1.2): return r
+    d = _instant_dist(img, bg, dpi, contrast); G = cv2.GaussianBlur(img.astype(np.float32), (0, 0), 0.7)
+    if (d < 4).sum() < 50: return r
+    q = _instant_at(G, dpi, r, np.median(G[d < 4], axis=0))
+    return r if q is None else q[1]
+
+
+def _instant_cornice(I, mm, lid, x0, y0, W_, H_, X, Y, tondo=0, forti=False):
+    """la prova della cornice sull'immagine raddrizzata (colore): quanto e' buona (0-1), o None se li' non c'e' un'istantanea"""
+    x1, y1 = x0 + W_ * mm, y0 + H_ * mm; fx0, fy0 = x0 + X[0] * mm, y0 + Y[0] * mm; fx1, fy1 = fx0 + X[1] * mm, fy0 + Y[1] * mm
+    m = 1.1 * mm; N = len(I)
+    def taglia(a, b, c, d):
+        a, b, c, d = (int(round(v)) for v in (a, b, c, d)); a, b = max(0, a), max(0, b)
+        return I[b:min(N, d), a:min(N, c)].reshape(-1, 3)
+    strisce = [taglia(x0 + m, fy0, fx0 - m, fy1), taglia(fx1 + m, fy0, x1 - m, fy1), taglia(x0 + m, y0 + m, x1 - m, fy0 - m), taglia(x0 + m, fy1 + m, x1 - m, y1 - m)]
+    if tondo:                                                                # finestra tonda: anche gli angoli del quadrato sono cornice
+        k = 0.13 * X[1] * mm
+        strisce += [taglia(a, b, a + k, b + k) for a in (fx0, fx1 - k) for b in (fy0, fy1 - k)]
+    med = []; pulite = []
+    for z in strisce:
+        if len(z) < 16: return None
+        q = np.median(z, 0); med.append(q); pulite.append(float((np.abs(z - q).max(1) < 9).mean()))
+    med = np.float32(med); c = np.median(med, 0); sc = np.abs(med - c).max(1)
+    # un materiale solo. Nelle istantanee vere la fascia larga (la tasca della chimica) e' piu' chiara dei lati di 10-15 livelli
+    larga = int(np.argmax([X[0], W_ - X[0] - X[1], Y[0], H_ - Y[0] - Y[1]])); toni = med - med.mean(1, keepdims=True); tc = toni - np.median(toni, 0)
+    if any(sc[i] > (26 if i == larga else 14) for i in range(len(med))) or float(np.abs(tc).max()) > 9 or min(pulite) < 0.70 or sorted(pulite)[1] < 0.78: return None
+    chiara = float(np.abs(c - lid).max())
+    if chiara > 60 and not forti: return None                                                        # cornice colorata: solo con tutte le righe
+    foto = taglia(fx0 + m, fy0 + m, fx1 - m, fy1 - m)
+    if len(foto) < 100 or float((np.abs(foto - c).max(1) > 7).mean()) < 0.22: return None            # dentro c'e' un'immagine
+    if float(np.max(np.percentile(foto[::3], 96, axis=0) - np.percentile(foto[::3], 4, axis=0))) < 16: return None      # e non solo il coperchio che sfuma
+    e = 1.0 * mm; f = 2.6 * mm; fuori = 0
+    for z in (taglia(x0 - f, y0, x0 - e, y1), taglia(x1 + e, y0, x1 + f, y1), taglia(x0, y0 - f, x1, y0 - e), taglia(x0, y1 + e, x1, y1 + f)):
+        if len(z) < 20: fuori += 1; continue
+        o = np.median(z, 0); do = float(np.abs(o - lid).max())                # fuori c'e' il coperchio, non altra carta uguale alla cornice
+        fuori += float((np.abs(z - lid).max(1) < 36).mean()) > 0.75 and (chiara < 8 or do < float(np.abs(o - c).max()) + 2)
+    if fuori < 3: return None
+    return float(np.mean(pulite)) * (0.8 + 0.05 * fuori)
+
+
+def _instant_at(G, dpi, r, lid):
+    """-> (quanto e' sicura, rettangolo della carta, formato) attorno alla macchia r, o None"""
+    mm = dpi / 25.4; (cx, cy), (w, h), a0 = r
+    a0 = (a0 + 45.0) % 90.0 - 45.0
+    if abs(((r[2] + 45.0) // 90.0) % 2) > 0.5: w, h = h, w                    # misure sugli assi raddrizzati
+    N = int(270 * mm) | 1; c = N // 2; FM = 3.2
+    def raddrizza(a):
+        M = cv2.getRotationMatrix2D((cx, cy), a, 1.0); M[:, 2] += (c - cx, c - cy)
+        return cv2.warpAffine(G, M, (N, N), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=[float(v) for v in lid]), M
+    def righe(I, mezzo):
+        """forza (0-1) della riga verticale in ogni colonna: la stessa in quasi tutti i pezzi della striscia centrale"""
+        m = int(np.clip(mezzo * 0.85, 12 * mm, 42 * mm)); S = I[c - m:c + m]; q = 12; z = len(S) // q
+        B = np.gradient(S[:q * z].reshape(q, z, N, 3).mean(1), axis=1); g = np.median(B, 0); f = np.zeros(N)
+        for k in (0, 1, 2):                                                  # il canale dove la riga si vede di piu'
+            gk, Bk = g[:, k], B[:, :, k]
+            sd = 1.4826 * float(np.median(np.abs(gk - np.median(gk)))) + 0.03
+            co = np.maximum((Bk > 0.35 * np.abs(gk)).mean(0), (Bk < -0.35 * np.abs(gk)).mean(0))
+            fk = np.clip(np.abs(gk) / max(9 * sd, 0.36), 0, 1); fk[(np.abs(gk) < np.maximum(4.5 * sd, 0.15)) | (co < 0.75)] = 0
+            f = np.maximum(f, fk)
+        return f
+    k = max(1, int(round(0.9 * mm))); ker = np.ones((1, 2 * k + 1), np.uint8); viste = {}
+    def linee(a):
+        """le righe a questo angolo, e quanto sono forti le migliori (serve a scegliere l'angolo senza provare i formati)"""
+        if a not in viste:
+            I, M = raddrizza(a); fx, fy = righe(I, h / 2), righe(I.transpose(1, 0, 2), w / 2); t = 0.0
+            for f in (fx, fy):
+                z = f.copy()
+                for _ in range(4):
+                    u = int(np.argmax(z)); t += float(z[u]); z[max(0, u - 2 * k):u + 2 * k + 1] = 0
+            viste[a] = (I, M, fx, fy, t)
+        return viste[a]
+    def prova(a):
+        I, M, fx, fy, _ = linee(a)
+        gx = cv2.dilate(fx[None].astype(np.float32), ker)[0]; gy = cv2.dilate(fy[None].astype(np.float32), ker)[0]
+        if (gx > 0).sum() < 6 * k or (gy > 0).sum() < 6 * k: return None
+        def asse(g, lun, fin, libero, tondo):
+            """i posti migliori su un asse: (voto, inizio della carta, righe della carta, righe della finestra, margine prima della finestra)"""
+            l_ = int(round(lun * mm)); p0 = max(0, int(c - lun * mm + 6 * mm)); p1 = min(N - 1 - l_, int(c - 6 * mm)); out = []
+            if p1 - p0 < 3: return out
+            e1, e2 = g[p0:p1], g[p0 + l_:p1 + l_]; mezzo = (lun - fin) / 2; f_ = int(round(fin * mm))
+            v0 = np.zeros(p1 - p0, np.float32); m0 = np.full(p1 - p0, mezzo, np.float32); n0 = np.zeros(p1 - p0, np.int32)
+            for m1 in (() if tondo else np.arange(FM, lun - fin - FM + 0.01, 0.8) if libero and lun - fin > 9 else (mezzo, mezzo - 0.9, mezzo + 0.9)):
+                q = int(round(m1 * mm)); i1, i2 = g[p0 + q:p1 + q], g[p0 + q + f_:p1 + q + f_]; v = i1 + i2; z = v > v0 + 1e-6
+                if z.any(): v0[z] = v[z]; m0[z] = m1; n0[z] = (i1[z] > 0).astype(np.int32) + (i2[z] > 0)
+            v = e1 + e2 + v0
+            for _ in range(4):
+                j = int(np.argmax(v))
+                if v[j] <= 0.8: break
+                u1 = j
+                while u1 + 1 < len(v) and v[u1 + 1] >= v[j] - 1e-6: u1 += 1
+                t = (j + u1) // 2; out.append((float(v[t]), float(p0 + t), int(e1[t] > 0) + int(e2[t] > 0), int(n0[t]), float(m0[t])))
+                v[max(0, j - int(1.5 * mm)):u1 + int(1.5 * mm) + 1] = 0
+            return out
+        cand = []; fatti = {}
+        for f in FORMATI_INSTANT:
+            nome, pw, ph, iw, ih, tol, tondo = f
+            for dw in ((0.0,) if tol < 1 else (-1.2, 0.0, 1.2)):
+                for dh in ((0.0,) if tol < 1 else (-1.2, 0.0, 1.2)):
+                    for W_, H_, w1, h1, lx, ly in ((pw + dw, ph + dh, iw, ih, False, True), (ph + dh, pw + dw, ih, iw, True, False)):
+                        kx, ky = ('x', W_, w1, lx, tondo), ('y', H_, h1, ly, tondo)
+                        if kx not in fatti: fatti[kx] = asse(gx, W_, w1, lx, tondo)
+                        if ky not in fatti: fatti[ky] = asse(gy, H_, h1, ly, tondo)
+                        for ax in fatti[kx]:
+                            for ay in fatti[ky]:
+                                fuori = ax[2] + ay[2]; dentro = ax[3] + ay[3]
+                                if tondo:
+                                    if fuori < 3 or ax[2] < 1 or ay[2] < 1: continue
+                                    cand.append((ax[0] + ay[0] + 3.0, a, nome, ax[1], W_, ay[1], H_, (ax[4], w1), (ay[4], h1), 1, True))
+                                elif ax[2] < 1 or ay[2] < 1 or dentro < 3 or fuori < 3: continue
+                                else: cand.append((ax[0] + ay[0] - 0.05 * (abs(dw) + abs(dh)), a, nome, ax[1], W_, ay[1], H_, (ax[4], w1), (ay[4], h1), 0, fuori + dentro >= 7))
+        cand.sort(key=lambda q: -q[0]); best = None
+        for q in cand[:40]:
+            if best is not None and q[0] <= best[0]: break
+            cor = _instant_cornice(I, mm, lid, q[3], q[5], q[4], q[6], q[7], q[8], q[9], q[10])
+            if cor is not None and (best is None or q[0] * cor > best[0]): best = (q[0] * cor,) + q[1:7] + (fx, fy, M)
+        return best
+    angoli = [a0 + d for d in (0, -0.5, 0.5, -1, 1, -1.5, 1.5, -2.5, 2.5, -4, 4, -6, 6, -8, 8)]
+    ordine = sorted(range(len(angoli)), key=lambda i: (-linee(angoli[i])[4], i)); best = None
+    for i in ordine[:5]:
+        q = prova(angoli[i])
+        if q is not None and (best is None or q[0] > best[0] + 1e-3): best = q
+    if best is None: return None
+    for d in (-0.25, 0.25):
+        q = prova(best[1] + d)
+        if q is not None and q[0] > best[0] + 1e-3: best = q
+    v, a, nome, x0, W_, y0, H_, fx, fy, M = best
+    def fine(f, p, lun):
+        """i due bordi veri, se si vedono; quello che non si vede dalla misura della carta"""
+        def vicino(q):
+            i0, i1 = max(0, int(q - 1.2 * mm)), min(N, int(q + 1.2 * mm) + 1); z = f[i0:i1]
+            return None if not len(z) or z.max() <= 0 else float(i0 + (np.arange(len(z)) * z).sum() / z.sum())
+        p1, p2 = vicino(p), vicino(p + lun * mm)
+        if p1 is None and p2 is None: return p, p + lun * mm
+        if p1 is None: p1 = p2 - lun * mm
+        if p2 is None: p2 = p1 + lun * mm
+        return p1, p2
+    x1, x2 = fine(fx, x0, W_); y1, y2 = fine(fy, y0, H_)
+    q = cv2.invertAffineTransform(M) @ np.array([(x1 + x2) / 2, (y1 + y2) / 2, 1.0])
+    R = ((float(q[0]), float(q[1])), (float(x2 - x1), float(y2 - y1)), float(a))
+    p = cv2.boxPoints(R); H, W = G.shape[:2]
+    if p[:, 0].min() < -2 * mm or p[:, 1].min() < -2 * mm or p[:, 0].max() > W + 2 * mm or p[:, 1].max() > H + 2 * mm: return None
+    return v, R, nome
+
+
+def _frames_white(img, dpi, found, bg):
+    """(5.32, report di un utente: Canon MG5100, polaroid) LA CORNICE CHE NON SI VEDE. Su molti scanner (multifunzione, CIS)
+    il coperchio e' bianco quanto la cornice di una polaroid o il bordo di una stampa, e senza ombra: l'anteprima trovava
+    solo la foto dentro e la cornice restava fuori dalla scansione. Il bordo della carta pero' una riga la fa sempre, anche
+    di mezzo livello: su tutta la lunghezza di un lato si somma e si vede.
+      - se il riquadro ha le misure della finestra di un'istantanea si cerca la sua carta come fa INSTANT (_instant_at: righe,
+        misure e prova della cornice, che dice anche da che parte sta la fascia larga);
+      - per le altre servono quattro righe, una per lato, con la carta appena piu' scura del coperchio.
+    Se le righe non ci sono, tutto resta com'era: niente cornici inventate."""
+    if not CORNICI or not found or img.ndim != 3: return found
+    try:
+        G = cv2.GaussianBlur(img.astype(np.float32).mean(2), (0, 0), 0.8); mm = dpi / 25.4; C = lid = None; out = []
+        for i, (r, c) in enumerate(found):
+            altre = [q[0] for j, q in enumerate(found) if j != i]; m = sorted((r[1][0] / mm, r[1][1] / mm)); n = None
+            if any(max(abs(m[0] - min(f[3:5])), abs(m[1] - max(f[3:5]))) <= 2.5 for f in FORMATI_INSTANT):
+                if C is None:
+                    C = cv2.GaussianBlur(img.astype(np.float32), (0, 0), 0.7); d = dist_white(img, bg, dpi) < 4
+                    lid = np.median(C[d], axis=0) if d.sum() > 50 else np.float32([245.0] * 3)
+                q = _instant_at(C, dpi, r, lid)
+                if q is not None:
+                    z = cv2.rotatedRectangleIntersection(q[1], r)[1]
+                    if z is not None and cv2.contourArea(cv2.convexHull(z)) > 0.95 * r[1][0] * r[1][1] and _libero(q[1], altre, G.shape): n = q[1]
+            else: n = _frame_of(G, dpi, r, altre)
+            out.append((n, np.int32(np.round(cv2.boxPoints(n))).reshape(-1, 1, 2)) if n is not None else (r, c))
+        return out
+    except Exception:
+        return found
+
+
+def _libero(R, altre, forma):
+    """il rettangolo sta sul vetro e non copre le altre foto"""
+    p = cv2.boxPoints(R)
+    if p.min() < 1 or p[:, 0].max() > forma[1] - 2 or p[:, 1].max() > forma[0] - 2: return False
+    return all(cv2.rotatedRectangleIntersection(R, a)[0] == cv2.INTERSECT_NONE or
+               cv2.contourArea(cv2.convexHull(cv2.rotatedRectangleIntersection(R, a)[1])) < 0.02 * a[1][0] * a[1][1] for a in altre)
+
+
+def _frame_of(G, dpi, r, altre):
+    """-> rettangolo della carta attorno alla foto r, oppure None"""
+    H, W = G.shape; mm = dpi / 25.4
+    (cx, cy), (w, h), ang = r
+    th = math.radians(ang); u = np.array([math.cos(th), math.sin(th)]); v = np.array([-u[1], u[0]]); c0 = np.array([cx, cy])
+    lati = []
+    for n, t, hn, ht in ((u, v, w / 2, h / 2), (-u, v, w / 2, h / 2), (v, u, h / 2, w / 2), (-v, u, h / 2, w / 2)):
+        s = np.arange(-ht * 0.9, ht * 0.9, 1.0, dtype=np.float32)
+        d = np.arange(1.2 * mm, 36 * mm, 0.5, dtype=np.float32)
+        if len(s) < 40: return None
+        best = None
+        for tilt in (0.0, -0.4, 0.4, -0.8, 0.8, -1.3, 1.3):
+            k = math.tan(math.radians(tilt))
+            X = cx + n[0] * (hn + d[None, :] + k * s[:, None]) + t[0] * s[:, None]
+            Y = cy + n[1] * (hn + d[None, :] + k * s[:, None]) + t[1] * s[:, None]
+            dentro = (X > 3) & (X < W - 4) & (Y > 3) & (Y < H - 4)
+            m = int(np.argmin(dentro.all(0))) if not dentro.all() else len(d)
+            if m < 12: continue
+            P = cv2.remap(G, X[:, :m].astype(np.float32), Y[:, :m].astype(np.float32), cv2.INTER_LINEAR)
+            D = np.gradient(P, axis=1)
+            b = max(4, len(s) // 12); q = len(s) // b
+            B = D[:q * b].reshape(q, b, m).mean(1)                       # il lato in ~12 pezzi: la riga c'e' in (quasi) tutti
+            g = np.median(B, 0); sd = 1.4826 * float(np.median(np.abs(g - np.median(g)))) + 0.02
+            co = np.maximum((B > 0.4 * np.abs(g)).mean(0), (B < -0.4 * np.abs(g)).mean(0))
+            p = np.where((np.abs(g) > np.maximum(6 * sd, 0.18)) & (co >= 0.8))[0]
+            if not len(p): continue
+            forza = float(np.abs(g[p]).max())
+            if best is None or forza > best[0]: best = (forza, p, g, d[:m], P)
+        cand = []
+        if best is not None:
+            _, p, g, dd, P = best
+            for z in np.split(p, np.where(np.diff(p) > 3)[0] + 1):
+                j = int(z[np.argmax(np.abs(g[z]))]); a = max(0, j - int(5 * mm)); f = min(P.shape[1], j + int(8 * mm))
+                e = 3
+                car = float(np.median(P[:, a:max(a + 1, j - e)])); lid = float(np.median(P[:, min(P.shape[1] - 1, j + e + 2):f])) if j + e + 2 < P.shape[1] else car
+                cand.append((float(dd[j]), abs(float(g[j])), lid - car))
+        lati.append(cand)
+    dx1, dx2, dy1, dy2 = lati
+    def rett(a, b, c, d):
+        q = c0 + u * (a - b) / 2 + v * (c - d) / 2
+        return ((float(q[0]), float(q[1])), (float(w + a + b), float(h + c + d)), float(ang))
+    # una stampa qualsiasi col bordo di carta: servono tutti e quattro i lati, carta piu' scura del coperchio
+    if not all(lati): return None
+    b = [max((z for z in l if z[0] <= 26 * mm and z[2] > 0.25), key=lambda z: z[1], default=None) for l in lati]
+    if any(z is None for z in b): return None
+    if min(abs(b[0][0] - b[1][0]), abs(b[2][0] - b[3][0])) > 3 * mm: return None        # un bordo e' uguale almeno su due lati opposti
+    R = rett(*[z[0] for z in b])
+    return R if _libero(R, altre, G.shape) else None
 
 
 def _grad_map(img):
@@ -1909,7 +2230,11 @@ def _wb_referee(img, dpi, prior, r):
     wb = _white_border_cut(img, dpi, prior, wi, kp)
     if wb is None:
         LAST_CUT['arbitro_bordo'] += ' · bordo bianco non trovato (%s): resta' % wi.get('esito', '')
-        return None
+        if min(short) < 3.0 * mm: return None                   # (5.32) una cornice gira tutto intorno: manca su tutti e due i versi
+        pi = {}
+        pf = _pale_frame_cut(img, dpi, prior, pi)                # (5.32) cornice bianca come il coperchio
+        LAST_CUT['arbitro_bordo'] += ' · cornice chiara: ' + pi.get('esito', '')
+        return None if pf is None else (pf, pi)
     md = _dims(wb[1])
     grows = any(md[i] > od[i] + 1.5 * mm for i in range(2)) and all(md[i] >= od[i] - 0.5 * mm for i in range(2))
     fits = all(md[i] <= pd[i] * 1.03 + 1.0 * mm for i in range(2))
@@ -1933,6 +2258,58 @@ def _wb_referee(img, dpi, prior, r):
             return None
     LAST_CUT['arbitro_bordo'] += ' · il taglio era dentro la carta: vale il bordo bianco %.1fx%.1f mm' % (md[0] / mm, md[1] / mm)
     return wb, wi
+
+
+def _pale_frame_cut(img, dpi, prior, info):
+    """(5.32) CORNICE BIANCA COME IL COPERCHIO (polaroid su uno scanner senza ombra): i colori non la separano, il bordo
+    della carta si'. Ogni lato della carta vista nell'anteprima si ricerca a piena risoluzione entro 2 mm, sommando la luce
+    lungo il lato: la riga vera c'e' in quasi tutti i pezzi del lato, il rumore no. Servono almeno tre lati veri (il quarto
+    lo da' l'anteprima, che conosce le misure della carta). -> (out, al, ang, tr) o None"""
+    mm = dpi / 25.4; H, W = img.shape[:2]
+    G = cv2.GaussianBlur(img.astype(np.float32).mean(2), (0, 0), max(1.0, dpi / 300.0))
+    Q = cv2.boxPoints(prior).astype(np.float64); cen = Q.mean(0); lines = []; visti = 0; lontano = 0.0
+    for i in range(4):
+        a, b = Q[i], Q[(i + 1) % 4]; dv = b - a; lun = float(np.linalg.norm(dv)); t = dv / lun; n = np.array([t[1], -t[0]])
+        if np.dot((a + b) / 2 - cen, n) < 0: n = -n
+        mid = (a + b) / 2
+        s = np.arange(-lun / 2 + 5 * mm, lun / 2 - 5 * mm, 2.0); d = np.arange(-2.0 * mm, 2.0 * mm, 1.0)
+        best = None
+        if len(s) >= 60:
+            for tilt in np.arange(-0.9, 0.91, 0.15):
+                k = math.tan(math.radians(tilt)); o = d[None, :] + k * s[:, None]
+                X = (mid[0] + t[0] * s[:, None] + n[0] * o).astype(np.float32); Y = (mid[1] + t[1] * s[:, None] + n[1] * o).astype(np.float32)
+                P = cv2.remap(G, X, Y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+                D = np.gradient(P, axis=1); q = 16; z = len(s) // q
+                B = D[:q * z].reshape(q, z, len(d)).mean(1); g = np.median(B, 0)
+                sd = 1.4826 * float(np.median(np.abs(g - np.median(g)))) + 0.004
+                co = np.maximum((B > 0.4 * np.abs(g)).mean(0), (B < -0.4 * np.abs(g)).mean(0))
+                p = np.where((np.abs(g) > np.maximum(7 * sd, 0.03)) & (co >= 0.8))[0]
+                if len(p) and (best is None or np.abs(g[p]).max() > best[0] * 1.02):
+                    m = float(np.abs(g[p]).max()); forti = p[np.abs(g[p]) >= 0.5 * m]
+                    # il bordo della faccia chiara: la prima riga forte venendo da dentro (piu' fuori c'e' il filo d'ombra)
+                    best = (m, float(d[forti[0]]), k)
+        if best is None:
+            nn, off = n, float(mid @ n)
+        else:
+            visti += 1; lontano = max(lontano, abs(best[1]))
+            tt = t + n * best[2]; tt /= np.linalg.norm(tt); nn = np.array([tt[1], -tt[0]])
+            if np.dot(nn, n) < 0: nn = -nn
+            off = float((mid + n * best[1]) @ nn)
+        lines.append((nn, off))
+    if visti < 3: info['esito'] = '%d lati visti su 4: resta il taglio' % visti; return None
+    try:
+        P4 = np.array([np.linalg.solve(np.array([lines[i - 1][0], lines[i][0]]), np.array([lines[i - 1][1], lines[i][1]])) for i in range(4)])
+    except np.linalg.LinAlgError:
+        info['esito'] = 'lati paralleli'; return None
+    if P4.min() < 0 or P4[:, 0].max() > W - 1 or P4[:, 1].max() > H - 1: info['esito'] = 'esce dalla scansione'; return None
+    pts = []                                                                   # angoli appena arrotondati, come la carta di un'istantanea
+    rg = 1.0 * mm
+    for i in range(4):
+        p, a, b = P4[i], P4[i - 1], P4[(i + 1) % 4]; ua = (a - p) / np.linalg.norm(a - p); ub = (b - p) / np.linalg.norm(b - p)
+        for f in np.linspace(0, 1, 9): pts.append((1 - f) ** 2 * (p + ua * rg) + 2 * f * (1 - f) * p + f ** 2 * (p + ub * rg))
+    res = _contour_output(img, np.array(pts), dpi, info)
+    info['esito'] = 'white frame as light as the lid: kept whole on the real edge of the paper (%d sides seen)' % visti
+    return res
 
 
 def _wb_lid_band(img, dpi, pm):
@@ -2791,12 +3168,145 @@ def _box_crop(r):
     return out2, al2, ang
 
 
+def _instant_carta(img, dpi, prior, info):
+    """(5.32) IL TAGLIO DELLE ISTANTANEE. La carta e' un rettangolo di misure note: un angolo solo per i quattro lati, ogni lato
+    dove finisce il colore della cornice, a frazioni di pixel; se da un lato l'ombra copre il bordo, vale la misura della carta dal
+    lato opposto. Angoli tondi quanto quelli veri. Niente coperchio, niente ombra, niente carta persa.
+    -> (out, al, ang, tr, formato) o None se la cornice non c'e' o i conti non tornano (allora vale il taglio di sempre)"""
+    k = 1.0 if dpi <= 700 else 600.0 / dpi; dd = dpi * k; mm = dd / 25.4                                        # oltre 700 dpi le misure si prendono a 600
+    I0 = img if k == 1.0 else cv2.resize(img, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
+    (cx, cy), (w, h), a0 = prior; cx, cy, w, h = ((cx + 0.5) * k - 0.5, (cy + 0.5) * k - 0.5, w * k, h * k); a0 = (a0 + 45.0) % 90.0 - 45.0
+    if abs(((prior[2] + 45.0) // 90.0) % 2) > 0.5: w, h = h, w
+    fm = [f for f in FORMATI_INSTANT if min(max(abs(w / mm - p), abs(h / mm - q)) for p, q in (f[1:3], f[2:0:-1])) <= max(2.2, f[5] + 1.0)]
+    if not fm: return None
+    fuo = 3.0 * mm; N_ = (int(w + 2 * fuo) + 2, int(h + 2 * fuo) + 2); c0 = ((N_[0] - 1) / 2.0, (N_[1] - 1) / 2.0)
+    S = cv2.GaussianBlur(I0, (0, 0), max(0.6, dd / 420.0)).astype(np.float32); bordo = [float(v) for v in np.median(S[:4].reshape(-1, 3), 0)]
+    def gira(a):
+        M = cv2.getRotationMatrix2D((cx, cy), a, 1.0); M[:, 2] += (c0[0] - cx, c0[1] - cy)
+        return cv2.warpAffine(S, M, N_, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=bordo), M
+    dentro = 2.6 * mm; L = int(fuo + dentro)
+    def fasce(I):
+        """le quattro fasce attorno ai lati, viste da dentro verso fuori: [pezzi, distanza, colore]"""
+        r = []
+        for z in (I[:, :L][:, ::-1], I[:, -L:], I[:L][::-1].transpose(1, 0, 2), I[-L:].transpose(1, 0, 2)):
+            m = int(fuo + 4.5 * mm); z = z[m:-m]; q = 24; n = len(z) // q
+            if n < 2: return None
+            r.append(z[:q * n].reshape(q, n, L, 3).mean(1))
+        return r
+    def nitidezza(I):
+        r = fasce(I)
+        return 0.0 if r is None else sum(min(60.0, float(np.sort(np.abs(np.gradient(z.mean(0), axis=0)).max(1))[-3:].sum())) for z in r)      # la media: con la carta storta il bordo si sfuma
+    best = (-1.0, a0)
+    for passo, giro in ((0.25, 5), (0.08, 3), (0.025, 3)):
+        a1 = best[1]
+        for j in range(-giro, giro + 1):
+            v = nitidezza(gira(a1 + j * passo)[0])
+            if v > best[0]: best = (v, a1 + j * passo)
+    ang = best[1]; I, M = gira(ang); F = fasce(I)
+    if F is None: return None
+    col = np.float32([np.median(z[:, int(0.5 * mm):int(1.4 * mm)].reshape(-1, 3), 0) for z in F])               # il colore della cornice, lato per lato
+    sp = np.float32([np.median(np.abs(z[:, int(0.5 * mm):int(1.4 * mm)] - q).max(2)) for z, q in zip(F, col)])
+    cm = np.median(col, 0)
+    tn = col - col.mean(1, keepdims=True); tn = np.abs(tn - np.median(tn, 0)).max(1)
+    male = [i for i in range(4) if float(np.abs(col[i] - cm).max()) > 24 or float(tn[i]) > 8 or float(sp[i]) > 8]                      # li' un'altra stampa copre la carta: vale la misura
+    if len(male) > 1: return None                                                                                # non e' una cornice di un colore solo
+    info['cornice'] = True
+    lati = []
+    for n_, (z, q) in enumerate(zip(F, col)):
+        if n_ in male: lati.append([]); continue
+        P = np.median(z, 0); D = np.gradient(P, axis=0); g = np.sqrt((D ** 2).sum(1)); base = float(np.median(g[:int(1.6 * mm)])) + 0.02
+        n0 = 1.4826 * float(np.median(np.abs(g[:int(1.6 * mm)] - base))) + 0.02; c_ = []
+        for i in range(max(2, int(0.9 * mm)), L - 2):
+            if g[i] < g[i - 1] or g[i] < g[i + 1] or g[i] < base + max(6 * n0, 0.10): continue
+            u = D[i] / max(1e-6, float(g[i])); co = float(((np.gradient(z, axis=1)[:, max(0, i - 3):i + 4] @ u).max(1) > 0.3 * g[i]).mean())
+            if co < 0.7: continue
+            den = float(g[i - 1] - 2 * g[i] + g[i + 1]); sub = 0.5 * float(g[i - 1] - g[i + 1]) / den if abs(den) > 1e-6 else 0.0
+            prima = float(np.abs(np.median(P[max(0, i - int(0.9 * mm)):max(1, i - int(0.3 * mm))], 0) - q).max())      # appena dentro c'e' ancora la carta?
+            c_.append((i + float(np.clip(sub, -0.6, 0.6)) + 0.5, float(g[i]), prima))
+        lati.append(c_)
+    Wn, Hn = N_
+    def pos(lato, d):                                                        # distanza dentro la fascia -> coordinata
+        return {0: L - d, 1: Wn - L + d, 2: L - d, 3: Hn - L + d}[lato] - 0.5
+    def coppia(l1, l2, lun, tol):
+        """i due bordi opposti che tornano con la misura della carta: il primo che si incontra uscendo dalla cornice costa meno"""
+        A = [(pos(l1, c[0]), i, c) for i, c in enumerate(lati[l1])]; B = [(pos(l2, c[0]), i, c) for i, c in enumerate(lati[l2])]; o = []
+        costo = lambda c, i: 0.9 * i + min(2.0, c[2] / 6.0) + (0.5 if c[1] < 0.35 else 0.0)
+        for x1, i, c in A:
+            for x2, j, e in B:
+                sc = abs(x2 - x1 - lun * mm) / mm
+                if sc <= tol + 0.35: o.append(((sc / max(0.3, tol * 0.6)) ** 2 + costo(c, i) + costo(e, j), x1, x2, 2))
+        for x1, i, c in A: o.append((3.4 + costo(c, i), x1, x1 + lun * mm, 1))
+        for x2, j, e in B: o.append((3.4 + costo(e, j), x2 - lun * mm, x2, 1))
+        return min(o) if o else None
+    scelta = None
+    for f in fm:
+        for W_, H_ in {(f[1], f[2]), (f[2], f[1])}:
+            if max(abs(w / mm - W_), abs(h / mm - H_)) > max(2.2, f[5] + 1.0): continue
+            X, Y = coppia(0, 1, W_, f[5]), coppia(2, 3, H_, f[5])
+            if X is None or Y is None: continue
+            v = X[0] + Y[0]
+            if scelta is None or v < scelta[0] - 1e-6: scelta = (v, X, Y, f)
+    if scelta is None or scelta[0] > 7.5 or (scelta[1][3] + scelta[2][3] < 3): info['esito'] = 'instant: sides not sure'; return None
+    _, X, Y, f = scelta; rit = 0.025 * mm                                    # un filo dentro: mai una riga di coperchio
+    x1, x2, y1, y2 = X[1] + rit, X[2] - rit, Y[1] + rit, Y[2] - rit
+    lid = np.median(np.concatenate([z[:, -max(2, int(0.5 * mm)):].reshape(-1, 3) for z in F]), 0)
+    raggi = []                                                               # quanto sono tondi gli angoli: sulla diagonale, dove comincia la carta
+    ds = np.arange(0, 1.6 * mm, 0.5)
+    for ax, ay, sx, sy in ((x1, y1, 1, 1), (x2, y1, -1, 1), (x2, y2, -1, -1), (x1, y2, 1, -1)):
+        r_ = []
+        for o in (-0.12 * mm, 0.0, 0.12 * mm):
+            px = (ax + sx * (ds * 0.7071 + o)).astype(np.float32)[None]; py = (ay + sy * (ds * 0.7071 - o)).astype(np.float32)[None]
+            r_.append(cv2.remap(I, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)[0])
+        z = np.mean(r_, 0); dc = np.abs(z - cm).max(1); fu = float(np.abs(z[0] - cm).max())
+        if fu < 4: continue
+        j = np.where(dc < 0.5 * fu)[0]
+        if len(j): raggi.append(float(ds[j[0]]) / 0.4142)
+    rg = float(np.clip(np.median(raggi), 0.0, 3.0 * mm)) if len(raggi) >= 2 else 0.8 * mm
+    P4 = np.array([[x1, y1], [x2, y1], [x2, y2], [x1, y2]]); pts = []
+    if rg < 0.15 * mm: pts = [tuple(p) for p in P4]
+    else:
+        for i in range(4):
+            p, u, v = P4[i], P4[i - 1], P4[(i + 1) % 4]; ua = (u - p) / np.linalg.norm(u - p); ub = (v - p) / np.linalg.norm(v - p); c_ = p + (ua + ub) * rg
+            for t in np.linspace(0, np.pi / 2, 13): pts.append(c_ - ub * rg * np.cos(t) - ua * rg * np.sin(t))
+    Mi = cv2.invertAffineTransform(M); pts = (np.array(pts) @ Mi[:, :2].T + Mi[:, 2] + 0.5) / k - 0.5
+    lim = np.array([img.shape[1] - 1, img.shape[0] - 1], np.float64)          # carta sul bordo del vetro: si taglia li', se manca solo un filo
+    if max(float(-pts.min()), float((pts - lim).max())) > 2.5 * dpi / 25.4: info['esito'] = 'esce dalla scansione'; return None
+    pts = np.clip(pts, 0, lim)
+    res = _contour_output(img, pts, dpi, info)
+    info.update(esito='instant photo: the whole frame, on the edge of the paper · %s' % f[0], lati_visti=X[3] + Y[3], raggio_mm=round(rg / mm, 2))
+    return res + (f,)
+
+
+def _instant_cut(img, dpi, prior, bg_lab, contrast):
+    """(5.32) INSTANT acceso: se il riquadro ha le misure di un'istantanea e la cornice c'e' davvero, taglio preciso sulla
+    carta intera (_instant_carta). Tutto il resto, e ogni dubbio, passa dal taglio di sempre."""
+    if prior is not None and img.ndim == 3:
+        info = {}
+        try: pf = _instant_carta(img, dpi, prior, info)
+        except (cv2.error, ValueError, IndexError, np.linalg.LinAlgError): pf = None
+        if pf is not None:
+            LAST_CUT.clear()
+            LAST_CUT.update(mode='bordo', _tr=pf[3], bordo=info, vettore={'taglio': 'istantanea', 'esito': info.get('esito'), 'bolla': round(float(pf[2]), 2)},
+                            tipo={'codice': 'istantanea', 'dettaglio': pf[4][0]})
+            return pf[:3]
+        res = straighten_and_cut(img, dpi, prior, bg_lab, contrast); mm = dpi / 25.4; f = instant_nome(prior[1][0] / mm, prior[1][1] / mm, 1.6)
+        if info.get('cornice') and f and max(abs(u / mm - v) for u, v in zip(_dims(res[1]), sorted(f[1:3]))) > 2.5:
+            lim = np.array([img.shape[1] - 1, img.shape[0] - 1], np.float64)  # la cornice c'e' ma i lati non sono sicuri: meglio il riquadro intero che una cornice persa
+            i2 = {}; out = _contour_output(img, np.clip(cv2.boxPoints(prior).astype(np.float64), 0, lim), dpi, i2); LAST_CUT.clear()
+            LAST_CUT.update(mode='bordo', _tr=out[3], bordo=dict(i2, esito='instant photo: sides not sure, the whole box is kept'),
+                            vettore={'taglio': 'istantanea', 'esito': 'riquadro intero', 'bolla': round(float(out[2]), 2)}, tipo={'codice': 'istantanea', 'dettaglio': f[0]})
+            return out[:3]
+        return res
+    return straighten_and_cut(img, dpi, prior, bg_lab, contrast)
+
+
 def straighten_and_cut(img, dpi, prior=None, bg_lab=None, contrast=None, tipo=None):
     """Raddrizza e scontorna una stampa. Ad alta risoluzione (scansioni oltre 1200 dpi, fino al massimo dello scanner)
     la forma si trova su una copia a 1200 dpi, dove tutte le regole del bordo sono state provate, e la foto finale si
     ricava con UNA sola trasformazione dalla scansione piena: stesso taglio a qualsiasi dpi, memoria e tempi sotto
     controllo (prima: tutto a piena risoluzione, gia' a 2400 dpi una 10x15 sono 130 milioni di pixel per ogni passaggio)."""
     global FORCE
+    if tipo == 'instant': return _instant_cut(img, dpi, prior, bg_lab, contrast)          # (5.32) il tasto INSTANT
     FORCE = tipo if tipo in TIPI_FORZABILI else None
     try:
         # (3.58) anche a 600 dpi una stampa grande (18x24) sono 27 milioni di pixel: lo scontorno pieno chiedeva 8 GB e
@@ -6744,7 +7254,13 @@ def _tight_corners(D, dpi, pad):
 _face = None
 _scene = {}
 ORIENT_URL = 'https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/image_classification_ppresnet/image_classification_ppresnet50_2022jan.onnx'   # (5.31) commit fisso
-ORIENT_ONNX = os.path.join(HERE, 'modelli', 'resnet50_imagenet.onnx')
+
+
+def orient_onnx():
+    import modelli                                    # (5.32) la cartella dei modelli si puo' scegliere
+    return modelli.trova('resnet50_imagenet.onnx')
+
+
 _MEAN = np.array([0.485, 0.456, 0.406], np.float32); _STD = np.array([0.229, 0.224, 0.225], np.float32)
 LAST_ORIENT = {}
 
@@ -6753,9 +7269,10 @@ def ensure_orient_model(log=lambda m: None):
     """Scarica una volta la rete per il verso (~100 MB). In background all'avvio."""
     import verifica
     pin = verifica.expected('image_classification_ppresnet50_2022jan.onnx')
-    if verifica.is_good(ORIENT_ONNX, pin): return True            # (5.31) intera e con l'impronta giusta, se no si riscarica
+    p = orient_onnx()
+    if verifica.is_good(p, pin): return True            # (5.31) intera e con l'impronta giusta, se no si riscarica
     try:
-        verifica.download(ORIENT_URL, ORIENT_ONNX, pin)
+        verifica.download(ORIENT_URL, p, pin)
         log('verso delle foto: rete scaricata e controllata'); return True
     except Exception as e:
         log(f'verso delle foto: download non riuscito ({e})')
@@ -6768,10 +7285,10 @@ def _scene_model():
     _scene['t'] = time.time(); _scene['sess'] = None
     try:
         import onnxruntime as ort
-        if os.path.exists(ORIENT_ONNX):
+        if os.path.exists(orient_onnx()):
             w = np.load(os.path.join(HERE, 'modelli', 'verso.npz'))
             _scene['w'] = {k: w[k] for k in w.files}
-            _scene['sess'] = ort.InferenceSession(ORIENT_ONNX, providers=['CPUExecutionProvider'])
+            _scene['sess'] = ort.InferenceSession(orient_onnx(), providers=['CPUExecutionProvider'])
     except Exception:
         _scene['sess'] = None
     return _scene['sess']

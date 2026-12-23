@@ -4,25 +4,26 @@ NOWIN = 0x08000000 if os.name == 'nt' else 0      # subprocess senza finestra ne
 import numpy as np
 import cv2
 from PIL import Image
+Image.MAX_IMAGE_PIXELS = None      # (5.32) una stampa a 2400 dpi supera il limite di Pillow (179 milioni di pixel): sono i file di chi usa SCN
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import engine
 import upath
 import ocr
-import edizione
 import colour
 
 # (4.24) pacchetto ordinato: SCN.exe e il LEGGIMI fuori, il programma in "programma". Le scansioni stanno fuori,
 # accanto a SCN.exe, dove si trovano subito (e restano se si sostituisce la cartella del programma).
 BASE = os.path.dirname(HERE) if os.path.basename(HERE).lower() == 'programma' else HERE
-# (4.96) la cartella dell'archivio si puo' scegliere (SCANNER -> archive): la scelta sta in cartella_archivio.txt accanto
+# (4.96) la cartella dell'archivio si puo' scegliere (FOLDER -> archive): la scelta sta in cartella_archivio.txt accanto
 # a SCN e vale dall'avvio dopo. Dentro la cartella scelta SCN usa una sua SCANSIONI (se la cartella scelta non si chiama gia'
 # cosi'), cosi' pronte, grezze, originali... restano insieme e i messaggi "SCANSIONI\pronte" restano veri.
 CARTELLA_CFG = os.path.join(BASE, 'cartella_archivio.txt')
 # (5.03) DUE PROFILI DI NOMI (layout.py): gli archivi che esistono (SCANSIONI, nomi italiani) restano come sono per sempre;
 # quelli nuovi nascono in SCANS con i nomi inglesi. Il profilo si sceglie qui, una volta, PRIMA di creare qualsiasi cartella.
 import layout as LY                                                                                 # (5.03)
+import originali                                                                                    # (5.32) i valori di Windows com'erano prima
 OUT_STANDARD, PROF_STANDARD = LY.choose(BASE)                                                         # (5.03)
 
 
@@ -160,33 +161,54 @@ def load_any(path):
     return a, dpi
 
 
+_PAG_LOCK = threading.Lock()
+
+
+def _posto_libero(path):
+    """(5.32) crea un file vuoto con un nome che non c'e' ancora (scan.tif, scan_2.tif...): cosi' niente si sovrascrive"""
+    stem, ext = os.path.splitext(path); i = 1
+    while True:
+        p = path if i == 1 else f'{stem}_{i}{ext}'
+        try:
+            open(p, 'xb').close(); return p
+        except FileExistsError: i += 1
+
+
 def _split_pages(path):
-    """(3.78) un TIFF (o GIF/WebP) con piu' pagine diventa un file per pagina, stessi dpi; l'originale va in arrivo\\fatte"""
-    if not path.lower().endswith(('.tif', '.tiff', '.gif', '.webp')): return
-    try:
-        im = Image.open(path)
-        n = getattr(im, 'n_frames', 1)
-        if n <= 1: im.close(); return
-        base = os.path.splitext(os.path.basename(path))[0]
-        dpi = im.info.get('dpi')
-        sizes = []
-        for i in range(n):
-            im.seek(i); sizes.append(im.size[0] * im.size[1])
-        big = [i for i in range(n) if sizes[i] >= 0.25 * max(sizes)]       # le miniature dentro il TIFF non sono pagine
-        if len(big) <= 1: im.close(); return
-        for i in big:
-            im.seek(i)
-            fr = im.copy()
-            if fr.mode not in ('RGB', 'L', 'I;16', 'I;16B', 'I;16L', 'RGBA'): fr = fr.convert('RGB')
-            out = os.path.join(DIR_ARRIVO, f'{base}_pag{i + 1:02d}.tif')
-            fr.save(out, dpi=dpi) if dpi else fr.save(out)
-        im.close()
-        os.makedirs(DIR_ARRIVO_FATTE, exist_ok=True)
-        import shutil
-        shutil.move(path, os.path.join(DIR_ARRIVO_FATTE, os.path.basename(path)))
-        log_line(f'arrivo: {os.path.basename(path)} ha {len(big)} pagine -> un file per pagina')
-    except Exception:
-        log_line('arrivo, pagine: ' + traceback.format_exc()[-300:])
+    """(3.78) un TIFF (o GIF/WebP) con piu' pagine diventa un file per pagina, coi dpi di quella pagina; l'originale va in
+    arrivo\\fatte. Ritorna la prima pagina, o None se il file ha una pagina sola.
+    (5.32) si chiama quando il file si apre davvero (do_import), non mentre si guarda la cartella: potrebbe essere ancora a meta'.
+    Non sovrascrive ne' un originale gia' messo via ne' una pagina in attesa; se qualcosa va storto resta tutto com'era.
+    Gli errori di prima li ha segnalati sickn33 (vedi CREDITS.txt)"""
+    if not path.lower().endswith(('.tif', '.tiff', '.gif', '.webp')): return None
+    nome = os.path.basename(path); fatti = []
+    with _PAG_LOCK:
+        try:
+            with Image.open(path) as im:
+                n = getattr(im, 'n_frames', 1)
+                if n <= 1: return None
+                sizes = []
+                for i in range(n):
+                    im.seek(i); sizes.append(im.size[0] * im.size[1])
+                big = [i for i in range(n) if sizes[i] >= 0.25 * max(sizes)]       # le miniature dentro il TIFF non sono pagine
+                if len(big) <= 1: return None
+                for i in big:
+                    im.seek(i); dpi = im.info.get('dpi'); fr = im.copy()
+                    if fr.mode not in ('RGB', 'L', 'I;16', 'I;16B', 'I;16L', 'RGBA'): fr = fr.convert('RGB')
+                    out = _posto_libero(os.path.join(DIR_ARRIVO, f'{os.path.splitext(nome)[0]}_pag{i + 1:02d}.tif')); fatti.append(out)
+                    fr.save(out, format='TIFF', **({'dpi': dpi} if dpi else {}))
+            os.makedirs(DIR_ARRIVO_FATTE, exist_ok=True)
+            via = _posto_libero(os.path.join(DIR_ARRIVO_FATTE, nome)); fatti.append(via)
+            os.replace(path, via)
+        except Exception as e:
+            for f in fatti:
+                try: os.remove(f)
+                except OSError: pass
+            log_line('arrivo, pagine: ' + traceback.format_exc()[-300:])
+            if not fatti: return None                                      # non si contano nemmeno le pagine: ci prova load_any, come prima
+            raise RuntimeError(f'{nome}: its pages could not be separated, the file was left where it is') from e
+    log_line(f'arrivo: {nome} ha {len(big)} pagine -> un file per pagina')
+    return fatti[0]
 
 
 DIR_DROP = LY.path(OUT, 'inbox_dropped')   # (5.03) (4.24) i file trascinati nella colonna OUTPUT (non li vede la modalita' cartella)
@@ -217,13 +239,13 @@ def pdf_images(path):
     [(BGR 8 bit, dpi)]. Si prendono le immagini come sono, senza ricomprimerle: JPEG (DCT), JPEG 2000, Flate RGB/grigio.
     I dpi vengono dalla pagina; se l'immagine ha i pixel non quadrati (es. 200x400 ppi) si porta tutta al dpi piu' alto."""
     import zlib
-    data = open(path, 'rb').read()
+    with open(path, 'rb') as fh: data = fh.read()
     boxes = [[float(x) for x in m.groups()] for m in re.finditer(rb'/MediaBox\s*\[\s*([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s*\]', data)]
     pages = [(b[2] - b[0], b[3] - b[1]) for b in boxes if b[2] - b[0] > 10 and b[3] - b[1] > 10]
     out = []
     for m in re.finditer(rb'<<((?:(?!>>\s*stream).)*?/Subtype\s*/Image(?:(?!>>\s*stream).)*?)>>\s*stream\r?\n', data, re.S):
         d = m.group(1); st = m.end()
-        num = lambda k: (lambda mm: int(mm.group(1)) if mm else None)(re.search(rb'/' + k + rb'\s+(\d+)(?!\s+\d+\s+R)', d))
+        num = lambda k: (lambda mm: int(mm.group(1)) if mm else None)(re.search(rb'/' + k + rb'\s+(\d+)\b(?!\s+\d+\s+R\b)', d))       # (5.32) '/Length 123 0 R' e' un rimando, non 12
         w, h = num(b'Width'), num(b'Height')
         if not w or not h or w < 64 or h < 64: continue
         ln = num(b'Length'); en = data.find(b'endstream', st)
@@ -298,11 +320,6 @@ def pending_drops():
 
 
 def pending_arrivals():
-    try:
-        for f in os.listdir(DIR_ARRIVO):
-            if f.lower().endswith(('.tif', '.tiff', '.gif', '.webp')): _split_pages(os.path.join(DIR_ARRIVO, f))
-    except OSError:
-        pass
     try:
         fs = [os.path.join(DIR_ARRIVO, f) for f in os.listdir(DIR_ARRIVO) if f.lower().endswith(IMG_EXT)]
     except OSError:
@@ -486,6 +503,15 @@ def _user_msg(errf):
     return 'The scanner needs you: check the lid and the paper, then try again.'
 
 
+def _mem_mp(n=1):
+    """(5.32) quanti milioni di pixel puo' avere una foto con la memoria libera adesso: ~40 byte per pixel fra lettura, taglio e
+    restauro, di piu' a 48 bit e con piu' passate; con piu' foto in fila ce ne sono due in lavorazione. Mai oltre 500 (4 GB in un TIFF)"""
+    hq, ps = bool(QUALITY.get('bit16')), max(1, min(4, int(QUALITY.get('passate') or 1)))
+    per_px = 40 + (24 if hq else 0) + (ps - 1) * (6 if hq else 3)
+    libera = (engine._ram_free_mb() or 4000) * 2 ** 20 * 0.85
+    return max(20.0, min(500.0, libera / per_px / (1.5 if n > 1 else 1) / 1e6))
+
+
 class Worker(threading.Thread):
     def __init__(self, ui_q):
         super().__init__(daemon=True)
@@ -512,6 +538,12 @@ class Worker(threading.Thread):
         if (backend or CFG.get('backend')) == 'escl':            # (5.31) scanner di rete: piu' lenti, e aspetta gia' escl.py finche' lavorano
             limit = max(limit, 150 + (mpx or 8.5 * 11.7 * dpi * dpi / 1e6) * 8)
         if getattr(self, '_want16', False): limit *= 2           # (5.31) 48 bit: il doppio dei dati da trasferire
+        if (backend or CFG.get('backend')) == 'remoto':          # (5.32) scanner condiviso: la fila e i recuperi li fa l'SCN che ce l'ha
+            try:
+                img = self._scan_once(dpi, x, y, w, h, path, color, 7200, backend)
+                self.last_ok = time.time(); return img
+            except engine.ScannerBusy as e:
+                raise ScanNeedsUser('The shared scanner is still busy: ' + (str(e) or 'try again later') + '.')
         if time.time() - self.last_ok > 8 * 60:
             # dopo una pausa molti scanner spengono la lampada: la prima passata include il riscaldamento
             limit += 90
@@ -558,14 +590,15 @@ class Worker(threading.Thread):
                     self.say('status', text='Scanner not found: waiting for Windows to reconnect it…'); time.sleep(5); continue
                 if attempt >= 2:
                     # riavviare il servizio piu' volte non fa ricomparire uno scanner che Windows non vede
-                    raise RuntimeError('Windows cannot see the scanner. Turn it off and on, or unplug and replug the USB cable, then try again.')
+                    import vicini
+                    raise RuntimeError(vicini.in_prestito(CFG) or 'Windows cannot see the scanner. Turn it off and on, or unplug and replug the USB cable, then try again.')
             if attempt < 4:
                 self.reset_scanner(f'Scanner {WHY_EN.get(why, why)}: ')
                 if attempt >= 2: time.sleep(6)          # dopo un riavvio pesante lascio respirare il driver
         if not backend:
             img = self._try_other_drivers(dpi, x, y, w, h, path, color, limit)
             if img is not None: return img
-            if why != 'non trovato' and self._fallback_folder():
+            if why != 'non trovato' and not getattr(self, '_grezza', False) and self._fallback_folder():     # (5.32) non per chi scansiona da lontano
                 raise RuntimeError(FOLDER_FALLBACK_MSG)
         raise RuntimeError('The scanner is not responding even after 4 resets. Turn it off, wait 5 seconds and turn it on again. '
                            'If it keeps happening with this scanner: SCANNER → try its TWAIN driver, or FOLDER mode.')
@@ -678,8 +711,12 @@ class Worker(threading.Thread):
                                                                 **({'SCN_BITS16': '1'} if getattr(self, '_want16', False) else {})),
                                  creationflags=NOWIN)
             self.proc = p; t0 = time.time(); warned = False; warned_stop = False
+            remoto = (backend or CFG.get('backend')) == 'remoto'; detto = ''
             try:
                 while p.poll() is None:
+                    if remoto:                         # (5.32) la passata la fa un altro computer: STOP e' subito, e si dice a che punto e'
+                        warned = True; detto = self._stato_remoto(errf, detto)
+                        if self.hard.is_set() or (self.cancel.is_set() and 'waiting' in detto): p.kill(); p.wait(); raise Cancelled()
                     if self.hard.is_set() and not warned_stop:
                         warned_stop = True       # la passata finisce da sola (ucciderla blocca lo scanner), poi mi fermo
                         self.say('status', text='Stopping: letting this pass finish so the scanner does not lock up…')
@@ -695,7 +732,7 @@ class Worker(threading.Thread):
         if self.hard.is_set(): raise Cancelled()
         if p.returncode == 3:
             try:                                          # (4.63) il motivo che ha dato lo scanner, se c'e'
-                det = [l.strip() for l in open(errf, encoding='utf-8', errors='replace').read().splitlines()[1:] if l.strip()]
+                det = [l.strip() for l in open(errf, encoding='utf-8', errors='replace').read().splitlines() if l.strip() and not l.startswith(('SCN-STATO', 'SCANNER_OCCUPATO'))]
             except OSError:
                 det = []
             raise engine.ScannerBusy(det[0] if det else '')
@@ -723,9 +760,11 @@ class Worker(threading.Thread):
         except Exception:
             pass
         if info.get('bed'): engine.set_bed(*info['bed'])
+        self._info = info
+        if info.get('resolutions') or info.get('res_max'): self._info_piena = info
         if info: self.say('scanner_info', info=info)
         real = info.get('dpi') or dpi
-        if abs(real - dpi) > 0.5:
+        if abs(real - dpi) > 0.5 and not getattr(self, '_grezza', False):
             # lo scanner non ha quella risoluzione esatta: ha scansionato piu' fine, riporto ai dpi chiesti
             f = dpi / float(real)
             img = cv2.resize(img, None, fx=f, fy=f, interpolation=cv2.INTER_AREA if f < 1 else cv2.INTER_CUBIC)
@@ -735,6 +774,15 @@ class Worker(threading.Thread):
             try: os.remove(out)
             except OSError: pass
         return img
+
+    def _stato_remoto(self, errf, detto):
+        """(5.32) l'ultima riga 'SCN-STATO ...' della passata su uno scanner condiviso, nella barra di stato quando cambia"""
+        if CFG.get('backend') != 'remoto': return detto
+        try:
+            with open(errf, encoding='utf-8', errors='replace') as fh: r = [l[10:].strip() for l in fh if l.startswith('SCN-STATO ')]
+        except OSError: return detto
+        if r and r[-1] != detto: self.say('status', text=r[-1]); return r[-1]
+        return detto
 
     def kill_current(self):
         p = getattr(self, 'proc', None)
@@ -748,14 +796,16 @@ class Worker(threading.Thread):
     def run(self):
         while True:
             job, kw = self.jobs.get()
-            self.cancel.clear(); self.hard.clear(); self.busy = True
+            self.cancel.clear(); self.hard.clear(); self.busy = True; esito = None
             keep_awake(True)
             try:
                 # (4.24) un file (trascinato o da ritagliare) non usa lo scanner: niente controllo dello scanner
                 from_file = (job == 'preview' and kw.get('path')) or (job == 'scan' and kw.get('source'))
-                if job not in ('film_reanalyze', 'film_restyle', 'doc_pdf') and not from_file: self.preflight()
+                if job not in ('film_reanalyze', 'film_restyle', 'doc_pdf') and not from_file:
+                    self.prenota(); self.preflight()
                 getattr(self, 'do_' + job)(**kw)
             except Cancelled:
+                esito = ('fermata', 'the scan was stopped at the computer with the scanner')
                 self.cancel.clear(); self.hard.clear()
                 try: free_scanner(kill_orphans=True)
                 except Exception: log_line(traceback.format_exc())
@@ -763,14 +813,53 @@ class Worker(threading.Thread):
                     self.reset_scanner('Stopped: ')
                 self.say('cancelled')
             except Exception as e:
-                log_line(traceback.format_exc())
+                log_line(traceback.format_exc()); esito = ('errore', str(e))
                 self.say('error', text=str(e))
             finally:
                 try: self._bg_wait()
                 except Exception: log_line(traceback.format_exc())
+                p_, self.presa = getattr(self, 'presa', None), None
+                if p_:
+                    try: p_.lascia()                       # (5.32) lo scanner torna a LanUSB
+                    except Exception: log_line(traceback.format_exc())
                 self.busy = False
                 keep_awake(False)
                 self.say('idle')
+                if job == 'remoto': kw['fatto'](esito)
+
+    def prenota(self):
+        """(5.32) se LanUSB condivide questo scanner, glielo si chiede e lo si tiene per tutto il lavoro (vicini.py)"""
+        import vicini
+        if not vicini.attivo() or not vicini.e_locale(CFG): return      # di serie spento: non si chiama nessuno
+        try:
+            self.presa = vicini.prendi(CFG, lambda t: self.say('status', text=t),
+                                       lambda: self.cancel.is_set() or self.hard.is_set(), log_line)
+        except vicini.Annullata:
+            raise Cancelled()
+
+    def do_remoto(self, p, fatto=None):
+        """(5.32) una passata per la postazione di un altro (condivisione.py): stessa strada delle passate di qui, col
+        recupero automatico; l'immagine resta com'e' uscita dallo scanner. A fatto(errore o None) pensa run()."""
+        r = p.ric; self._info = None
+        self.say('busy', on=True, text=f'Shared scanner: scanning for {p.nome}…')
+        if r['tipo'] == 'fogli':
+            p.info, p.file = self._feeder_pass(r['dpi'], r['colore'], r['duplex'], r['max'], os.path.join(p.dir, 'pag'))
+        else:
+            f = os.path.join(p.dir, 'vetro.png'); a = (r['x'], r['y'], r['w'], r['h']); raw16 = None
+            if r['bit16'] and r['w'] > 0 and r['h'] > 0:              # 48 bit: per la strada delle stampe (TWAIN o eSCL)
+                q = dict(QUALITY); QUALITY.update(bit16=True, passate=1)
+                try: img, raw16 = self._grab(r['dpi'], *a, 'fronte')
+                finally: QUALITY.clear(); QUALITY.update(q)
+                self._info = dict(getattr(self, '_info_piena', None) or {}, dpi=r['dpi'])      # la postazione tiene anche risoluzioni e ottica
+                cv2.imencode('.png', img if raw16 is None else raw16)[1].tofile(f)
+            else:
+                self._grezza = True
+                try: self.scan(r['dpi'], *a, path=f, color=r['colore'])
+                finally: self._grezza = False
+            p.info = dict(self._info or {'dpi': r['dpi']}, bits=16 if raw16 is not None else 8); p.file = [f]
+            p.info.setdefault('bed', [engine.BED_W_IN, engine.BED_H_IN])
+        p.info.pop('pages', None)
+        self.say('busy', on=False, text=f'Shared scanner: done for {p.nome}.')
 
     def do_feeder(self, dpi=300, color=True, duplex=False, max_pages=0, source='feeder', mode=None, opts=None):
         """DOCUMENTI. (3.78) dall'ALIMENTATORE (ADF): tutte le pagine caricate, anche fronte/retro. (3.82) anche dal
@@ -791,6 +880,20 @@ class Worker(threading.Thread):
             return
         prefix = os.path.join(dout, '_pag')
         self.say('busy', on=True, text=f'Document feeder: scanning all the pages at {dpi} dpi' + (' (both sides)' if duplex else '') + '…')
+        info, files = self._feeder_pass(dpi, color, duplex, max_pages, prefix)
+        raw = []
+        for f in files:
+            img, _ = load_any(f); raw.append((img, info.get('dpi') or dpi))
+            try: os.remove(f)
+            except OSError: pass
+        if not raw: raise RuntimeError('Document feeder: no pages came out of the scanner.')
+        self._doc_pages(raw, dout, mode, opts, duplex=bool(info.get('duplex')))
+        if not DOC['pages']: raise RuntimeError('Document feeder: every page was blank.')
+        self.do_doc_pdf(text=bool(opts.get('text')))
+
+    def _feeder_pass(self, dpi, color, duplex, max_pages, prefix):
+        """tutte le pagine dell'alimentatore in file prefix_NNN.png -> (info, file). (5.32) a parte: serve anche a chi scansiona da lontano"""
+        import subprocess
         errf = LY.path(OUT, 'scan_err')                                                          # (5.03)
         py = sys.executable.replace('pythonw.exe', 'python.exe')
         with open(errf, 'w', encoding='utf-8') as ef:
@@ -798,9 +901,14 @@ class Worker(threading.Thread):
                                   CFG.get('backend', 'wia'), CFG.get('id') or '', '1' if duplex else '0', str(int(max_pages or 0))],
                                  stdout=ef, stderr=ef, env=dict(os.environ, PYTHONUTF8='1', PYTHONIOENCODING='utf-8'), creationflags=NOWIN)
             self.proc = p
+            detto = ''
             try:
                 while p.poll() is None:                    # un lotto lungo puo' durare minuti: non si interrompe a meta' pagina
-                    if self.hard.is_set(): self.say('status', text='Stopping after the page being scanned…')
+                    if CFG.get('backend') == 'remoto' and (self.hard.is_set() or (self.cancel.is_set() and 'waiting' in detto)):
+                        p.kill(); p.wait(); raise Cancelled()       # (5.32) lo scanner e' altrove: ci pensa quel SCN
+                    if self.hard.is_set():
+                        self.say('status', text='Stopping after the page being scanned…')
+                    detto = self._stato_remoto(errf, detto)
                     time.sleep(0.3)
             finally:
                 self.proc = None
@@ -813,15 +921,7 @@ class Worker(threading.Thread):
             err = [l for l in full.splitlines() if l.strip() and not l.startswith(' ') and 'Traceback' not in l]
             raise RuntimeError('Document feeder: ' + (err[-1] if err else f'scan failed (code {p.returncode})'))
         info = json.load(open(prefix + '.json', encoding='utf-8')); os.remove(prefix + '.json')
-        raw = []
-        for f in info.get('pages') or []:
-            img, _ = load_any(f); raw.append((img, info.get('dpi') or dpi))
-            try: os.remove(f)
-            except OSError: pass
-        if not raw: raise RuntimeError('Document feeder: no pages came out of the scanner.')
-        self._doc_pages(raw, dout, mode, opts, duplex=bool(info.get('duplex')))
-        if not DOC['pages']: raise RuntimeError('Document feeder: every page was blank.')
-        self.do_doc_pdf(text=bool(opts.get('text')))
+        return info, info.get('pages') or []
 
     def _doc_pages(self, raw, dout, mode, opts, duplex=False):
         """pagine grezze [(immagine, dpi)] -> pulite e salvate nella cartella del documento"""
@@ -877,7 +977,7 @@ class Worker(threading.Thread):
     def preflight(self):
         """Controllo prima di partire: scanner collegato, servizio attivo, nessun processo appeso."""
         h = self.health
-        if h is None or CFG.get('backend') == 'cartella': return
+        if h is None or CFG.get('backend') in ('cartella', 'remoto'): return      # (5.32) lo scanner di un altro computer: lo controlla lui
         h._svc_t = 0; h.check(force=True)              # niente valori vecchi: controllo adesso
         if is_wia() and (wia_state() != 'RUNNING' or h.state == 'servizio'):
             self.reset_scanner('Scanner service stopped: ')
@@ -888,7 +988,8 @@ class Worker(threading.Thread):
                 time.sleep(1); h.check(force=True)
                 if h.state != 'scollegato': break
             else:
-                raise RuntimeError('Scanner not found. Turn it on, check the USB cable and try again.')
+                import vicini                              # (5.32) forse c'e', ma e' in mano a un altro computer
+                raise RuntimeError(vicini.in_prestito(CFG) or 'Scanner not found. Turn it on, check the USB cable and try again.')
         try: free_scanner(kill_orphans=True)    # nessuna passata rimasta appesa da prima
         except Exception: log_line(traceback.format_exc())
 
@@ -909,7 +1010,7 @@ class Worker(threading.Thread):
             except Exception: pass
             return
         mode = FILM.get('supporto')
-        if CFG.get('backend') in ('escl', 'sane') and mode == 'auto': mode = 'stampe'   # rete / SANE: stampe (pellicola: scegli FILM)
+        if CFG.get('backend') in ('escl', 'sane', 'remoto') and mode == 'auto': mode = 'stampe'   # rete / SANE: stampe (pellicola: scegli FILM)
         tried = False
         if mode == 'auto' and getattr(self, '_auto_last', None) == 'film':
             tried = True                                  # l'ultima volta era pellicola: provo prima la luce del coperchio
@@ -932,7 +1033,7 @@ class Worker(threading.Thread):
                 self.say('busy', on=True, text='AUTO: no film in the holder → prints', total=1)
                 t = time.time()
             self._auto_last = 'prints'
-        found, bg, contrast = engine.find_prints(img, PREVIEW_DPI)
+        found, bg, contrast = engine.find_prints(img, PREVIEW_DPI, instant=QUALITY.get('taglio') == 'instant')      # (5.32)
         boxes = [{'rect': r, 'on': True} for r, c in found]
         self.say('preview', img=img, boxes=boxes, secs=time.time() - t, auto=auto, dark=contrast, bg=bg)
         note, self._auto_note = getattr(self, '_auto_note', None), None
@@ -1513,7 +1614,7 @@ class Worker(threading.Thread):
             self.say('status', text=f'{roll}: warning, asked for {dpi} dpi but the driver gave {got}. '
                                     f'See log.txt ("zona" lines) and send it over.')
             self.say('ding', ok=False); return
-        self.say('status', text=f'{roll}: {len(ok)} frames ready at {got} dpi · {48 if ok[0].get("bits") == 16 else 24} bit' +
+        self.say('status', text=f'{roll}: {len(ok)} frames ready at {got} dpi · {ok[0].get("nota_bit") or "24 bit"}' +
                                  (f' · {miss} missing (see log.txt)' if miss else '') + ' · in ' + LY.display_path('cut_film'))   # (5.03)
         self.say('ding', ok=not miss)
 
@@ -1534,6 +1635,7 @@ class Worker(threading.Thread):
         F = self.film; pdpi, arr = F['pdpi'], F['arr']
         passes = [film.fix_endian(film.load_raw(fp)[0]) for fp in (r.get('passes') or [r['file']]) if fp and os.path.exists(fp)]
         patch = film.merge_passes(passes) if len(passes) > 1 else passes[0]
+        bit = film.bit_veri(passes[0]); bn = meta['kind'] == 'bn'      # (5.32) i bit veri della lettura
         pmx = 65535.0 if patch.dtype == np.uint16 else 255.0
         if F['inv']: patch = (pmx - patch.astype(np.float32)).astype(patch.dtype)
         ice = {}
@@ -1573,7 +1675,7 @@ class Worker(threading.Thread):
                                  prof=film.profile(meta.get('profilo')), auto=meta.get('auto'), info=tone)
         if meta.get('nitid'): out16 = film.sharpen16(out16, meta['nitid'], rdpi)
         out16 = out16[..., ::-1]
-        out16 = colour.convert(out16, 'diapo' if meta.get('kind') == 'diapo' else 'negativo')   # spazio colore + calibrazione
+        if not bn: out16 = colour.convert(out16, 'diapo' if meta.get('kind') == 'diapo' else 'negativo')   # spazio colore + calibrazione
         dust_sw = {}
         if meta.get('polv_sw'):
             try:
@@ -1581,6 +1683,7 @@ class Worker(threading.Thread):
                 out16 = restore.dust_film(np.ascontiguousarray(out16), rdpi, info=dust_sw, neg=meta.get('kind') != 'diapo')
             except Exception:
                 log_line('polvere pellicola: ' + traceback.format_exc()[-400:])
+        if bn: out16 = out16[..., 0]                     # (5.32, di TheTartalex) bianco e nero: un canale solo, sempre a 16 bit (i toni della conversione)
         if rot: raw, out16 = np.rot90(raw), np.rot90(out16)
         if meta.get('specchia'): raw, out16 = raw[:, ::-1], out16[:, ::-1]      # pellicola messa dal lato sbagliato
         if meta.get('ruota'):
@@ -1588,19 +1691,20 @@ class Worker(threading.Thread):
             raw, out16 = np.rot90(raw, -q), np.rot90(out16, -q)
         kk = 0
         if not meta.get('ruota'):
-            try: kk = engine.auto_orient((out16 >> 8).astype(np.uint8))
+            try: kk = engine.auto_orient(engine.to_bgr(film.otto(out16)) if bn else (out16 >> 8).astype(np.uint8))
             except Exception: kk = 0
         if kk:
             out16 = engine.rotate_k(np.ascontiguousarray(out16), kk); raw = engine.rotate_k(np.ascontiguousarray(raw), kk)
         name = f'{meta["roll"]}_{meta.get("start", 0) + k + 1:02d}'
         tif = os.path.join(meta['dout'], name + '.tif'); jpg = os.path.join(meta['dout'], name + '.jpg')
+        film_reg_save(name, meta.get('kind') or 'colore', {'luce': meta['exp'], 'contrasto': meta['con'], 'temp': meta.get('temp'), 'tinta': meta.get('tinta'), 'nitid': meta.get('nitid')}, rdpi)   # (5.32)
         # prima il JPG (pochi secondi) e il risultato a schermo; i TIFF a piena risoluzione (centinaia di MB)
         # si scrivono dietro le quinte, senza compressione: alla velocita' del disco
         with open(jpg, 'wb') as fh:
-            fh.write(colour.finish(colour.jpeg_set_dpi(cv2.imencode('.jpg', (out16 >> 8).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 95])[1], rdpi), '.jpg'))   # (5.31) anche i dpi
-        icc = colour.current_icc()
+            fh.write(colour.finish(colour.jpeg_set_dpi(cv2.imencode('.jpg', np.ascontiguousarray(film.otto(out16)) if bn else (out16 >> 8).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 95])[1], rdpi), '.jpg', grigio=bn))   # (5.31) anche i dpi
+        icc = colour.icc_profile('grigio') if bn else colour.current_icc()
         grezzo = os.path.join(meta['dgr'], LY.film_raw_name(name)); passata = r['file']   # (5.03)
-        out_rgb, raw_rgb = out16[..., ::-1], raw
+        out_rgb, raw_rgb = out16 if bn else out16[..., ::-1], raw
         lin_path = None
         if meta.get('lineare'):
             # (4.62) il negativo del fotogramma com'e' uscito dallo scanner (ritagliato, dritto, polvere tolta con l'infrarosso
@@ -1623,7 +1727,8 @@ class Worker(threading.Thread):
                 try: os.replace(passata, os.path.join(os.path.dirname(passata), LY.film_pass_name(name) + os.path.splitext(passata)[1]))
                 except Exception: pass
         self._bg_write(write_big)
-        it['ok'] = True; it['dpi'] = rdpi; it['bits'] = 16 if pmx > 255 else 8
+        it['ok'] = True; it['dpi'] = rdpi; it['bits'] = 16 if pmx > 255 else 8; it['nota_bit'] = _bit_nota(bn, out16, bit, pmx)
+        if pmx > 255 and bit < 16: log_line(f'pellicola {name}: file a 16 bit, ma la lettura ne porta {bit}')
         meta['frames'].append(dict(nome=name, dpi=round(rdpi, 1), pixel=[int(out16.shape[1]), int(out16.shape[0])],
                                    zona_pollici=[round(v, 4) for v in a], spostamento_px=[round(dx / kf, 1), round(dy / kf, 1)],
                                    passate=len(passes), infrarosso=ice or None, auto=tone.get('auto'), rullino=film.frame_note(meta['st'], si),
@@ -1634,7 +1739,7 @@ class Worker(threading.Thread):
         fmt = F['plan'].get('format') or ''; fmt = FMT_EN.get(fmt, fmt)   # (5.01) nella nota del registro: in inglese
         self._log(name, 'pellicola ' + meta['kind'], int(round(rdpi)), (0, 0, 0, 0), 0.0, kk, secs, fmt)
         self.say('done_one', path=jpg, name=name, i=k + 1, n=meta['n'], idx=it['idx'], secs=secs, angle=0, k=kk,
-                 note=f'{meta["names"].get(meta["kind"], "")} · {int(round(rdpi))} dpi · {48 if pmx > 255 else 24} bit'
+                 note=f'{meta["names"].get(meta["kind"], "")} · {int(round(rdpi))} dpi · {_bit_nota(bn, out16, bit, pmx)}'
                       + (f' · {len(passes)} passes' if len(passes) > 1 else '') + (' · IR cleaned' if ice else '')
                       + (f" · dust cleaned ({dust_sw.get('puntini', 0) + dust_sw.get('graffi', 0)})" if dust_sw else '') + (' · auto tone' if tone.get('auto') else '')
                       + f' · {out16.shape[1]}×{out16.shape[0]}', film=True)
@@ -1741,31 +1846,34 @@ class Worker(threading.Thread):
             self.say('step', i=i + 1, n=n, idx=i, text=f'{roll} · frame {i + 1}/{n}: cropping and converting…')
             raw, lin, rot = film.extract(arr, mx, plan, i)
             au = film.measure_auto(film._inner(lin), st_c) if FILM.get('autoimg') else None
+            bn = plan['kind'] == 'bn'
             pos = film.convert_frame(lin, st_c, True, float(FILM.get('luce', 0.0)), float(FILM.get('contrasto', 1.0)),
                                      temp=float(FILM.get('temp', 0.0) or 0), tint=float(FILM.get('tinta', 0.0) or 0), prof=film.profile(FILM.get('profilo')), auto=au)
             if rot: raw, pos = np.rot90(raw), np.rot90(pos)
             k = 0
             out16 = film.to16(pos)[..., ::-1]
-            out16 = colour.convert(out16, 'diapo' if plan['kind'] == 'diapo' else 'negativo')
+            if not bn: out16 = colour.convert(out16, 'diapo' if plan['kind'] == 'diapo' else 'negativo')
             if FILM.get('ir'):                                   # (4.14) file da un altro programma: niente IR, pulizia software
                 try:
                     import restore
                     out16 = restore.dust_film(np.ascontiguousarray(out16), dpi, neg=plan['kind'] != 'diapo')
                 except Exception:
                     log_line('polvere pellicola: ' + traceback.format_exc()[-400:])
+            if bn: out16 = out16[..., 0]                         # (5.32, di TheTartalex) un canale solo, sempre a 16 bit
             if orient:
                 try:
-                    k = engine.auto_orient((out16 >> 8).astype(np.uint8))
+                    k = engine.auto_orient(engine.to_bgr(film.otto(out16)) if bn else (out16 >> 8).astype(np.uint8))
                 except Exception:
                     k = 0
             if k:
                 out16 = engine.rotate_k(np.ascontiguousarray(out16), k); raw = engine.rotate_k(np.ascontiguousarray(raw), k)
             out16 = np.ascontiguousarray(out16)
             tif = os.path.join(dout, name + '.tif'); jpg = os.path.join(dout, name + '.jpg')
+            film_reg_save(name, plan['kind'], dict({k_: FILM.get(k_) for k_ in ('luce', 'contrasto', 'temp', 'tinta')}, nitid=0), dpi)   # (5.32)
             dflags = [cv2.IMWRITE_TIFF_RESUNIT, 2, cv2.IMWRITE_TIFF_XDPI, int(dpi), cv2.IMWRITE_TIFF_YDPI, int(dpi)]
-            with open(tif, 'wb') as fh: fh.write(colour.finish(cv2.imencode('.tif', out16, dflags)[1], '.tif'))
+            with open(tif, 'wb') as fh: fh.write(colour.finish(cv2.imencode('.tif', out16, dflags)[1], '.tif', grigio=bn))
             with open(jpg, 'wb') as fh:
-                fh.write(colour.finish(colour.jpeg_set_dpi(cv2.imencode('.jpg', (out16 >> 8).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 95])[1], dpi), '.jpg'))   # (5.31) anche i dpi
+                fh.write(colour.finish(colour.jpeg_set_dpi(cv2.imencode('.jpg', film.otto(out16) if bn else (out16 >> 8).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 95])[1], dpi), '.jpg', grigio=bn))   # (5.31) anche i dpi
             cv2.imencode('.tif', np.ascontiguousarray(raw[..., ::-1]), dflags)[1].tofile(os.path.join(dgr, LY.film_raw_name(name)))   # (5.03)
             self._log(name, 'pellicola ' + plan['kind'], int(dpi), (0, 0, 0, 0), 0.0, k, time.time() - ti, FMT_EN.get(plan['format'], plan['format']) or '')   # (5.01)
             self.say('done_one', path=jpg, name=name, i=i + 1, n=n, idx=i, secs=time.time() - ti, angle=0, k=k,
@@ -1780,7 +1888,7 @@ class Worker(threading.Thread):
                 shutil.move(path, dst)
             except Exception:
                 log_line(traceback.format_exc())
-        msg = f'Done: {roll} · {n} frames in {LY.display_path("cut_film")} (16-bit TIFF + JPG)'   # (5.03)
+        msg = f'Done: {roll} · {n} frames in {LY.display_path("cut_film")} (16-bit {"grey " if bn else ""}TIFF + JPG)'   # (5.03)
         if guessed: msg += f' · the file had no dpi: estimated {int(dpi)}'
         self.say('busy', on=False, text=msg)
         self.say('ding', ok=True)
@@ -1793,6 +1901,7 @@ class Worker(threading.Thread):
             self.say('status', text=f'The "{LY.DIRS["inbox"]}" folder is empty: scan the whole glass with the scanner software and save it in '
                                     f'{LY.display_path("inbox")} (PNG, TIFF or top-quality JPG). It starts automatically when it arrives.')   # (5.03)
             return
+        if os.path.dirname(path) == DIR_ARRIVO: path = _split_pages(path) or path       # (5.32) le altre pagine restano in fila nella cartella
         sup = FILM.get('supporto')
         if sup == 'pellicola' or (sup == 'auto' and self._looks_film(path, holder=True)):
             return self.do_film(path, FILM.get('tipo', 'auto'), orient=True, auto=auto)
@@ -1811,7 +1920,7 @@ class Worker(threading.Thread):
         img = cv2.resize(full, None, fx=f, fy=f, interpolation=cv2.INTER_AREA)
         os.makedirs(DIR_ANTE, exist_ok=True)
         upath.imwrite(os.path.join(DIR_ANTE, f'{LY.preview_prefix()}{datetime.datetime.now():%Y%m%d_%H%M%S}.png'), img)
-        found, bg, contrast = engine.find_prints(img, PREVIEW_DPI)
+        found, bg, contrast = engine.find_prints(img, PREVIEW_DPI, instant=QUALITY.get('taglio') == 'instant')      # (5.32)
         boxes = [{'rect': r, 'on': True} for r, c in found]
         drop = os.path.dirname(path) == DIR_DROP
         whole = False
@@ -1876,13 +1985,16 @@ class Worker(threading.Thread):
 
     def do_scan(self, boxes, dpi, side, orient, names, bg=None, contrast=None, out_color=True, fronts=None, source=None, src_dpi=None,
                 budget_mp=None):
+        self._bn = not out_color; self._detto8 = False
         if source:
             dpi = int(round(src_dpi))                    # dall'originale: si usa la sua risoluzione
         dpi_req = dpi
         n = len(boxes)
         self.say('busy', on=True, text=f'{"Cropping" if source else "Scanning"} {n} {"backs" if side == "retro" else "photos"} at {dpi} dpi', total=n)
         backs = []
-        plan = {} if source else _plan_passes([b['bbox'] for b in boxes], dpi_req, budget_mp)
+        # (5.32) oltre 1200 dpi (scala fino all'ottica vera dello scanner, di TheTartalex) la foto deve stare nella memoria libera
+        lim_mp = _mem_mp(len(boxes)) if not source and dpi_req > 1200 else None
+        plan = {} if source else _plan_passes([b['bbox'] for b in boxes], dpi_req, budget_mp, **({'cap_mp': min(160.0, lim_mp)} if lim_mp else {}))
         shared = {}                                        # gruppo -> (immagine della passata comune, x0, y0)
         pending = []                                       # (3.76) foto scansionate il cui scontorno e' in corso
         for i, (b, name) in enumerate(zip(boxes, names), 1):
@@ -1895,6 +2007,12 @@ class Worker(threading.Thread):
                     dpi = max(300, top)
                     self.say('status', text=f'{"Back" if side == "retro" else "Photo"} {i}: {w * 2.54:.0f}×{h * 2.54:.0f} cm at {dpi_req} dpi is more '
                                             f'than the scanner driver accepts in one pass: scanning at its maximum for this size, {dpi} dpi.')
+            if lim_mp and dpi > 1200:
+                top = max(1200, int((lim_mp * 1e6 / max(0.01, w * h)) ** 0.5 / 10) * 10)      # fino a 1200 come sempre
+                if dpi > top:
+                    self.say('status', text=f'{"Back" if side == "retro" else "Photo"} {i}: {w * 2.54:.0f}×{h * 2.54:.0f} cm at {dpi} dpi does not fit '
+                                            f'in the free memory of this computer: scanning at {top} dpi.')
+                    dpi = top
             self.say('step', i=i, n=n, idx=b['idx'], text=f'{"Back" if side == "retro" else "Photo"} {i}/{n} · ' +
                      (f'cropping from the original at {dpi} dpi' if source else f'scanning at {dpi} dpi') + f' ({w * 2.54:.0f}×{h * 2.54:.0f} cm)…')
             t = time.time()
@@ -2011,13 +2129,24 @@ class Worker(threading.Thread):
         self.say('done_one', path=final, name=name, i=i, n=n, idx=b['idx'], secs=secs, angle=ang, k=k, note=onote, rest=rest,
                  tipo=tp_.get('codice'), tipo_det=tp_.get('dettaglio', ''))
 
+    def _veri16(self, a, passate=1):
+        """(5.32) la lettura porta davvero 16 bit? Un driver puo' allargare 8 bit a 16: il file resta a 16 bit (come prima), ma
+        si dice, una volta per lavoro, che non ci sono toni in piu' -> la stessa immagine"""
+        import film
+        b = film.bit_veri(a)
+        if b < 16: log_line(f'stampe: file a 16 bit, ma la lettura ne porta {b}')
+        if b <= 8 and passate < 2 and not getattr(self, '_detto8', False):
+            self._detto8 = True
+            self.say('status', text='The scanner driver delivers 8-bit data in a 16-bit file: the files are 16-bit but hold no extra tones.')
+        return a
+
     def _grab(self, dpi, x, y, w, h, side):
         """(3.54) una zona del vetro -> (immagine 8 bit, immagine 16 bit o None). Con 16 BIT acceso passa dal driver
         TWAIN del produttore (il WIA di Windows sul V600 arriva a 24 bit); con PASSATE > 1 legge la zona piu' volte e fa
         la media allineata (meno rumore nelle ombre). Se il driver TWAIN non risponde si torna agli 8 bit, senza fermarsi."""
         import film
         P = max(1, min(4, int(QUALITY.get('passate') or 1))) if side == 'fronte' else 1
-        if QUALITY.get('bit16') and side == 'fronte' and CFG.get('backend') == 'escl' and not getattr(self, '_no16', False):
+        if QUALITY.get('bit16') and side == 'fronte' and CFG.get('backend') in ('escl', 'remoto') and not getattr(self, '_no16', False):
             # (5.31) scanner di rete eSCL: i 48 bit si chiedono direttamente allo scanner (modo RGB48, PNG a 16 bit)
             imgs, arrs = [], []
             self._want16 = True
@@ -2032,12 +2161,26 @@ class Worker(threading.Thread):
                 if raw16.shape[:2] != imgs[0].shape[:2]:
                     raw16 = cv2.resize(raw16, (imgs[0].shape[1], imgs[0].shape[0]), interpolation=cv2.INTER_AREA)
                 log_line(f'stampe 16 bit via eSCL: {len(arrs)} passate, {raw16.shape[1]}x{raw16.shape[0]} px')
-                return (raw16 >> 8).astype(np.uint8), raw16
+                return (raw16 >> 8).astype(np.uint8), self._veri16(raw16, len(arrs))
+            if getattr(self, '_bn', False):
+                # (5.32) bianco e nero: molti scanner di rete danno 16 bit solo in grigio. Il ritaglio usa la lettura a colori,
+                # i toni quella in grigio della stessa zona
+                self._want16 = True
+                try: self.scan(dpi, x, y, w, h, path=None, color=False)
+                finally: self._want16 = False
+                if getattr(self, '_last16', None) is not None:
+                    raw16 = self._last16
+                    if raw16.shape[:2] != imgs[0].shape[:2]: raw16 = cv2.resize(raw16, (imgs[0].shape[1], imgs[0].shape[0]), interpolation=cv2.INTER_AREA)
+                    log_line(f'stampe in grigio a 16 bit via eSCL: {raw16.shape[1]}x{raw16.shape[0]} px')
+                    return (film.merge_passes(imgs) if P > 1 else imgs[0]), self._veri16(raw16)
+                log_line('eSCL: niente 16 bit neanche in grigio, si resta a 8 bit'); self._no16 = True
+                self.say('status', text='16-BIT GREY: this network scanner only delivers 8-bit images: the files are 8-bit grey.')
+                return (film.merge_passes(imgs) if P > 1 else imgs[0]), None
             self._no16 = True
             log_line('eSCL: lo scanner non ha dato immagini a 16 bit, si resta a 8 bit')
             self.say('status', text='48-BIT COLOUR: this network scanner does not deliver 48-bit images, scanning at 24-bit colour. The rest works as usual.')
             return (film.merge_passes(imgs) if P > 1 else imgs[0]), None
-        if QUALITY.get('bit16') and side == 'fronte' and os.name == 'nt' and not getattr(self, '_no16', False):
+        if QUALITY.get('bit16') and side == 'fronte' and os.name == 'nt' and CFG.get('backend') != 'remoto' and not getattr(self, '_no16', False):
             py32 = ensure_py32(lambda t: self.say('status', text=t))
             if py32:
                 base = os.path.join(DIR_GREZZE, f'_hq_{datetime.datetime.now():%H%M%S%f}')
@@ -2067,10 +2210,12 @@ class Worker(threading.Thread):
                         f = dpi / float(real)
                         raw16 = cv2.resize(raw16, None, fx=f, fy=f, interpolation=cv2.INTER_AREA if f < 1 else cv2.INTER_CUBIC)
                     log_line(f'stampe {bits} bit via TWAIN: {len(arrs)} passate, {raw16.shape[1]}x{raw16.shape[0]} px, dpi {real}')
-                    return (raw16 >> 8).astype(np.uint8), (raw16 if bits > 8 else None)
+                    return (raw16 >> 8).astype(np.uint8), (self._veri16(raw16, len(arrs)) if bits > 8 else None)
                 self._no16 = True
                 log_line(f'16 bit non riusciti ({res.get("error") or res.get("stopped") or "nessun file"}): torno agli 8 bit')
-                self.say('status', text='48-BIT COLOUR: the scanner driver did not deliver 48-bit images, scanning at 24-bit colour '
+                self.say('status', text='16-BIT GREY: the scanner driver did not deliver 16-bit images: the files are 8-bit grey (details in log.txt).'
+                         if getattr(self, '_bn', False) else
+                         '48-BIT COLOUR: the scanner driver did not deliver 48-bit images, scanning at 24-bit colour '
                                         '(details in log.txt). The rest works as usual.')
         imgs = [self.scan(dpi, x, y, w, h, path=None, color=True) for _ in range(P)]
         return (film.merge_passes(imgs) if P > 1 else imgs[0]), None
@@ -2132,7 +2277,7 @@ class Worker(threading.Thread):
                              else ' · straight edges: back turned like a book page (check ↶↷)')
             final = os.path.join(DIR_PRONTE, name + '.png')
             meta = None
-            if edizione.COMPLETA and ocr.available():        # (4.64) nei pacchetti pubblici i retro non si leggono
+            if ocr.available():
                 # lettura del retro (timbri, studio, carta, date): in locale, ~1 s. (3.50) La lettura del corsivo col modello
                 # NON si fa piu' qui dentro: bloccava la scansione per minuti (fino a 4 orientamenti col 27B). Il retro si
                 # salva subito e il modello lo legge in background appena lo scanner e' libero (ocr_backfill).
@@ -2196,17 +2341,80 @@ def _label(d):
     return lab[:70].rstrip(' .·')
 
 
-def update_named_links(rows):
+# (5.32) IL NOME SCRITTO A MANO sulla scheda di una foto o di un fotogramma ({"CS_0012": "Nonna al mare"}). Il file in 'cut' tiene
+# il suo numero, che serve ad abbinare fronte, retro, grezzo e originale; il nome va nelle copie di 'cut/named' (hard link) e di 'export'
+NOMI_FILE = LY.path(OUT, 'names'); _NOMI_LOCK = threading.Lock(); _NOMI_FATTI = {}
+NOMINABILE = re.compile(r'CS_\d{4,}|R\d{4}_\d{2,3}')
+
+
+def nomi_load():
+    try:
+        with open(NOMI_FILE, encoding='utf-8') as fh: d = json.load(fh)
+        return {k: v for k, v in d.items() if isinstance(v, str) and v and NOMINABILE.fullmatch(k)} if isinstance(d, dict) else {}
+    except (OSError, ValueError): return {}
+
+
+def nome_pulito(t):
+    t = re.sub(r'[<>:"/\\|?*\x00-\x1f\x7f]', ' ', str(t or ''))
+    return re.sub(r'\s+', ' ', t).strip(' .')[:80].rstrip(' .')
+
+
+def nomi_set(nuovi):
+    """{foto: nome} ('' toglie il nome) -> tutti i nomi"""
+    with _NOMI_LOCK:
+        d = nomi_load(); prima = dict(d)
+        for k, t in nuovi.items():
+            if not NOMINABILE.fullmatch(k): continue
+            t = nome_pulito(t)
+            if t: d[k] = t
+            else: d.pop(k, None)
+        if d != prima:
+            os.makedirs(os.path.dirname(NOMI_FILE), exist_ok=True)
+            with open(NOMI_FILE + '.tmp', 'w', encoding='utf-8') as fh: json.dump(d, fh, ensure_ascii=False, indent=0, sort_keys=True)
+            os.replace(NOMI_FILE + '.tmp', NOMI_FILE)
+        return d
+
+
+def _nome_copia(src, dst):
+    """collegamento fisico; dove il disco non li ha (exFAT, dischi di rete) una copia"""
+    try: os.link(src, dst)
+    except FileExistsError: raise
+    except OSError: shutil.copy2(src, dst)
+
+
+def nomi_controlla():
+    """una foto rifatta o girata dopo e' un file nuovo: la copia col suo nome va rifatta"""
+    for dst, src in list(_NOMI_FATTI.items()):
+        try:
+            a, b = os.stat(src), os.stat(dst)
+            if (a.st_mtime_ns, a.st_size) == (b.st_mtime_ns, b.st_size): continue
+        except OSError:
+            if not os.path.exists(src): continue
+        try:
+            with FILE_LOCK:
+                if os.path.exists(dst): os.remove(dst)
+                _nome_copia(src, dst)
+        except OSError: _NOMI_FATTI.pop(dst, None)                 # aperto in un altro programma: si rifa' al prossimo catalogo
+
+
+def update_named_links(rows, nomi={}):
     """SCANSIONI\\pronte_con_nomi: le stesse foto (fronte + retro) con nel nome quello che c'e' scritto sul retro,
     es. "CS_0309 - 1937 · Berlin · Foto Meinen.png". Sono collegamenti fisici (hard link): zero spazio in piu',
     gli originali in "pronte" restano con il loro nome (servono all'app per abbinare fronti e retri)."""
     try:
         os.makedirs(DIR_NOMI, exist_ok=True)
         for f in os.listdir(DIR_NOMI):
-            if f.lower().endswith('.png'):
+            if f.lower().endswith('.png') or re.match(r'R\d{4}_\d{2,3} - .*\.(tif|jpg)$', f):
                 try: os.remove(os.path.join(DIR_NOMI, f))
                 except OSError: pass
-        n = 0
+        n = 0; _NOMI_FATTI.clear()
+        for k, t in sorted(nomi.items()):                         # (5.32) i fotogrammi della pellicola con un nome scritto a mano
+            if not k.startswith('R'): continue
+            for x in ('.tif', '.jpg'):
+                p = os.path.join(film_dir(k), k + x); q = os.path.join(DIR_NOMI, f'{k} - {t}{x}')
+                if not os.path.exists(p): continue
+                try: _nome_copia(p, q); _NOMI_FATTI[q] = p; n += 1
+                except OSError as e: log_line(f'{LY.DIRS["named"]}: {k}: {e}')
         used = set()
         for back, front, lab in rows:
             if not lab: continue
@@ -2219,7 +2427,11 @@ def update_named_links(rows):
                 base, i = dst[:-4], 2
                 while dst.lower() in used: dst = f'{base} ({i}).png'; i += 1      # due foto con lo stesso nome: (2)
                 used.add(dst.lower())
-                try: os.link(p, os.path.join(DIR_NOMI, dst)); n += 1
+                q = os.path.join(DIR_NOMI, dst)
+                try:
+                    if (front or LY.front_of(back or '')) in nomi: _nome_copia(p, q); _NOMI_FATTI[q] = p      # (5.32) nome scritto a mano
+                    else: os.link(p, q)
+                    n += 1
                 except FileExistsError:
                     continue
                 except OSError as e:
@@ -2405,9 +2617,11 @@ def _exif_bytes(name, date, desc, digitized, dpi):
     return ex.tobytes()
 
 
-def export_file(src, dst, fmt):
+def export_file(src, dst, fmt, bit=16, dpi_max=0):
     """una copia nel formato scelto, con metadati (XMP + EXIF). JPEG: (4.23) le stampe rettangolari si tagliano sul
-    rettangolo pieno dentro la foto (niente angoli e strisce bianche); fondo bianco solo dove la forma non e' rettangolare."""
+    rettangolo pieno dentro la foto (niente angoli e strisce bianche); fondo bianco solo dove la forma non e' rettangolare.
+    (5.32) bit=16: il TIFF prende i toni a 16 bit dal master, se la foto e' stata scansionata cosi'; dpi_max: rimpicciolita a quella
+    risoluzione (mai ingrandita)."""
     from PIL import Image
     with Image.open(src) as im:
         t = dict(getattr(im, 'text', None) or {}); im.load()
@@ -2427,6 +2641,21 @@ def export_file(src, dst, fmt):
     kw = {'dpi': tuple(int(round(float(v))) for v in dpi), 'exif': ex}
     if icc: kw['icc_profile'] = icc
     tmp = dst + '.tmp'
+    f = dpi_max / float(dpi[0]) if dpi_max and dpi and float(dpi[0]) > dpi_max * 1.01 else 0
+    if f: kw['dpi'] = (int(dpi_max), int(dpi_max))
+    if fmt == 'tiff' and bit == 16:
+        g = _pixel16(nm, img)
+        if g is not None:
+            import film
+            if f: g = _riduci16(g, f)
+            if (g[..., -1] == 65535).all(): g = g[..., :-1]
+            elif g.shape[2] == 2:             # grigio: fondo bianco. Un canale solo lo apre qualsiasi programma, grigio + trasparenza no (il PNG ce l'ha)
+                w = g[..., 1].astype(np.float32) / 65535; g = (g[..., 0] * w + 65535 * (1 - w) + 0.5).astype(np.uint16)
+            bn = g.ndim == 2 or g.shape[2] == 1
+            film.write_tiff(dst, np.ascontiguousarray(g[..., 0] if bn and g.ndim == 3 else g), kw['dpi'][0], xmp=xmp.encode('utf-8'),
+                            icc=colour.icc_profile('grigio') if bn else icc or colour.current_icc(), exif=ex)
+            return
+    piccola = lambda m: m.resize((max(1, int(round(m.width * f))), max(1, int(round(m.height * f)))), Image.LANCZOS) if f else m
     if fmt == 'jpeg':
         if img.mode == 'RGBA':                         # (4.23) stampa rettangolare: il rettangolo pieno, niente bianco
             try:
@@ -2438,13 +2667,87 @@ def export_file(src, dst, fmt):
         if img.mode in ('RGBA', 'LA'):
             bgc = Image.new(img.mode[:-1] if img.mode != 'LA' else 'L', img.size, 255)
             bgc.paste(img.convert(img.mode[:-1] if img.mode != 'LA' else 'L'), mask=img.getchannel('A')); img = bgc
-        img.save(tmp, 'JPEG', quality=95, subsampling=0, xmp=xmp.encode('utf-8'), **kw)
+        piccola(img).save(tmp, 'JPEG', quality=95, subsampling=0, xmp=xmp.encode('utf-8'), **kw)
     elif fmt == 'tiff':
-        img.save(tmp, 'TIFF', compression='tiff_adobe_deflate', tiffinfo={700: xmp.encode('utf-8')}, **kw)
+        piccola(img).save(tmp, 'TIFF', compression='tiff_adobe_deflate', tiffinfo={700: xmp.encode('utf-8')}, **kw)
+        try:                                               # (5.32) la data scritta e quella di scansione anche come EXIF (vedi film.tiff_metti_exif)
+            import film
+            with open(tmp, 'rb') as fh: b_ = fh.read()
+            _write_safe(tmp, film.tiff_metti_exif(b_, ex))
+        except Exception: log_line('EXIF nel TIFF: ' + traceback.format_exc()[-300:])
     elif fmt == 'jxl':
         import pillow_jxl  # noqa: F401  (registra il formato JPEG XL in Pillow)
         kw.pop('dpi', None)
-        img.save(tmp, 'JXL', lossless=True, effort=5, use_container=True, xmp=xmp.encode('utf-8'), **kw)
+        piccola(img).save(tmp, 'JXL', lossless=True, effort=5, use_container=True, xmp=xmp.encode('utf-8'), **kw)
+    elif fmt == 'png':                                        # (5.32) solo quando si rimpicciolisce: senno' FOLDER copia il file com'e'
+        from PIL import PngImagePlugin
+        pi = PngImagePlugin.PngInfo()
+        for k_, v_ in t.items(): pi.add_itxt(k_, str(v_))
+        piccola(img).save(tmp, 'PNG', dpi=kw['dpi'], compress_level=6, pnginfo=pi, **({'icc_profile': icc} if icc else {}))
+    os.replace(tmp, dst)
+
+
+def _pixel16(nm, img):
+    """(5.32) i toni a 16 bit della foto FINITA nm (img = il suo file in cut) -> L oppure RGB, con la trasparenza in coda, uint16;
+    None se non si puo': allora la copia si fa dalla foto finita a 8 bit.
+    Si parte dal master (com'e' uscito dallo scanner) e si rifa' lo stesso lavoro: polvere, restauro, ritocchi del pannello R.
+    Comanda sempre la foto finita: dove il conto non torna con i suoi pixel (un granello rimasto, per esempio) vale lei, e se non
+    torna in troppi punti il master e' di un'altra foto (rifatta, ritagliata) e non si usa."""
+    if img.mode not in ('RGBA', 'LA', 'RGB', 'L'): return None
+    if threading.current_thread() not in getattr(_EXTRAS, '_threads', ()):
+        try: _EXTRAS.submit(int).result(180)               # il master si scrive dopo la foto: si aspetta che ci sia
+        except Exception: return None
+        extras_wait(nm)                                    # e che sia girato con lei
+    if not os.path.exists(os.path.join(DIR_MASTER, nm + '.tif')): return None
+    try:
+        bn = img.mode in ('LA', 'L'); la = np.asarray(img); f8 = la[..., :1] if bn and la.ndim == 3 else la[..., None] if bn else la[..., :3]
+        a = la[..., -1] if img.mode in ('RGBA', 'LA') else np.full(la.shape[:2], 255, np.uint8)
+        L = _rest_load(nm)                                 # l'originale e i dati del suo restauro (senza restauro: la foto com'e')
+        g = None if L is None else _rest_16(nm, rest_params(nm, L['rj']), L, L['rj'])
+        if g is None or g.shape[:2] != f8.shape[:2]: return None
+        g = g[..., :1] if bn else g[..., 2::-1]
+        out = np.empty(f8.shape[:2] + (f8.shape[2] + 1,), np.uint16); out[..., -1] = a.astype(np.uint16) * 257; diversi = tot = 0
+        for y in range(0, f8.shape[0], 512):               # a fasce: una foto grande non riempie la memoria
+            v = g[y:y + 512].astype(np.int32); e = f8[y:y + 512].astype(np.int32)
+            no = (np.abs(v - (e * 256 + 128)) > 1152).any(2)        # piu' di 4 livelli su 255
+            out[y:y + 512, :, :-1] = np.where(no[..., None], e * 257, v)
+            se = a[y:y + 512] > 250; diversi += int((no & se).sum()); tot += int(se.sum())
+        if not tot or diversi > 0.02 * tot:
+            log_line(f'copia a 16 bit di {nm}: il master non corrisponde piu\' alla foto finita ({100.0 * diversi / max(1, tot):.1f}% dei punti): la copia esce dalla foto finita'); return None
+        return out
+    except Exception:
+        log_line(f'copia a 16 bit di {nm}: ' + traceback.format_exc()[-300:]); return None
+
+
+def _riduci16(a, f):
+    """rimpicciolisce (H,W,n + trasparenza) uint16 senza portare dentro i colori delle zone trasparenti"""
+    W, H = max(1, int(round(a.shape[1] * f))), max(1, int(round(a.shape[0] * f)))
+    al = a[..., -1].astype(np.float32) / 65535; al2 = cv2.resize(al, (W, H), interpolation=cv2.INTER_AREA); out = np.empty((H, W, a.shape[2]), np.uint16)
+    for c in range(a.shape[2] - 1):
+        out[..., c] = np.clip(cv2.resize(a[..., c].astype(np.float32) * al, (W, H), interpolation=cv2.INTER_AREA) / np.maximum(al2, 1e-4) + 0.5, 0, 65535).astype(np.uint16)
+    out[..., -1] = np.clip(al2 * 65535 + 0.5, 0, 65535).astype(np.uint16)
+    return out
+
+
+def export_film(jpg, dst, fmt, bit=16):
+    """(5.32) una copia di un fotogramma della pellicola: dal TIFF che SCN ha fatto (o dal JPG se il TIFF non c'e'). I pixel restano tutti"""
+    from PIL import Image
+    import film, colour, shutil
+    tif = jpg[:-4] + '.tif'; tmp = dst + '.tmp'
+    if fmt == 'jpeg' or not os.path.exists(tif): 
+        if fmt == 'jpeg': shutil.copyfile(jpg, tmp); os.replace(tmp, dst); return
+        a = cv2.imdecode(np.fromfile(jpg, np.uint8), cv2.IMREAD_ANYCOLOR); icc = colour.read_icc(jpg); dpi = 300
+    else:
+        if fmt == 'tiff' and bit == 16: shutil.copyfile(tif, tmp); os.replace(tmp, dst); return
+        a = cv2.imdecode(np.fromfile(tif, np.uint8), cv2.IMREAD_UNCHANGED); icc = colour.read_icc(tif); dpi = film.tiff_dpi(tif) or 300
+    if a is None: raise RuntimeError('film copy: unreadable ' + os.path.basename(tif))
+    a = film.otto(a); a = a if a.ndim == 2 else np.ascontiguousarray(a[..., 2::-1])
+    if fmt == 'tiff': film.write_tiff(dst, a, dpi, icc=icc); return
+    kw = {'icc_profile': icc} if icc else {}
+    if fmt == 'jxl':
+        import pillow_jxl  # noqa: F401
+        Image.fromarray(a).save(tmp, 'JXL', lossless=True, effort=5, use_container=True, **kw)
+    else: Image.fromarray(a).save(tmp, 'PNG', dpi=(dpi, dpi), compress_level=6, **kw)
     os.replace(tmp, dst)
 
 
@@ -2466,6 +2769,8 @@ def sync_exports(rows, is_busy=lambda: False):
     (il formato di SCN) non si fa nessuna copia. -> quante copie scritte"""
     fmt = EXPORT.get('formato', 'png')
     if fmt not in EXPORT_EXT: return 0
+    import copie
+    if copie.leggi()['attivo']: return 0                    # (5.32) le fa FOLDER, coi nomi e nella cartella scelti
     ext = EXPORT_EXT[fmt]
     if fmt == 'jxl':
         try:
@@ -2680,7 +2985,7 @@ def _rebuild_catalog():
     un abbinamento corretto a mano o un file rinominato:
       catalogo.csv        una riga per foto: luogo, data/epoca, scena, parole chiave, testo del retro
       catalogo_retro.csv  il dettaglio dei retro (come prima)"""
-    rows = []; links = []; backs = {}
+    rows = []; links = []; backs = {}; nomi = nomi_load()
     registro_append(None)                                # righe rimaste in attesa (registro aperto in Excel)
     try:
         for f in sorted(os.listdir(DIR_PRONTE)):
@@ -2717,7 +3022,7 @@ def _rebuild_catalog():
             fd = (_png_scn(os.path.join(DIR_PRONTE, f)) or {}).get('fdeep') or {}
             bnm, bd = backs.get(nm, ('', {}))
             place, how, date, dhow = where_when(fd, bd)
-            lab = label_full(fd, bd) if (fd or bd) else ''
+            lab = nomi.get(nm) or (label_full(fd, bd) if (fd or bd) else '')      # (5.32) il nome scritto a mano vince
             links.append((bnm, nm, lab))
             for xnm, xd in backs.get(nm + '#', []):            # un secondo retro per lo stesso fronte (da verificare)
                 links.append((xnm, '', f'{nm}{LY.named_label("back2")}' + (label_full(fd, xd) or 'to check')))   # (5.03)   # (5.02) inglese
@@ -2745,11 +3050,12 @@ def _rebuild_catalog():
         except Exception: pass
     except Exception:
         log_line('catalogo: ' + traceback.format_exc()[-400:])
-    update_named_links(links)
+    update_named_links(links, nomi)
     if _SYNC_LOCK.acquire(blocking=False):          # metadati e copie: un giro alla volta, in background
         try:
             sync_metadata()
             sync_exports(links)
+            import copie; copie.sveglia()                    # (5.32) le copie coi nomi e le cartelle scelte (FOLDER)
         except Exception:
             log_line('metadati/copie: ' + traceback.format_exc()[-300:])
         finally:
@@ -3267,7 +3573,7 @@ def cutmem_get(fp, key):
 def cutmem_scan(raw, dpi, res, whole=False):
     """il taglio di una scansione appena fatta (motore di serie): vale come anteprima di serie del laboratorio"""
     try:
-        if whole or QUALITY.get('taglio', 'on') != 'on' or EXPORT.get('formato', 'png') not in ('png', 'tiff'): return
+        if whole or QUALITY.get('taglio', 'on') not in ('on', 'instant') or EXPORT.get('formato', 'png') not in ('png', 'tiff'): return
         g, a, ang, lc = res[:4]
         if lc.get('mode') in ('intera', 'pezzi') or lc.get('_tr') is None: return
         cutmem_put(raw_fp(raw, dpi), engine.tune_engine_key(engine.tune_clean(None)), (g, a, ang, lc))
@@ -3821,7 +4127,7 @@ def recut_apply(name, tipo=None, tune=None):
             jo, jr = os.path.join(DIR_ORIG, name + '.json'), os.path.join(DIR_REST, name + '.json')
             po, pr = os.path.join(DIR_ORIG, name + '.png'), os.path.join(DIR_REST, name + '.png')
             mode = 'orig' if (os.path.exists(jo) and os.path.exists(po)) else ('rest' if (os.path.exists(jr) and os.path.exists(pr)) else None)
-            rj = None; rimg = None
+            rj = None; rimg = None; esp_via = solo_esp = False
             if mode:
                 import restore
                 with open(jo if mode == 'orig' else jr, encoding='utf-8') as fh: rj = json.load(fh)
@@ -3835,7 +4141,16 @@ def recut_apply(name, tipo=None, tune=None):
                 if g.ndim == 2: r = cv2.cvtColor(r, cv2.COLOR_BGR2GRAY)
                 rimg = (r >> 8).astype(np.uint8) if r.dtype == np.uint16 else r
                 pts = (info.get('polvere') or {}).pop('punti', [])
-                rj = dict(rj, summary=rest_summary(info) or rj.get('summary'), info=info, punti=pts, size=[int(rimg.shape[1]), int(rimg.shape[0])])
+                pr_ = rj.get('params') or {}
+                # (5.32) le regolazioni della modalita' esperto erano fatte sul taglio di prima: la foto rifatta non le ha, quindi
+                # si tolgono anche dai dati (e si dice). Una foto che aveva solo quelle torna com'e' uscita dallo scanner.
+                esp_via = isinstance(pr_.get('esperto'), dict) or bool(rj.get('senza') and not info)
+                rj = dict(rj, summary=rest_summary(info) or ('restored' if esp_via else rj.get('summary')), info=info, punti=pts, size=[int(rimg.shape[1]), int(rimg.shape[0])])
+                if esp_via:
+                    rj['params'] = pr_ = {k_: v_ for k_, v_ in pr_.items() if k_ != 'esperto'}
+                    if mode == 'orig' and rj.get('senza') and not info: mode, rj, solo_esp = None, None, True
+                if rj and isinstance(rj.get('params'), dict) and (pr_.get('tieni') or pr_.get('aggiungi')):     # (di TheTartalex) il taglio e' nuovo: i puntini segnati a mano stavano su quello di prima
+                    rj['params'] = dict(rj['params'], tieni=[], aggiungi=[])
             # scrivo tutto in file provvisori, poi sposto i vecchi e metto i nuovi
             stamp = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
             os.makedirs(DIR_PRIMA, exist_ok=True)
@@ -3857,12 +4172,15 @@ def recut_apply(name, tipo=None, tune=None):
             if mode is None:                                       # copie restaurate senza i loro dati: non si possono rifare
                 for p_, suf in ((pr, LY.backup_suffix('rest') + '.png'), (po, LY.backup_suffix('orig') + '.png')):   # (5.03)
                     if os.path.exists(p_): stale.append((p_, suf))
+                if solo_esp: stale.append((jo, LY.backup_suffix('orig') + '.json'))   # (5.32)
             with FILE_LOCK:
                 os.replace(final, os.path.join(DIR_PRIMA, f'{name}__{stamp}.png'))
                 os.replace(tmp_main, final)
                 for t_, dst, suf in side:
                     if os.path.exists(dst): os.replace(dst, os.path.join(DIR_PRIMA, f'{name}__{stamp}{suf}'))
                     os.replace(t_, dst)
+                import esperto; esperto.rete_ferma(name)                     # (di TheTartalex) la foto pulita dalla rete era del taglio di prima: si rifa' quando serve
+                if os.path.exists(rest_rete(name)): os.remove(rest_rete(name))
                 for p_, suf in stale:
                     os.replace(p_, os.path.join(DIR_PRIMA, f'{name}__{stamp}{suf}'))
                 svg = final[:-4] + LY.get('outline')
@@ -3886,7 +4204,8 @@ def recut_apply(name, tipo=None, tune=None):
                 note += {'istantanea': ' · no light frame found: cut as ', 'dritta': ' · no straight sides found: cut as '}.get(tp.get('chiesto'), ' · cut as ') + str(tp.get('codice')); warn = True
             elif tp.get('ripiego'):                                   # (5.09) la ricetta scelta, sul contorno dell'oggetto
                 note += ' · its own edge was not found: cut on the outline of the object'
-            if stale: note += ' · old restored copy set aside'
+            if stale and not solo_esp: note += ' · old restored copy set aside'
+            if esp_via: note += ' · edits made by hand removed: they were made on the old cut'; warn = True   # (5.32)
             if master: note += ' · 16-bit master keeps the old cut'
             dt = time.time() - t0
             tipi_set(name, tp)
@@ -3895,7 +4214,7 @@ def recut_apply(name, tipo=None, tune=None):
                      f"{' · fuori squadra %.2f gradi: in bolla sui lati lunghi' % abs(v['squadra']) if v.get('squadra') else ''}"
                      f"{' · ' + how if how else ''}{' · restauro rifatto' if mode else ''} · il file di prima e' in {LY.DIRS['before_recut']}\\{name}__{stamp}.png")   # (5.03)
             return {'ok': True, 'name': name, 'path': final, 'secs': round(dt, 1), 'note': note, 'warn': warn, 'k': k,
-                    'rest': (rj or {}).get('summary') if mode else None, 'taglio': v.get('taglio'), 'tipo': tp.get('codice'), 'tipo_det': tp.get('dettaglio', ''),
+                    'rest': (rj or {}).get('summary') if mode else None, 'esp_via': esp_via, 'taglio': v.get('taglio'), 'tipo': tp.get('codice'), 'tipo_det': tp.get('dettaglio', ''),
                     'forzato': bool(tp.get('forzato')), 'mm': [round(now[0], 1), round(now[1], 1)],
                     'was_mm': [round(was[0], 1), round(was[1], 1)], 'sim': round(sc, 2), 'backup': os.path.join(DIR_PRIMA, f'{name}__{stamp}.png')}
         except Exception:
@@ -4105,7 +4424,7 @@ def _cut_by_choice(raw, dpi, prior, bg, contrast, whole=False):
     if EXPORT.get('formato', 'png') not in ('png', 'tiff'):       # (4.54) JPEG / JXL: niente scontorno, lavoro inutile
         return _whole_cut(raw, 'cut off: JPEG output, the box as drawn on the glass')
     if tg == 'off': return _whole_cut(raw, 'cut off: the box as drawn on the glass')
-    if tg == 'pezzi': return CUTPOOL.submit((raw, dpi, prior, bg, contrast, 'pezzi'))
+    if tg in ('pezzi', 'instant'): return CUTPOOL.submit((raw, dpi, prior, bg, contrast, tg))              # (5.32) instant
     return CUTPOOL.submit((raw, dpi, prior, bg, contrast))
 
 
@@ -4170,6 +4489,12 @@ def _tiff_alpha(buf):
     return bytes(buf)
 
 
+def _bit_nota(bn, img, bit, pmx):
+    """(5.32) la profondita' di un fotogramma, detta com'e': bit per colore, o del grigio"""
+    if not bn: return f'{48 if pmx > 255 else 24} bit'
+    return '16-bit grey' + (f' ({bit} from the scanner)' if bit < 16 else '')
+
+
 def _master_write(path, img16, a, dpi):
     try:
         import colour
@@ -4177,7 +4502,9 @@ def _master_write(path, img16, a, dpi):
     except Exception:
         colour = None
     a16 = a.astype(np.uint16) * 257
-    if img16.ndim == 2: img16 = cv2.cvtColor(img16, cv2.COLOR_GRAY2BGR)      # TIFF grigio+alfa: non tutti lo leggono
+    if img16.ndim == 2:                                     # (5.32) bianco e nero: un canale solo (e la trasparenza, se c'e')
+        import film
+        film.write_tiff(path, img16 if (a == 255).all() else np.dstack([img16, a16]), dpi, icc=colour.icc_profile('grigio') if colour else None); return
     bgra = np.dstack([img16, a16])
     ok, buf = cv2.imencode('.tif', bgra, [cv2.IMWRITE_TIFF_XDPI, int(dpi), cv2.IMWRITE_TIFF_YDPI, int(dpi),
                                          cv2.IMWRITE_TIFF_RESUNIT, 2, cv2.IMWRITE_TIFF_COMPRESSION, 5])
@@ -4194,6 +4521,7 @@ ON_EXTRA = None                                   # server: avvisa la finestra c
 def rest_summary(info):
     """riga breve per la finestra: cosa e' stato fatto davvero sulla copia restaurata"""
     out = []
+    if info.get('esperto'): out.append('edited by hand')                          # (5.32)
     d = info.get('polvere')
     if d is not None:
         n = int(d.get('puntini', 0)); g = int(d.get('graffi', 0))
@@ -4247,16 +4575,85 @@ def restore_now(name, g8, g16, a, dpi, back=False):
 
 # ------------------------------------------------------------------ (4.69) pannello R: il restauro di una foto, a mano
 import base64, shutil
+# (5.32) MODALITA' ESPERTO (esperto.py) e pellicola nel pannello R: di TheTartalex (pull request #1), adattate
+FILM_NOME = re.compile(r'R\d{4}_\d{2,3}')
+def _film_reg_f(name): return os.path.join(DIR_ORIG, name + '.pellicola.json')
+
+
+def _json_safe(path, d):
+    with open(path + '.scn_tmp', 'w', encoding='utf-8') as fh: json.dump(d, fh, default=float)
+    os.replace(path + '.scn_tmp', path)
+
+
+def film_reg_save(name, tipo, v, dpi):
+    """(5.32) i comandi della pellicola con cui e' stato convertito questo fotogramma: la modalita' esperto riparte da li'.
+    M = la matrice di colour.convert di quel momento (spazio colore e calibrazione), None se non serviva"""
+    try:
+        import film
+        sp = colour.SETTINGS.get('space', 'srgb'); M = None if tipo == 'bn' else colour.pipeline('diapo' if tipo == 'diapo' else 'negativo', sp)
+        if name in nomi_load(): nomi_set({name: ''})                      # il nome scritto a mano era della foto di prima
+        os.makedirs(DIR_ORIG, exist_ok=True)
+        with FILE_LOCK:
+            for p in (os.path.join(DIR_ORIG, name + x) for x in ('.json', '.tif', '.jpg', '.rete.png')):     # stesso nome di un fotogramma di prima: e' un'altra foto
+                if os.path.exists(p):
+                    os.makedirs(DIR_PRIMA, exist_ok=True); os.replace(p, os.path.join(DIR_PRIMA, f'{datetime.datetime.now():%Y%m%d_%H%M%S}_{os.path.basename(p)}'))
+            _json_safe(_film_reg_f(name), dict(film.ritocchi(v), tipo=tipo, dpi=float(dpi), spazio=sp, M=None if M is None else np.asarray(M).tolist()))
+    except Exception: log_line(f'comandi della pellicola di {name}: ' + traceback.format_exc()[-200:])
+
+
+def film_reg(name, gray=False):
+    """-> i comandi salvati con la scansione; 'noto' dice se ci sono (i fotogrammi di prima della 5.32 partono da zero)"""
+    import film
+    try:
+        with open(_film_reg_f(name), encoding='utf-8') as fh: d = json.load(fh)
+        return dict(d, **film.ritocchi(d), noto=True)
+    except (OSError, ValueError, TypeError): pass
+    t = (catalog_load().get(name[:5]) or {}).get('tipo')
+    return dict(film.ritocchi({}), tipo='bn' if gray else t if t in ('colore', 'bn', 'diapo') else 'colore', noto=False)
+
+
+def film_dir(name):
+    """la cartella di un fotogramma: quella unica della pellicola, o quella vecchia del suo rullino se e' ancora li'"""
+    v = os.path.join(DIR_PELLICOLA, name[:5])
+    ce = lambda d: any(os.path.exists(os.path.join(d, name + x)) for x in ('.tif', '.jpg'))
+    return v if not ce(DIR_PELLICOLA) and ce(v) else DIR_PELLICOLA
+
+
+def rest_files(name):
+    """(5.32) (dati del restauro, immagine di partenza) di una foto o di un fotogramma della pellicola. Coi dati, l'immagine di
+    partenza e' SOLO quella in 'originali' (se manca non si lavora su una foto gia' ritoccata); senza, e' la foto com'e' adesso"""
+    jo = os.path.join(DIR_ORIG, name + '.json'); d = DIR_ORIG if os.path.exists(jo) else None
+    if FILM_NOME.fullmatch(name or ''):
+        d = d or film_dir(name); t = os.path.join(d, name + '.tif')
+        return jo, t if os.path.exists(t) else os.path.join(d, name + '.jpg')
+    return jo, os.path.join(d or DIR_PRONTE, name + '.png')
+
+
 def _rest_load(name):
-    """l'originale (SCANSIONI\\originali, com'e' uscito dallo scanner) e i dati del suo restauro"""
-    jo, po = os.path.join(DIR_ORIG, name + '.json'), os.path.join(DIR_ORIG, name + '.png')
-    if not (os.path.exists(jo) and os.path.exists(po)): return None
-    with open(jo, encoding='utf-8') as fh: rj = json.load(fh)
+    """l'originale (SCANSIONI\\originali, com'e' uscito dallo scanner) e i dati del suo restauro. (5.32) anche le foto senza
+    restauro e i fotogrammi della pellicola, dal loro TIFF a 16 bit: l'originale e' la foto stessa, finche' non si applica qualcosa"""
+    jo, po = rest_files(name)
+    if not os.path.exists(po): return None
+    rj = {}
+    if os.path.exists(jo):
+        with open(jo, encoding='utf-8') as fh: rj = json.load(fh)
+    if FILM_NOME.fullmatch(name):
+        import film
+        g = cv2.imdecode(np.fromfile(po, np.uint8), cv2.IMREAD_UNCHANGED if po.endswith('.tif') else cv2.IMREAD_ANYCOLOR)
+        if g is None: raise RuntimeError('this film frame cannot be read (is it still being saved?)')
+        gray = g.ndim == 2; g = cv2.cvtColor(g, cv2.COLOR_GRAY2BGR) if gray else g[..., :3]; dpi = 0
+        if po.endswith('.tif'): dpi = film.tiff_dpi(po) or 0
+        else:
+            with Image.open(po) as im: dpi = (im.info.get('dpi') or (0, 0))[0]
+        return dict(g=np.ascontiguousarray(g), a=np.full(g.shape[:2], 255, np.uint8), dpi=float(dpi or 300), gray=gray, rj=rj, film=True, reg=film_reg(name, gray))
     im = Image.open(po); dpi = float((im.info.get('dpi') or (600, 600))[0]) or 600.0
     gray = im.mode in ('L', 'LA')
     rgba = np.array(im.convert('RGBA'))
     g = cv2.cvtColor(np.ascontiguousarray(rgba[..., :3]), cv2.COLOR_RGB2BGR); a = np.ascontiguousarray(rgba[..., 3])
     return dict(g=g, a=a, dpi=dpi, gray=gray, rj=rj)
+
+
+def rest_rete(name): return os.path.join(DIR_ORIG, name + '.rete.png')          # (5.32) la foto pulita dalla rete SCUNet, a 16 bit (di TheTartalex)
 
 
 def rest_params(name, rj=None):
@@ -4267,6 +4664,7 @@ def rest_params(name, rj=None):
     p = {'polvere': 'polvere' in inf, 'forza': 1.0, 'tieni': [], 'aggiungi': [], 'restauro': 'colori' in inf, 'quanto': 1.0,
          'reg': {k: 0 for k in ('espo', 'contrasto', 'alte', 'ombre', 'bianchi', 'neri', 'temp', 'tinta', 'sat', 'vivid')}}   # (4.80)
     p.update({k: v for k, v in (rj.get('params') or {}).items() if k in p})
+    if isinstance((rj.get('params') or {}).get('esperto'), dict): p['esperto'] = rj['params']['esperto']   # (5.32) modalita' esperto: la voce c'e' solo se usata
     return p
 
 
@@ -4286,6 +4684,10 @@ def _rest_clean(p, base):
                     lim = 3.0 if k == 'espo' else 100.0
                     rg[k] = round(float(np.clip(float(v or 0), -lim, lim)), 2)
             o['reg'] = rg
+        if 'esperto' in p:                                 # (5.32)
+            import esperto
+            if isinstance(p['esperto'], dict): o['esperto'] = esperto.pulisci(p['esperto'])
+            else: o.pop('esperto', None)
     except Exception:
         pass
     return o
@@ -4305,9 +4707,9 @@ def _rest_stadi_(name, p):
     Prima ogni movimento di un cursore rifaceva tutto sulla foto intera (polvere compresa): secondi ogni volta.
     -> (L, p, foto senza polvere, foto restaurata o None, info polvere, info restauro)"""
     import restore, copy
-    po, jo = os.path.join(DIR_ORIG, name + '.png'), os.path.join(DIR_ORIG, name + '.json')
-    try: k0 = (name, os.path.getmtime(po), os.path.getmtime(jo))
-    except OSError: k0 = (name, None, None)
+    jo, po = rest_files(name)                       # (5.32)
+    try: k0 = (name, po, os.path.getmtime(po), os.path.getmtime(jo) if os.path.exists(jo) else 0)
+    except OSError: k0 = (name, po, None, None)
     if _RC.get('k0') != k0:
         _RC.clear(); L = _rest_load(name)
         if L is None: raise RuntimeError('no original kept for this photo')
@@ -4315,9 +4717,16 @@ def _rest_stadi_(name, p):
     L = _RC['L']
     p = _rest_clean(p or {}, rest_params(name, L['rj']))
     back = LY.is_back(name)   # (5.03)
-    kd = (bool(p['polvere']), p['forza'], json.dumps(p['tieni']), json.dumps(p['aggiungi']))
+    ai = (p.get('esperto') or {}).get('ai') or 0; fr = rest_rete(name)
+    if ai and not os.path.exists(fr): p['esperto']['ai'] = ai = 0             # la foto pulita non c'e' (piu'): non si promette una pulizia che manca
+    ai = (ai, os.path.getmtime(fr)) if ai and os.path.exists(fr) else None     # (5.32) la foto pulita dalla rete, mischiata quanto si vuole
+    kd = (bool(p['polvere']), p['forza'], json.dumps(p['tieni']), json.dumps(p['aggiungi']), ai)
     if _RC.get('kd') != kd:
         r = L['g']; d_ = None
+        if ai:
+            q = cv2.imdecode(np.fromfile(fr, np.uint8), cv2.IMREAD_UNCHANGED)
+            if q is not None and q.shape == r.shape: r = _mischia(r, q, ai[0])
+            del q
         if p['polvere']:
             d_ = {}; r = restore.dust(r, L['a'], L['dpi'], strength=p['forza'], info=d_, back=back, skip=p['tieni'], extra=p['aggiungi'])
         _RC.update(kd=kd, rd=r, dinfo=d_, kf=None, rf=None, finfo=None, small={})
@@ -4327,19 +4736,45 @@ def _rest_stadi_(name, p):
     return L, p, _RC['rd'], rf, copy.deepcopy(_RC['dinfo']), copy.deepcopy(_RC['finfo']) if rf is not None else None
 
 
-def _rest_finish(r, rf, a, p, gray, info):
-    """la miscela "amount" e le regolazioni a mano: veloci, si rifanno a ogni movimento (sulla foto intera o sull'anteprima)"""
+def _mischia(r, q, quanto):
+    """la foto e quella pulita dalla rete (16 bit), nella profondita' della foto"""
+    import esperto
+    q = q if r.dtype == np.uint16 else esperto.a8(q)
+    return q if quanto >= 100 else cv2.addWeighted(r, 1 - quanto / 100.0, q, quanto / 100.0, 0)
+
+
+def _rest_finish(r, rf, a, p, gray, info, ctx=None):
+    """la miscela "amount" e le regolazioni a mano: veloci, si rifanno a ogni movimento (sulla foto intera o sull'anteprima).
+    (5.32) ctx (modalita' esperto): L = la foto aperta, sc = quanto e' rimpicciolito il pezzo, e per un ritaglio dove si trova"""
     import restore
     if rf is not None and p['quanto'] > 0:
         r = rf if p['quanto'] >= 1 else cv2.addWeighted(r, 1 - p['quanto'], rf, p['quanto'], 0)
         if p['quanto'] < 1 and info.get('colori') is not None: info['colori']['quanto'] = p['quanto']
     elif 'colori' in info:
         del info['colori']
+    e = p.get('esperto'); c = ctx if ctx is not None else {}; L = c.get('L') or {}; dpi = L.get('dpi') or 600
+    if e and e.get('film') and L.get('reg'):                  # (5.32) i comandi della pellicola, cambiati dopo la scansione
+        import film
+        r0 = r; r = film.ritocca(r, L['reg'], e['film'], dpi, c.get('sc', 1.0) >= 1)
+        if r is not r0: info['esperto'] = True
     rg = p.get('reg') or {}
     if any(float(v or 0) for v in rg.values()):
         r = restore.adjust(r, a, rg); info['regolazioni'] = {k: v for k, v in rg.items() if v}
+    if e:                                                     # (5.32) modalita' esperto
+        import esperto
+        c['prima'] = r
+        if not esperto.neutro(e):
+            if e['retino']: c['passo'] = _retino_di(L)
+            r = c['prima'] = esperto.fase1(r, a, e, dpi, c); r = esperto.fase2(r, e, c); info['esperto'] = True
     if gray: r = cv2.cvtColor(cv2.cvtColor(r, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
     return r
+
+
+def _retino_di(L):
+    """(5.32) il passo del retino di stampa, misurato sulla foto intera e ricordato finche' e' aperta"""
+    import esperto
+    if 'retino' not in L: L['retino'] = esperto.passo_retino(L['g'], L['dpi']) if 'g' in L else 0.0
+    return L['retino']
 
 
 def rest_render(name, p):
@@ -4348,11 +4783,45 @@ def rest_render(name, p):
     info = {}
     if dinfo is not None: info['polvere'] = dinfo
     if finfo is not None: info['colori'] = finfo
-    r = _rest_finish(rd, rf, L['a'], p, L['gray'], info)
+    r = _rest_finish(rd, rf, L['a'], p, L['gray'], info, {'L': L})
     return r, L['a'], L['dpi'], info, p, L
 
 
-def rest_try(name, p, w=1600):
+def _rest_16(name, p, L, rj=None):
+    """(5.32) lo stesso restauro rifatto sul master a 16 bit: una curva ripida su 8 bit lascerebbe gli scalini. None se il
+    master non c'e' (o non e' piu' questa foto). rj: i dati del restauro com'e' adesso nel file (copie a 16 bit)"""
+    import restore, film
+    m = os.path.join(DIR_MASTER, name + '.tif'); a = L['a']
+    if not os.path.exists(m): return None
+    try:
+        g = film.tiff_grigio(m)                               # (di TheTartalex) il master in bianco e nero ha un canale solo
+        if g is not None: g = cv2.cvtColor(np.ascontiguousarray(g if g.ndim == 2 else g[..., 0]), cv2.COLOR_GRAY2BGR)
+        else:
+            g = cv2.imdecode(np.fromfile(m, np.uint8), cv2.IMREAD_UNCHANGED)
+            g = None if g is None or g.ndim != 3 else np.ascontiguousarray(g[..., :3])
+        if g is None or g.dtype != np.uint16 or g.shape != L['g'].shape: return None
+        s = max(1, int((g.shape[0] * g.shape[1] / 2e6) ** 0.5)); q = np.abs((g[::s, ::s] >> 8).astype(np.int32) - L['g'][::s, ::s])[a[::s, ::s] > 250]
+        if not q.size or q.mean() > 1.0: return None                          # un altro taglio, o girata dopo
+        ai = (p.get('esperto') or {}).get('ai') or 0; fr = rest_rete(name)
+        if ai and os.path.exists(fr):
+            q = cv2.imdecode(np.fromfile(fr, np.uint8), cv2.IMREAD_UNCHANGED)
+            if q is not None and q.shape == g.shape: g = _mischia(g, q, ai)
+            del q
+        # il restauro fatto alla scansione (restore_now) lavora prima dello spazio colore, quello del pannello R sul file gia' convertito
+        M = colour.pipeline('stampe') if rj and not rj.get('params') and not L['gray'] else None; sp = colour.SETTINGS.get('space', 'srgb')
+        if M is not None: g = film._matrice(g, M, sp, True)
+        back = LY.is_back(name)
+        restore.FINE.on = True                                # niente gradini nella luminosita' (restore._lab)
+        if p['polvere']: g = restore.dust(g, a, L['dpi'], strength=p['forza'], info={}, back=back, skip=p['tieni'], extra=p['aggiungi'])
+        rf = restore.fade(g, a, info={}, back=back) if p['restauro'] else None
+        g = _rest_finish(g, rf, a, p, L['gray'], {}, {'L': L})
+        return g if M is None else colour.convert(g, 'stampe')
+    except Exception:
+        log_line(f'pannello R {name}, 16 bit: ' + traceback.format_exc()[-300:]); return None
+    finally: restore.FINE.on = False
+
+
+def rest_try(name, p, w=1600, esp=None):
     """anteprima per il pannello R: la foto restaurata (jpeg su fondo scuro, come il confronto) e i puntini.
     (5.08) la miscela e le regolazioni si fanno sull'anteprima, non sulla foto intera: il cursore risponde subito."""
     t0 = time.time()
@@ -4369,7 +4838,18 @@ def rest_try(name, p, w=1600):
     info = {}
     if dinfo is not None: info['polvere'] = dinfo
     if finfo is not None: info['colori'] = finfo
-    sm = _rest_finish(sd, sf, sa, p, L['gray'], info)
+    extra = {}; ctx = {'sc': size[0] / float(W0), 'L': L}
+    if p.get('esperto'):                                      # (5.32) i tasti che guardano la foto e il dettaglio ai pixel veri
+        import esperto
+        extra = _esperto_azioni(name, p, esp or {}, L, sd, sf, sa, info, ctx)
+        if isinstance((esp or {}).get('dett'), dict): extra['dett'] = _esperto_dettaglio(p, esp['dett'], L, rd, rf, sd, sf, sa)
+    sm = _rest_finish(sd, sf, sa, p, L['gray'], info, ctx)
+    if p.get('esperto'):
+        extra['hist_in'] = _isto(esperto.a8(ctx['prima']), sa); extra['retino'] = round(ctx.get('passo') or 0, 2)
+    if sm.dtype == np.uint16: sm = ((sm.astype(np.uint32) + 128) // 257).astype(np.uint8)
+    if so.dtype == np.uint16: so = (so >> 8).astype(np.uint8)
+    if p.get('esperto') and (esp or {}).get('tagli'):         # dove il dettaglio e' perso: rosso = bianco pieno, blu = nero pieno
+        hi, lo = sm.max(2) >= 254, sm.min(2) <= 1; sm = cv2.cvtColor(cv2.cvtColor(sm, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR); sm[hi] = (42, 51, 230); sm[lo] = (230, 90, 30)
     rgb = cv2.cvtColor(sm, cv2.COLOR_BGR2RGB)
     im = Image.fromarray(np.dstack([rgb, sa]))
     bg = Image.new('RGBA', im.size, (34, 34, 34, 255)); bg.alpha_composite(im)
@@ -4397,14 +4877,169 @@ def rest_try(name, p, w=1600):
     return {'ok': True, 'img': 'data:image/jpeg;base64,' + base64.b64encode(b.getvalue()).decode(), 'params': p, 'hist': hist, 'mappa': mappa,
             'punti': d_.get('punti', []), 'tenuti': d_.get('tenuti', []), 'aggiunti': d_.get('aggiunti', []),
             'size': [int(W0), int(H0)], 'dpi': L['dpi'], 'info': {k: v for k, v in info.items()},
-            'summary': rest_summary(info), 'secs': round(time.time() - t0, 2)}
+            'summary': rest_summary(info), 'secs': round(time.time() - t0, 2), **extra}
+
+
+def _isto(img, a):
+    am = (a > 200).astype(np.uint8)
+    f = lambda c: cv2.calcHist([c], [0], am, [256], [0, 256]).ravel().astype(int).tolist()
+    return dict(b=f(img[..., 0]), g=f(img[..., 1]), r=f(img[..., 2]), l=f(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)))
+
+
+def _esperto_azioni(name, p, esp, L, sd, sf, sa, info, ctx):
+    """(5.32) i tasti della modalita' esperto che guardano la foto: automatici, contagocce, occhi rossi. Cambiano p['esperto']"""
+    import esperto
+    e = p['esperto']; az = esp.get('azione') or ''; out = {}
+    if not e['tipo']:                                             # gli strumenti giusti per l'immagine, finche' non li sceglie chi usa SCN
+        t = (info.get('colori') or (L['rj'].get('info') or {}).get('colori') or {}).get('tipo')
+        e['tipo'] = 'negativo' if L.get('film') else 'testo' if t in ('retro', 'carta') or LY.is_back(name) else 'foto'
+    if L.get('reg') is not None:
+        import film
+        if not e['film']: e['film'] = film.ritocchi(L['reg'])      # aprendo il fotogramma: i valori della scansione
+        out['reg'] = dict(film.ritocchi(L['reg']), tipo=L['reg'].get('tipo'), noto=L['reg'].get('noto'))
+    if not az: return out
+    x, y = (float(np.clip(float(esp.get(k) or 0), 0, 1)) for k in 'xy')
+    def prima():
+        c = dict(ctx); _rest_finish(sd, sf, sa, p, L['gray'], {}, c); return c['prima']
+    if az in ('auto', 'canali'): esperto.auto_livelli(prima(), sa, e, az == 'canali')
+    elif az in ('nero', 'grigio', 'bianco'): esperto.contagocce(prima(), x, y, e, az)
+    elif az == 'occhi':
+        n, o = esperto.trova_occhi(L['g']); vecchi = [q for q in e['occhi'] if not any(abs(q[0] - v[0]) + abs(q[1] - v[1]) < v[2] * 2 for v in o)]
+        e['occhi'] = vecchi + o; out['msg'] = ('red_found', len(o), n)
+    elif az == 'occhio':
+        H, W = L['g'].shape[:2]; x, y = x * W, y * H
+        gia = [q for q in e['occhi'] if (q[0] - x) ** 2 + (q[1] - y) ** 2 <= max(q[2] * 1.6, W / 160.0) ** 2]
+        if gia: e['occhi'] = [q for q in e['occhi'] if q not in gia]          # un altro clic: lo si lascia com'era
+        else:
+            q = esperto.occhio_a_mano(L['g'], x, y)
+            if q: e['occhi'].append(q)
+            else: out['msg'] = ('red_none', 0, 0)
+    return out
+
+
+def _esperto_dettaglio(p, d, L, rd, rf, sd, sf, sa):
+    """(5.32) un pezzo della foto ai suoi pixel veri, con le regolazioni di adesso: rumore e nitidezza si giudicano solo cosi'"""
+    import esperto
+    n = lambda k, v: float(d[k]) if isinstance(d.get(k), (int, float)) else v
+    H, W = L['g'].shape[:2]; w, h = min(W, int(np.clip(n('w', 480), 120, 900))), min(H, int(np.clip(n('h', 300), 80, 700)))
+    x0, y0 = int(np.clip(n('x', .5) * W - w / 2, 0, W - w)), int(np.clip(n('y', .5) * H - h / 2, 0, H - h)); m = 48
+    X0, Y0, X1, Y1 = max(0, x0 - m), max(0, y0 - m), min(W, x0 + w + m), min(H, y0 + h + m); q = lambda z: None if z is None else np.ascontiguousarray(z[Y0:Y1, X0:X1])
+    c = {'sc': 1.0, 'L': L, 'ox': X0, 'oy': Y0, 'box': (X0 / W, Y0 / H, (X1 - X0) / W, (Y1 - Y0) / H)}
+    if p['esperto']['carta']: c['fondo'] = esperto._fondo(sd, sa)
+    r = esperto.a8(_rest_finish(q(rd), q(rf), q(L['a']), p, L['gray'], {}, c))[y0 - Y0:y0 - Y0 + h, x0 - X0:x0 - X0 + w]
+    ok, enc = cv2.imencode('.jpg', r, [cv2.IMWRITE_JPEG_QUALITY, 92])
+    return 'data:image/jpeg;base64,' + base64.b64encode(enc.tobytes()).decode()
+
+
+def rest_tile(name, p, d):
+    """(5.32) lo zoom del pannello R: il pezzo che si sta guardando, prima e dopo, ai pixel veri (o ridotto a "max" pixel per
+    lato), con le regolazioni di adesso. L'anteprima intera e' ridotta: ingrandita si vedrebbe sgranata. x, y, w, h in pixel della foto"""
+    import esperto
+    with _RC_LOCK:
+        L, p, rd, rf, _d, _f = _rest_stadi(name, p); e = p.get('esperto') or {}
+        fondo = None
+        if e.get('carta'):
+            k = min(1.0, 1600.0 / max(L['g'].shape[:2])); rz = lambda z: z if k >= 1 else cv2.resize(z, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
+            fondo = esperto._fondo(rz(rd), rz(L['a']))
+    H, W = L['g'].shape[:2]; n = lambda k, v: float(d[k]) if isinstance(d.get(k), (int, float)) and math.isfinite(d[k]) else float(v)
+    x0, y0 = int(np.clip(n('x', 0), 0, W - 1)), int(np.clip(n('y', 0), 0, H - 1))
+    x1, y1 = int(np.clip(math.ceil(n('x', 0) + n('w', W)), x0 + 1, W)), int(np.clip(math.ceil(n('y', 0) + n('h', H)), y0 + 1, H))
+    sc = min(1.0, float(np.clip(n('max', 2000), 200, 3000)) / max(x1 - x0, y1 - y0)); m = int(math.ceil(48 / sc))     # un po' di bordo: rumore e nitidezza guardano i vicini
+    X0, Y0, X1, Y1 = max(0, x0 - m), max(0, y0 - m), min(W, x1 + m), min(H, y1 + m); size = (max(1, round((X1 - X0) * sc)), max(1, round((Y1 - Y0) * sc)))
+    def q(z):
+        if z is None: return None
+        z = np.ascontiguousarray(z[Y0:Y1, X0:X1]); return z if sc >= 1 else cv2.resize(z, size, interpolation=cv2.INTER_AREA)
+    c = {'sc': sc, 'L': L, 'ox': X0, 'oy': Y0, 'box': (X0 / W, Y0 / H, (X1 - X0) / W, (Y1 - Y0) / H)}
+    if fondo is not None: c['fondo'] = fondo
+    a = q(L['a']); o = esperto.a8(q(L['g'])); r = esperto.a8(_rest_finish(q(rd), q(rf), a, p, L['gray'], {}, c))
+    i0, j0 = round((y0 - Y0) * sc), round((x0 - X0) * sc); i1, j1 = i0 + max(1, round((y1 - y0) * sc)), j0 + max(1, round((x1 - x0) * sc))
+    al = (a[i0:i1, j0:j1, None].astype(np.float32) / 255)
+    def out(z):
+        z = z[i0:i1, j0:j1, :3]
+        if al.min() < 1: z = (z * al + 34 * (1 - al) + .5).astype(np.uint8)          # lo stesso fondo scuro dell'anteprima
+        return 'data:image/jpeg;base64,' + base64.b64encode(cv2.imencode('.jpg', z, [cv2.IMWRITE_JPEG_QUALITY, 90])[1].tobytes()).decode()
+    return {'ok': True, 'x': x0, 'y': y0, 'w': x1 - x0, 'h': y1 - y0, 'size': [int(W), int(H)], 'img': out(r), 'orig': out(o)}
+
+
+def _rest_niente(p, L):
+    """(5.32) con queste regolazioni la foto e' proprio quella di partenza?"""
+    e = p.get('esperto')
+    if p['polvere'] or p['restauro'] or any(float(v or 0) for v in (p.get('reg') or {}).values()): return False
+    if not e: return True
+    import esperto, film
+    return esperto.neutro(e) and (not e.get('film') or not L.get('reg') or film.ritocchi(e['film']) == film.ritocchi(L['reg']))
+
+
+def _copia_safe(src, dst):
+    """copia accanto e poi prende il nome vero: una copia a meta' non sembra mai l'originale"""
+    try: shutil.copy2(src, dst + '.scn_tmp'); os.replace(dst + '.scn_tmp', dst)
+    finally:
+        if os.path.exists(dst + '.scn_tmp'): os.remove(dst + '.scn_tmp')
+
+
+def _json_via(name):
+    os.makedirs(DIR_PRIMA, exist_ok=True); jo = os.path.join(DIR_ORIG, name + '.json')
+    if os.path.exists(jo): os.replace(jo, os.path.join(DIR_PRIMA, f"{name}_{datetime.datetime.now():%Y%m%d_%H%M%S}{LY.backup_suffix('manual')}.json"))
+
+
+def _rest_dati(rj, info, p, r):
+    """i dati del restauro di una foto, da scrivere accanto al suo originale"""
+    d_ = info.get('polvere') or {}
+    if not info.get('esperto'): p = {k: v for k, v in p.items() if k != 'esperto'}     # livelli, curve e il resto non toccati: non si scrivono
+    return dict(rj, summary=rest_summary(info) or 'restored', info={k: {kk: vv for kk, vv in v.items() if kk not in ('punti', 'tenuti', 'aggiunti')} if isinstance(v, dict) else v for k, v in info.items()},
+                punti=d_.get('punti', []), size=[int(r.shape[1]), int(r.shape[0])], params=p)
+
+
+def _rest_apply_film(name, p):
+    """(5.32) un fotogramma della pellicola: TIFF a 16 bit e JPG rifatti, con lo stesso profilo colore e gli stessi dpi. La prima
+    volta l'originale (TIFF e JPG, byte per byte) va in 'originali'; con tutto a zero torna al suo posto. FILE_LOCK preso da
+    chi chiama, dopo che i TIFF in coda sono stati scritti."""
+    import film
+    r, a, dpi, info, p, L = rest_render(name, p)
+    jo = os.path.join(DIR_ORIG, name + '.json'); d = film_dir(name); ce = os.path.exists(jo)
+    tif, jpg = os.path.join(d, name + '.tif'), os.path.join(d, name + '.jpg'); og = lambda f: os.path.join(DIR_ORIG, os.path.basename(f))
+    if _rest_niente(p, L):
+        if ce:
+            for f in (jpg, tif):                              # il TIFF per ultimo: finche' e' in 'originali' si puo' riprovare
+                if os.path.exists(og(f)): os.replace(og(f), f)
+            _json_via(name); log_line(f'pannello R: fotogramma {name} tornato com\'era')
+        return {'ok': True, 'name': name, 'summary': '', 'path': jpg}
+    if not ce:
+        os.makedirs(DIR_ORIG, exist_ok=True)
+        for f in (tif, jpg):
+            if os.path.exists(f): _copia_safe(f, og(f))
+        _json_safe(jo, dict(summary='', info={}, punti=[], size=[int(r.shape[1]), int(r.shape[0])], senza=True)); L['rj'] = {'senza': True}
+    out = cv2.cvtColor(r, cv2.COLOR_BGR2GRAY) if L['gray'] else r
+    if os.path.exists(og(tif)):
+        film.write_tiff(tif, np.ascontiguousarray(out if out.ndim == 2 else out[..., ::-1]), dpi, icc=colour.read_icc(og(tif)))
+    icc = colour.read_icc(og(jpg) if os.path.exists(og(jpg)) else og(tif))
+    b = cv2.imencode('.jpg', (out >> 8).astype(np.uint8) if out.dtype == np.uint16 else out, [cv2.IMWRITE_JPEG_QUALITY, 95])[1]   # come film_rotate
+    b = colour.jpeg_set_dpi(b, dpi); _write_safe(jpg, colour.jpeg_with_icc(b, icc) if icc else b)
+    rj = _rest_dati(L['rj'], info, p, r); _json_safe(jo, rj)
+    log_line(f'pannello R: fotogramma {name} rifatto a mano')
+    return {'ok': True, 'name': name, 'summary': rj['summary'], 'path': jpg}
 
 
 def rest_apply(name, p):
     """il restauro scelto nel pannello R va in pronte al posto di quello di prima (la foto di prima resta in
     SCANSIONI\\scontorno_prima). L'originale non si tocca. Metadati e profilo colore del file restano gli stessi."""
+    if FILM_NOME.fullmatch(name):                             # (5.32)
+        with FILE_LOCK: return _rest_apply_film(name, p)
     r, a, dpi, info, p, L = rest_render(name, p)
     final = os.path.join(DIR_PRONTE, name + '.png')
+    # (5.32) foto salvata senza restauro: la prima volta l'originale e' quella in pronte; con tutto a zero torna al suo posto
+    po, jo = os.path.join(DIR_ORIG, name + '.png'), os.path.join(DIR_ORIG, name + '.json')
+    nuova = not os.path.exists(jo); torna = bool(L['rj'].get('senza')) and _rest_niente(p, L)
+    if nuova and _rest_niente(p, L): return {'ok': True, 'name': name, 'summary': '', 'path': final}
+    if nuova:
+        with FILE_LOCK:
+            os.makedirs(DIR_ORIG, exist_ok=True); os.makedirs(DIR_PRIMA, exist_ok=True)
+            if os.path.exists(po): os.replace(po, os.path.join(DIR_PRIMA, f"{name}_{datetime.datetime.now():%Y%m%d_%H%M%S}{LY.backup_suffix('orig')}.png"))   # senza i suoi dati: non si sa di che foto e'
+            _copia_safe(final, po)
+            _json_safe(jo, dict(summary='', info={}, punti=[], size=[int(r.shape[1]), int(r.shape[0])], senza=True)); L['rj'] = {'senza': True}
+    if info.get('esperto'):
+        import esperto
+        r16 = _rest_16(name, p, L); r = esperto.a8(r if r16 is None else r16)
     old = Image.open(final) if os.path.exists(final) else None
     icc = old.info.get('icc_profile') if old is not None else None
     from PIL import PngImagePlugin
@@ -4423,13 +5058,16 @@ def rest_apply(name, p):
         if os.path.exists(final):
             os.makedirs(DIR_PRIMA, exist_ok=True)
             shutil.copy2(final, os.path.join(DIR_PRIMA, f"{name}_{datetime.datetime.now():%Y%m%d_%H%M%S}{LY.backup_suffix('manual')}.png"))
+        if torna:                                             # (5.32) se nel frattempo i testi dentro il file non sono cambiati, e' l'originale byte per byte
+            with open(final, 'rb') as f1, open(po, 'rb') as f2: uguali = _png_texts(f1.read()) == _png_texts(f2.read())
+            if uguali: os.remove(tmp); os.replace(po, final)
+            else: os.replace(tmp, final); os.replace(po, os.path.join(DIR_PRIMA, f"{name}_{datetime.datetime.now():%Y%m%d_%H%M%S}{LY.backup_suffix('orig')}.png"))
+            _json_via(name); log_line(f'pannello R: {name} tornata com\'era')
+            return {'ok': True, 'name': name, 'summary': '', 'path': final}
         os.replace(tmp, final)
-    d_ = info.get('polvere') or {}
-    rj = dict(L['rj'], summary=rest_summary(info) or 'restored', info={k: {kk: vv for kk, vv in v.items() if kk not in ('punti', 'tenuti', 'aggiunti')} for k, v in info.items()},
-              punti=d_.get('punti', []), size=[int(r.shape[1]), int(r.shape[0])], params=p)
-    with open(os.path.join(DIR_ORIG, name + '.json'), 'w', encoding='utf-8') as fh: json.dump(rj, fh, default=float)
-    log_line(f'pannello R: {name} restauro rifatto a mano ({json.dumps({k: v for k, v in p.items() if k not in ("tieni", "aggiungi")})}, '
-             f'{len(p["tieni"])} puntini lasciati, {len(p["aggiungi"])} aggiunti)')
+    rj = _rest_dati(L['rj'], info, p, r); _json_safe(jo, rj)   # (5.32)
+    log_line(f'pannello R: {name} restauro rifatto a mano ({json.dumps({k: v for k, v in p.items() if k not in ("tieni", "aggiungi", "esperto")})}, '
+             f'{len(p["tieni"])} puntini lasciati, {len(p["aggiungi"])} aggiunti)' + (' · esperto' if info.get('esperto') else ''))
     return {'ok': True, 'name': name, 'summary': rj['summary'], 'path': final}
 
 
@@ -4437,7 +5075,7 @@ def rename_orig(a_, b_):
     """(3.63) un retro cambia nome (abbinato a mano): anche il suo originale e i puntini segnati.
     (4.89) e anche la copia restaurata, il master a 16 bit, le regolazioni del laboratorio e il tipo di taglio: prima
     restavano col nome vecchio (un retro abbinato o diventato foto perdeva i suoi tocchi di pennello al recut dopo)"""
-    for d_, suf in ((DIR_ORIG, '.png'), (DIR_ORIG, '.json'), (DIR_REST, '.png'), (DIR_REST, '.json'), (DIR_MASTER, '.tif')):
+    for d_, suf in ((DIR_ORIG, '.png'), (DIR_ORIG, '.json'), (DIR_ORIG, '.rete.png'), (DIR_REST, '.png'), (DIR_REST, '.json'), (DIR_MASTER, '.tif')):
         src = os.path.join(d_, a_ + suf)
         if os.path.exists(src):
             try: os.replace(src, os.path.join(d_, b_ + suf))
@@ -4608,10 +5246,26 @@ def film_rotate(tif, jpg, k):
             src = (t16 >> 8).astype(np.uint8) if t16.dtype == np.uint16 else t16
             if src.ndim == 3 and src.shape[2] == 4: src = src[..., :3]
         else:                                 # c'e' solo il JPG: un giro, una sola ricompressione
-            src = cv2.rotate(cv2.imdecode(np.fromfile(jpg, np.uint8), cv2.IMREAD_COLOR), rk)
+            src = cv2.rotate(cv2.imdecode(np.fromfile(jpg, np.uint8), cv2.IMREAD_ANYCOLOR), rk)      # un grigio resta grigio
         buf = cv2.imencode('.jpg', src, [cv2.IMWRITE_JPEG_QUALITY, 95])[1]
         data = colour.jpeg_set_dpi(buf, dpi) if dpi else bytes(buf)
         _write_safe(jpg, colour.jpeg_with_icc(data, icc) if icc else data)
+
+
+def film_extras(name, k):
+    """(5.32) un fotogramma girato: anche il suo originale e i punti segnati a mano, se era stato ritoccato nel pannello R"""
+    _rete_gira(name, k); jo = os.path.join(DIR_ORIG, name + '.json')
+    if not os.path.exists(jo): return
+    film_rotate(os.path.join(DIR_ORIG, name + '.tif'), os.path.join(DIR_ORIG, name + '.jpg'), k); _rot_json(jo, k)
+
+
+def _rete_gira(name, k):
+    """(di TheTartalex) la copia pulita dalla rete gira con la foto, a 16 bit; se la rete ci sta lavorando, gira lei il risultato"""
+    import esperto
+    f = rest_rete(name)
+    if esperto.girata(name, k) or not os.path.exists(f): return
+    im = cv2.imdecode(np.fromfile(f, np.uint8), cv2.IMREAD_UNCHANGED)
+    _write_safe(f, bytes(cv2.imencode('.png', np.ascontiguousarray(np.rot90(im, k)), [cv2.IMWRITE_PNG_COMPRESSION, 3])[1]))
 
 
 def rotate_extras(name, k):
@@ -4626,6 +5280,12 @@ def rotate_extras(name, k):
                     if png_rotate_fast(p, k, texts=False, level=3) is not None: continue
                 except Exception:
                     log_line(f'rotazione copia {p}, strada veloce non riuscita: ' + traceback.format_exc()[-200:])
+            if p.endswith('.tif'):
+                import film
+                gr = film.tiff_grigio(p)                     # (5.32) master in bianco e nero: resta a un canale
+                if gr is not None:
+                    import colour
+                    film.write_tiff(p, np.ascontiguousarray(np.rot90(gr, k)), film.tiff_dpi(p) or 600, icc=colour.read_icc(p)); continue
             im = cv2.imdecode(np.fromfile(p, np.uint8), cv2.IMREAD_UNCHANGED)
             if im is None: continue
             im = cv2.rotate(im, rk)
@@ -4647,6 +5307,8 @@ def rotate_extras(name, k):
                 im1.save(p + '.tmp.png', dpi=dpi, **({'icc_profile': icc} if icc else {})); os.replace(p + '.tmp.png', p)
         except Exception:
             log_line(f'rotazione copia {p}: ' + traceback.format_exc()[-300:])
+    try: _rete_gira(name, k)
+    except Exception: log_line(f'rotazione della copia pulita di {name}: ' + traceback.format_exc()[-300:])
     for jp in (os.path.join(DIR_REST, name + '.json'), os.path.join(DIR_ORIG, name + '.json')):   # i puntini girano con la foto
         _rot_json(jp, k)
 
@@ -4658,6 +5320,10 @@ def _rot_json(jp, k):
             W, H = d.get('size', [0, 0])
             f = {1: lambda x, y: (y, W - 1 - x), 3: lambda x, y: (H - 1 - y, x), 2: lambda x, y: (W - 1 - x, H - 1 - y)}[k]
             d['punti'] = [[*f(x, y), r] for x, y, r in d.get('punti', [])]
+            pr_ = d.get('params')                                             # (5.32) girano anche i puntini segnati a mano e gli occhi rossi
+            if isinstance(pr_, dict):
+                pr_['tieni'] = [[*f(x, y)] for x, y in pr_.get('tieni') or []]; pr_['aggiungi'] = [[*f(x, y), r] for x, y, r in pr_.get('aggiungi') or []]
+                if isinstance(pr_.get('esperto'), dict): pr_['esperto']['occhi'] = [[*f(x, y), r] for x, y, r in pr_['esperto'].get('occhi') or []]
             if k in (1, 3): d['size'] = [H, W]
             with open(jp + '.tmp', 'w', encoding='utf-8') as fh: json.dump(d, fh)
             os.replace(jp + '.tmp', jp)
@@ -4738,7 +5404,6 @@ def reanalyse(name, n=1):
 
 def card_note(name):
     """(4.76) la riga di lettura per una scheda dell'archivio: retro = il testo letto, fronte = luogo · data · scena"""
-    if not edizione.COMPLETA: return ''
     p = os.path.join(DIR_PRONTE, name + '.png')
     if LY.is_back(name):   # (5.03)
         t = _back_summary(p)
@@ -4757,7 +5422,7 @@ def ocr_backfill(is_busy=lambda: False, deep_too=True, on_front=None):
     """In background, quando l'app non lavora: legge i retro mai letti, rilegge quelli letti con un motore piu' vecchio
     e, se la lettura profonda e' attiva, aggiunge la trascrizione del corsivo. Si puo' richiamare piu' volte.
     Ordine: prima le scansioni piu' recenti. I FRONTI NUOVI passano davanti alla rilettura dei retro vecchi."""
-    if not edizione.COMPLETA or not ocr.available() or BACKFILL['running']: return     # (4.64) pacchetti pubblici: niente
+    if not ocr.available() or BACKFILL['running']: return
     deep_too = deep_too and AI_AUTO['on']
     try:
         import deep
@@ -5248,6 +5913,16 @@ def restart_wia():
 SETUP_PS = r'''
 $ErrorActionPreference = 'Continue'
 $log = @()
+# 1) (5.32) gli scanner (classe "Image" di Windows) con la loro porta USB e gli hub: prima di cambiare si scrive com'era (originali.py)
+$ids = @()
+Get-PnpDevice -Class Image -ErrorAction SilentlyContinue | ForEach-Object {
+  $ids += $_.InstanceId
+  $p = (Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName 'DEVPKEY_Device_Parent' -ErrorAction SilentlyContinue).Data
+  if ($p) { $ids += $p }
+}
+$ids = @($ids | Select-Object -Unique)
+$hubs = @(Get-CimInstance -Namespace root\wmi -ClassName MSPower_DeviceEnable -ErrorAction SilentlyContinue | Where-Object { $_.InstanceName -like '*USB*' -and $_.Enable })
+$log += (@($ids | ForEach-Object { "dev|$_" }) + @($hubs | ForEach-Object { "hub|$($_.InstanceName)" }) | & '@PY@' -I -B '@ORIG@' --salva 2>&1 | Out-String).Trim()
 # 2) se il servizio cade, Windows lo riavvia da solo; parte con il PC
 sc.exe failure stisvc reset= 60 actions= restart/2000/restart/2000/restart/5000 | Out-Null; $log += "riavvio automatico: $LASTEXITCODE"
 sc.exe config stisvc start= auto | Out-Null; $log += "avvio automatico: $LASTEXITCODE"
@@ -5255,14 +5930,8 @@ sc.exe config stisvc start= auto | Out-Null; $log += "avvio automatico: $LASTEXI
 powercfg /setacvalueindex SCHEME_CURRENT 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226 0
 powercfg /setdcvalueindex SCHEME_CURRENT 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226 0
 powercfg /setactive SCHEME_CURRENT
-# 4) QUALSIASI scanner collegato (classe "Image" di Windows) e la sua porta USB non vanno mai a riposo
-$ids = @()
-Get-PnpDevice -Class Image -ErrorAction SilentlyContinue | ForEach-Object {
-  $ids += $_.InstanceId
-  $p = (Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName 'DEVPKEY_Device_Parent' -ErrorAction SilentlyContinue).Data
-  if ($p) { $ids += $p }
-}
-foreach ($id in ($ids | Select-Object -Unique)) {
+# 4) QUALSIASI scanner collegato e la sua porta USB non vanno mai a riposo
+foreach ($id in $ids) {
   $dp = "HKLM:\SYSTEM\CurrentControlSet\Enum\$id\Device Parameters"
   if (Test-Path $dp) {
     foreach ($n in 'EnhancedPowerManagementEnabled','SelectiveSuspendEnabled','AllowIdleIrpInD3','DeviceSelectiveSuspended') { New-ItemProperty -Path $dp -Name $n -Value 0 -PropertyType DWord -Force | Out-Null }
@@ -5270,7 +5939,7 @@ foreach ($id in ($ids | Select-Object -Unique)) {
   }
 }
 # 5) "consenti al computer di spegnere questo dispositivo" disattivato sugli hub USB
-Get-CimInstance -Namespace root\wmi -ClassName MSPower_DeviceEnable -ErrorAction SilentlyContinue | Where-Object { $_.InstanceName -like '*USB*' } | ForEach-Object { Set-CimInstance -InputObject $_ -Property @{Enable=$false} -ErrorAction SilentlyContinue; $log += "hub: $($_.InstanceName)" }
+$hubs | ForEach-Object { Set-CimInstance -InputObject $_ -Property @{Enable=$false} -ErrorAction SilentlyContinue; $log += "hub: $($_.InstanceName)" }
 $log | Out-File -Encoding utf8 (Join-Path $PSScriptRoot 'sempre_attivo.txt')
 '''
 
@@ -5279,7 +5948,11 @@ def setup_always_on():
     """Configurazione una tantum (una sola richiesta di autorizzazione di Windows)."""
     import subprocess
     p = os.path.join(HERE, 'sempre_attivo.ps1')
-    with open(p, 'w', encoding='utf-8-sig') as f: f.write(SETUP_PS)
+    try: originali.salva_energia()                                                                    # (5.32)
+    except Exception: log_line(traceback.format_exc())
+    q = lambda x: x.replace("'", "''")
+    py = os.path.join(os.path.dirname(sys.executable), 'python.exe')
+    with open(p, 'w', encoding='utf-8-sig') as f: f.write(SETUP_PS.replace('@PY@', q(py)).replace('@ORIG@', q(os.path.join(HERE, 'originali.py'))))
     done = os.path.join(HERE, 'sempre_attivo.txt')
     if os.path.exists(done): os.remove(done)
     cmd = f"Start-Process powershell -Verb RunAs -WindowStyle Hidden -Wait -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File \"{p}\"'"
@@ -5364,6 +6037,14 @@ class Health(threading.Thread):
                     import escl
                     st = escl.status(escl.normalize(CFG.get('id') or ''))
                     new, name = ('scollegato', '') if st is None else ('pronto', CFG.get('name') or 'NETWORK SCANNER')
+                elif be == 'remoto':                       # (5.32) l'altro SCN risponde? (non serve che sia libero: c'e' la fila)
+                    import condivisione
+                    try:
+                        cerca = force or time.time() - getattr(self, '_cerca_t', 0) > 30     # ha cambiato indirizzo? ogni tanto si cerca
+                        if cerca: self._cerca_t = time.time()
+                        st = condivisione.Remoto(CFG.get('id'), ricorda=True).stato(cercalo=cerca)
+                        new, name = ('pronto' if st.get('ok') else 'scollegato'), condivisione.nome_remoto(CFG.get('id'))
+                    except (OSError, RuntimeError): new, name = 'scollegato', ''
                 elif be == 'sane':
                     # SANE non si interroga ogni 3 secondi (aprire il driver muove lo scanner): si verifica alla passata
                     new, name = 'pronto', CFG.get('name') or 'UNIVERSAL DRIVER'
@@ -5405,6 +6086,8 @@ def usb_no_suspend():
     """Disattiva la sospensione selettiva USB nel piano di alimentazione attuale (lo scanner non 'sparisce' piu')."""
     import subprocess
     if os.name != 'nt': return False               # (4.0) solo Windows mette a dormire le porte USB in questo modo
+    try: originali.salva_energia()                 # (5.32) com'era prima (originali.py --ripristina lo rimette)
+    except Exception: log_line(traceback.format_exc())
     sub, sett = '2a737441-1930-4402-8d77-b2bebba308a3', '48e6b7a6-50f5-4782-a5d4-53bb8f07e226'
     ok = True
     for kind in ('/setacvalueindex', '/setdcvalueindex'):
