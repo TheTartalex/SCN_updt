@@ -375,7 +375,7 @@ SCN is free software: you can redistribute it and/or modify it under the terms o
 SCN stands on the work of many people:
 
 - Special thanks to **[TheTartalex](https://github.com/TheTartalex)**, whose proposal (pull request #1) is behind much of 5.32: levels and curves in the before / after panel, one-click update, shared scanner, SETTINGS and FOLDER windows, true black and white, 16-bit export, ARM support; and whose **filmscan** (MIT) gave the ideas and thresholds for roll colour classes and infrared dust cleaning.
-- Thanks to **[sickn33](https://github.com/sickn33)**, who found and reported three faults in reading files with several pages (pull requests #2, #3 and #4), fixed in 5.32.
+- Thanks to **[sickn33](https://github.com/sickn33)**, who found and reported three faults in reading files with several pages (pull requests #2, #3 and #4), fixed in 5.32, and wrote the straightening of very tilted documents (pull request #5).
 - **scanengine** (`scanengine_lite.py`, `scandrivers_pubblici.py`, MIT) — WIA, TWAIN, eSCL/AirScan and WSD acquisition.
 - **SANE** and **MSYS2** — the scanner drivers shipped for Windows (GPL with the SANE exception). Their complete source code is published next to every release as `SCN_sorgenti_SANE_1.4.0.zip`.
 - **Python**, **NumPy**, **OpenCV**, **Pillow**, **ONNX Runtime**, **RapidOCR / PaddleOCR**, **rawpy / LibRaw**, **pywebview**, **zeroconf** and the other packages in [`THIRD_PARTY_LICENSES.txt`](THIRD_PARTY_LICENSES.txt).

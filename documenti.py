@@ -44,55 +44,87 @@ def is_blank(bgr, dpi):
     return float(m.mean()) < 0.0006
 
 
-# La ricerca fine originale arriva a 6 + 0,5 gradi.
-_SMALL_SKEW = 6.5
+STORTA = 6.5            # (5.33) fin qui bastano le righe; oltre, l'angolo lo suggerisce il rettangolo dell'inchiostro
+STORTA_MAX = 35.0       # piu' in la' non si sa piu' quale lato del foglio stia in alto
+_BORDO = 10             # 3,4 mm a 75 dpi: il bordo del vetro, che in certi scanner si vede scuro
 
 
 def skew_angle(bgr, dpi):
-    """gradi di cui la pagina e' ruotata (positivo = antiorario), dalle righe di testo. 0 se non si capisce."""
+    """gradi di cui la pagina e' ruotata (positivo = antiorario), dalle righe di testo. 0 se non si capisce.
+    (5.33) fino a 35 gradi, di sickn33 (pull request #5 su GitHub); e il bordo scuro del vetro non conta piu'
+    come una riga dritta (con quello in vista non si raddrizzava niente)."""
     f = min(1.0, 75.0 / max(dpi, 1))
     g = cv2.resize(_gray(bgr), None, fx=f, fy=f, interpolation=cv2.INTER_AREA)
-    m = ink_mask(g, 75)
+    m = ink_mask(g, 75); h, w = m.shape
+    if min(h, w) > 8 * _BORDO:
+        m[:_BORDO] = 0; m[-_BORDO:] = 0; m[:, :_BORDO] = 0; m[:, -_BORDO:] = 0
     if m.mean() < 0.002: return 0.0
-    h, w = m.shape; c = (w / 2, h / 2); mf = m.astype(np.float32)
+    c = (w / 2, h / 2); mf = m.astype(np.float32)
+
+    def rows(a):
+        return cv2.warpAffine(mf, cv2.getRotationMatrix2D(c, a, 1.0), (w, h), flags=cv2.INTER_LINEAR).sum(1)
 
     def score(a):
-        r = cv2.warpAffine(mf, cv2.getRotationMatrix2D(c, a, 1.0), (w, h), flags=cv2.INTER_LINEAR)
-        p = r.sum(1); return float(((p[1:] - p[:-1]) ** 2).sum())      # righe nette = profilo a gradini
+        p = rows(a); return float(((p[1:] - p[:-1]) ** 2).sum())      # righe nette = profilo a gradini
 
     cand = np.arange(-6.0, 6.01, 0.5); sc = [score(a) for a in cand]
     a0 = float(cand[int(np.argmax(sc))])
     fine = np.arange(a0 - 0.5, a0 + 0.51, 0.1); sf = [score(a) for a in fine]
-    # Un quaderno sul vetro puo' superare i 6 gradi. Il rettangolo dell'inchiostro
-    # suggerisce un solo altro angolo, da confermare con le righe del testo.
-    # Ignora il bordo del vetro solo nella stima, mai nell'immagine salvata.
-    margin = 10  # circa 3 mm a 75 dpi
-    inner = m[margin:-margin, margin:-margin]
-    if inner.size and cv2.countNonZero(inner) >= 0.002 * m.size:
-        _, (rw, rh), angle = cv2.minAreaRect(cv2.findNonZero(inner))
-        angle = (angle + 45) % 90 - 45
-        if min(rw, rh) >= 75 and _SMALL_SKEW < abs(angle) <= 35:
-            wide = np.arange(angle - 0.8, angle + 0.81, 0.1)
-            scores = [score(a) for a in wide]
-            i = int(np.argmax(scores))
-            if abs(wide[i]) > _SMALL_SKEW and scores[i] > 2 * max(max(sc), max(sf)):
-                return -float(wide[i])
     best = float(fine[int(np.argmax(sf))])
+    # molto storta: un angolo solo da provare, e le righe devono dirlo chiaro (il doppio di qualunque angolo piccolo, e almeno
+    # tre righe: un riquadro o un titolo messi di traverso non girano la pagina)
+    _, (rw, rh), ang = cv2.minAreaRect(cv2.findNonZero(m)); ang = (ang + 45) % 90 - 45
+    if min(rw, rh) >= 60 and STORTA < abs(ang) <= STORTA_MAX:          # 60 = 2 cm
+        wide = np.arange(ang - 0.8, ang + 0.81, 0.1); sw = [score(a) for a in wide]
+        a1 = float(wide[int(np.argmax(sw))])
+        chiaro = 1.15 if abs(best) >= 6 and best * a1 > 0 else 2.0      # le righe puntavano gia' da quella parte, oltre il limite
+        if abs(a1) > STORTA and max(sw) > chiaro * max(max(sc), max(sf)):
+            p = rows(a1); on = p > 0.3 * p.max()
+            if int(on[0]) + int((on[1:] & ~on[:-1]).sum()) >= 3: return -a1
     if max(sf) < 1.15 * score(0.0) or abs(best) < 0.12: return 0.0     # gia' dritta, o niente righe chiare
     return -best                                                       # la pagina e' ruotata dell'opposto di cio' che la raddrizza
 
 
 def rotate(bgr, angle, fill=255):
-    """per inclinazioni forti allarga la tela per conservare gli angoli; i triangoli scoperti diventano bianchi"""
+    """ruota la pagina; i triangoli scoperti diventano bianchi. Pochi gradi: la misura resta quella. (5.33) Tanti gradi: la tela si
+    allarga, cosi' nessun angolo va perso (straighten_big la riporta poi alla misura di prima, se ci sta tutto)."""
     if abs(angle) < 1e-3: return bgr
     h, w = bgr.shape[:2]
     M = cv2.getRotationMatrix2D((w / 2, h / 2), -angle, 1.0)
-    if abs(angle) > _SMALL_SKEW:
-        nw, nh = np.ceil(np.abs(M[:, :2]) @ [w, h]).astype(int)
-        M[:, 2] += ((nw - w) / 2, (nh - h) / 2)
-        w, h = int(nw), int(nh)
+    if abs(angle) > STORTA:
+        nw, nh = (int(v) for v in np.ceil(np.abs(M[:, :2]) @ np.array([w, h], float)))
+        M[:, 2] += ((nw - w) / 2, (nh - h) / 2); w, h = nw, nh
     return cv2.warpAffine(bgr, M, (w, h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT,
                           borderValue=(fill, fill, fill) if bgr.ndim == 3 else fill)
+
+
+def _no_glass_edge(bgr, dpi, fill):
+    """(5.33) il bordo scuro del vetro, ruotando di molto, finirebbe di traverso sulla pagina: dove corre lungo piu' di meta' del lato
+    si copre con il colore della carta. Un lato senza quel bordo non si tocca."""
+    b = max(2, int(round(3.4 / 25.4 * dpi))); h, w = bgr.shape[:2]
+    if min(h, w) <= 8 * b: return bgr
+    g = _gray(bgr); limite = fill - max(22, fill // 6); out = bgr
+    for sl, asse in (((slice(0, b), slice(None)), 0), ((slice(h - b, h), slice(None)), 0),
+                     ((slice(None), slice(0, b)), 1), ((slice(None), slice(w - b, w)), 1)):
+        if (g[sl] < limite).any(asse).mean() > 0.5:
+            if out is bgr: out = bgr.copy()
+            out[sl] = fill
+    return out
+
+
+def straighten_big(bgr, dpi, angle, fill):
+    """(5.33) una pagina molto storta: dritta, con tutto l'inchiostro, e della misura di prima quando ci sta (nel PDF resta in scala)"""
+    h, w = bgr.shape[:2]
+    r = rotate(_no_glass_edge(bgr, dpi, fill), angle, fill); H, W = r.shape[:2]
+    m = cv2.morphologyEx(ink_mask(r, dpi), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+    ys, xs = np.where(m.any(1))[0], np.where(m.any(0))[0]
+    if not len(ys) or not len(xs): return r
+    mg = int(5.0 / 25.4 * dpi); lim = []
+    for lo, hi, n, N in ((int(xs[0]), int(xs[-1]), w, W), (int(ys[0]), int(ys[-1]), h, H)):
+        if hi - lo + 2 * mg > n: lim.append((0, N)); continue
+        p = min(max((N - n) // 2, hi + mg - n), lo - mg); p = min(max(p, 0), max(0, N - n)); lim.append((p, min(N, p + n)))
+    (x0, x1), (y0, y1) = lim
+    return r[y0:y1, x0:x1].copy()
 
 
 def flatten(bgr, dpi, mode='color'):
@@ -136,17 +168,10 @@ def remove_holes(bgr, dpi, raw=None):
     return out, cnt
 
 
-def crop_small(bgr, dpi, margin_mm=5.0, glass=None):
+def crop_small(bgr, dpi, margin_mm=5.0):
     """un foglio piccolo sul vetro: si ritaglia sul contenuto se occupa molto meno della scansione. -> (img, ritagliato)"""
     m = ink_mask(bgr, dpi); h, w = m.shape
     m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
-    if glass is not None:
-        # Dopo la rotazione il bordo del vetro cade dentro la pagina e sembra
-        # inchiostro. Escludilo solo dalla maschera del ritaglio (margine 5 mm).
-        cv2.polylines(m, [glass], True, 0, max(2, round(6 * dpi / 25.4)))
-        # Ignora polvere isolata, senza cancellare i tratti sottili di una riga.
-        k = max(3, round(dpi / 25.4))  # 1 mm
-        m[cv2.boxFilter(m, cv2.CV_16U, (k, k), normalize=False) < k + 1] = 0
     ys, xs = np.where(m.any(1))[0], np.where(m.any(0))[0]
     if len(ys) < 10 or len(xs) < 10: return bgr, False
     x0, x1, y0, y1 = int(xs[0]), int(xs[-1]), int(ys[0]), int(ys[-1])
@@ -159,22 +184,17 @@ def clean_page(bgr, dpi, straighten=True, clean=True, holes=True, mode='color', 
     """una pagina pronta. -> (immagine BGR o grigia, dict con quello che e' stato fatto)"""
     info = {'gradi': 0.0, 'buchi': 0, 'ritagliata': False}
     if bgr.ndim == 3 and bgr.shape[2] == 4: bgr = bgr[:, :, :3]
-    glass = None
     if straighten:
         a = skew_angle(bgr, dpi)
         if a:
             g = _gray(bgr); fill = int(np.percentile(g, 90))
-            h, w = bgr.shape[:2]
-            bgr = rotate(bgr, a, fill); info['gradi'] = round(a, 2)
-            if crop and abs(a) > _SMALL_SKEW:
-                center = (bgr.shape[1] / 2, bgr.shape[0] / 2)
-                glass = np.rint(cv2.boxPoints((center, (w, h), a))).astype(np.int32)
+            bgr = rotate(bgr, a, fill) if abs(a) <= STORTA else straighten_big(bgr, dpi, a, fill); info['gradi'] = round(a, 2)
     raw = bgr
     out = flatten(bgr, dpi, mode) if clean else (_gray(bgr) if mode in ('gray', 'bw') else bgr)
     if holes:
         out, info['buchi'] = remove_holes(out, dpi, raw=raw)
     if crop:
-        out, info['ritagliata'] = crop_small(out, dpi, glass=glass)
+        out, info['ritagliata'] = crop_small(out, dpi)
     return out, info
 
 

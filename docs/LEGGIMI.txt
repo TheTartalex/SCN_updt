@@ -11,6 +11,12 @@ PRIMA VOLTA (pacchetto autonomo per Windows 10/11 a 64 bit)
   Problemi? In SCN: LOG > "report a problem" e manda lo zip che crea. Se SCN non si apre: DIAGNOSI.bat.
   Mac e Linux, e come fare il beta test: BETA.txt.
 
+NOVITA' 5.33 · IN PREPARAZIONE
+  - DOCUMENTI, PAGINE MOLTO STORTE (di sickn33, pull request #5 su GitHub, con le nostre aggiunte): si raddrizzano fino a
+    35 gradi (prima 6,5), senza perdere gli angoli e tenendo la misura della pagina quando ci sta. Il bordo scuro del vetro, che in
+    certi scanner si vede, non blocca piu' il raddrizzamento e non resta di traverso. Vale solo per i documenti, non per le foto.
+    Provato con strumenti/prova_inclinazione.py e su 248 scansioni vere: nessuna pagina dritta girata per sbaglio.
+
 NOVITA' 5.32 · INSTANT, LIVELLI E CURVE, SCANNER CONDIVISO, AGGIORNAMENTO CON UN CLIC, MACOS 13
   - INSTANT, il tasto nuovo in CUT, staccato accanto a on / off / torn: Polaroid 600 / SX-70 / i-Type, Round Frame, Go,
     Spectra e 500, Instax Mini, Square e Wide, pellicole a strappo (serie 100, 80 e 4x5), rullini 20 e 30, Kodak Instant e
