@@ -6,6 +6,8 @@ Put the prints on the glass, press **SCAN ALL**: SCN finds every photo, scans it
 Windows 10/11 · macOS 13.4+ (Apple Silicon and Intel) · Linux — English, Italiano, Français, Español, Deutsch.
 Made by Critical Hit Club · GPL-3.0-or-later · **[Download the latest release](../../releases/latest)**
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/scn-dark.png"><img src="docs/img/scn-light.png" alt="The SCN window: the glass with eight prints on the left, the controls in the middle, the finished photos on the right"></picture>
+
 > **SCN is just getting started.** It went public in December 2026 and we are completely open to improving it and turning it into a more complete piece of software. Tell us what doesn't work, what's missing and which scanner you use: every report, issue and idea is read, and SCN is updated regularly.
 
 ---
@@ -21,9 +23,11 @@ Made by Critical Hit Club · GPL-3.0-or-later · **[Download the latest release]
   - [Cut lab](#cut-lab)
   - [Film: negatives and slides](#film-negatives-and-slides)
   - [Restoration](#restoration)
+  - [Animation](#animation)
   - [Documents and PDF](#documents-and-pdf)
   - [Reading (text recognition)](#reading-text-recognition)
   - [People](#people)
+  - [Labels and photo data (IPTC)](#labels-and-photo-data-iptc)
   - [Names, folders and copies](#names-folders-and-copies)
   - [Shared scanner](#shared-scanner)
   - [Colour management](#colour-management)
@@ -38,6 +42,7 @@ Made by Critical Hit Club · GPL-3.0-or-later · **[Download the latest release]
 - [Building the packages](#building-the-packages)
 - [Updating](#updating)
 - [Problems and reports](#problems-and-reports)
+- [Contributing](#contributing)
 - [License and credits](#license-and-credits)
 
 ---
@@ -62,9 +67,9 @@ Go to **[Releases](../../releases/latest)** and download the zip for your system
 
 | File | System | Size |
 |---|---|---|
-| `SCN_<version>_win64.zip` | Windows 10 / 11, 64-bit | ~250 MB |
-| `SCN_<version>_mac.zip` | macOS 13.4 (Ventura) or newer, Apple Silicon and Intel | ~470 MB |
-| `SCN_<version>_linux.zip` | Linux | ~2 MB (downloads its runtime on first start) |
+| `SCN_5.33_win64.zip` | Windows 10 / 11, 64-bit | ~250 MB |
+| `SCN_5.33_mac.zip` | macOS 13.4 (Ventura) or newer, Apple Silicon and Intel | ~470 MB |
+| `SCN_5.33_linux.zip` | Linux | ~2 MB (downloads its runtime on first start) |
 | `SCN_sorgenti_SANE_1.4.0.zip` | Source code of the SANE drivers shipped in the Windows package (GPL) | ~300 MB |
 
 ### Windows
@@ -87,7 +92,7 @@ The app bundles its own Python runtimes for arm64 and x86-64 and downloads nothi
 ### Linux
 
 ```sh
-unzip SCN_<version>_linux.zip && cd SCN
+unzip SCN_5.33_linux.zip && cd SCN
 sh SCN.sh
 ```
 
@@ -107,16 +112,49 @@ The first start prepares a private Python runtime (python-build-standalone 3.13 
 
 ---
 
+## Short tutorials
+
+Three short videos show the main things.
+
+**Animation: every scan is a frame** (the drawings are a simulated shoot, not real scans)
+
+https://github.com/user-attachments/assets/dc1089c8-f4de-48f0-ba4c-f110017ba65d
+
+**Photos: rotate, rename, right-click, delete and undo, one preset for many**
+
+https://github.com/user-attachments/assets/38a32436-b12d-4f6c-9481-71d4d5f4bc34
+
+**Film looks, cut lab, labels in the LOG**
+
+https://github.com/user-attachments/assets/a7acff69-78dd-4767-8832-122b45f04897
+
+Step by step, seven slower videos of 10 to 30 seconds, one for each part of SCN:
+
+| | |
+|---|---|
+| [1. Scan a glass of photos](docs/video/01_Scan_a_glass_of_photos.mp4) | eight photos on the glass, eight files |
+| [2. Fix a photo](docs/video/02_Fix_a_photo.mp4) | rotate, name, right-click, delete and undo |
+| [3. Cut lab](docs/video/03_Cut_lab.mp4) | change the shape and the edge of a cut |
+| [4. Retouch](docs/video/04_Retouch.mp4) | levels, compare, zoom |
+| [5. Film looks and LUTs](docs/video/05_Film_looks_and_LUTs.mp4) | 66 films, or your own LUT |
+| [6. Presets on many photos](docs/video/06_Presets_on_many_photos.mp4) | one look on many photos, or on every new scan |
+| [7. Labels and data](docs/video/07_Labels_and_data.mp4) | write titles, people, places inside the files |
+
+---
+
 ## What it does
 
 ### Prints: detection and cutting
 
 The cutting engine (`engine.py`, ~8,700 lines) works on the uncut scan and is deterministic: the same raw scan always gives the same cut, pixel for pixel.
 
+![SCAN ALL: eight prints on the glass are found, straightened and cut in one go](docs/img/scan-all.gif)
+
 - **Detection on the preview.** One low-resolution pass of the whole glass; SCN separates each print from the scanner bed by colour, texture and edge evidence, and proposes one box per item. Boxes can be moved, resized, added or deleted by hand before the real scan.
-- **One high-resolution scan per item** (or the whole glass, depending on the scanner). The resolution follows the scanner: when the driver declares its real steps (eSCL, WSD, SANE, most WIA) only those are offered, and the maximum is the scanner's real one (film up to 6400 dpi).
+- **One high-resolution scan per item** (or the whole glass, depending on the scanner).
+- **The resolution you see is the resolution you get.** The slider offers only the real steps of the scanner in use, up to its optical resolution (film up to 6400 dpi); steps that a driver only interpolates are left out. If a scanner gives less than was asked, the file carries the real number: SCN never enlarges a scan. The dpi written in each file is checked against its pixels.
 - **Straightening** from the paper edges, then **cutting along the real outline**. Shape families:
-  - *straight* rectangles, *white border* prints (keeps the border), *deckled* edges (keeps every tooth), *follow edge* for any irregular outline, *polygon* for cut-down prints, *instant* (Polaroid, Instax and peel-apart frames), *card mount* (cabinet cards, CDVs), *torn pieces* (each fragment kept), and *by hand*.
+  - *straight* rectangles, *white border* prints (keeps the border), *deckled* edges (keeps every tooth), *follow edge* for any irregular outline, *polygon* for cut-down prints, *instant* (Polaroid, Instax and peel-apart frames), *card mount* (cabinet cards, CDVs), *torn pieces* (each fragment kept), *oval* (round and oval prints), *rounded* (four equal round corners), and *by hand*.
   - Round and oval prints are cut on their real shape; PNG files keep transparency outside the paper.
 - **INSTANT** (in *cut*): turn it on for instant photos. SCN knows 13 formats — Polaroid 600 / SX-70 / i-Type, Round Frame, Go, Spectra, 500; Instax Mini, Square, Wide; peel-apart 100, 80 and 4×5; roll 20 / 30; Kodak Instant and Fotorama —, looks for their exact paper sizes on the glass and keeps the whole frame, even when it is as white as the lid. Other photos on the same glass are cut as usual. Leave a little space between the prints.
 - **Never worse than the scan.** The engine is tuned to keep paper rather than lose it: when the paper is as white as the scanner lid, SCN prefers a safe margin to eating into the border.
@@ -126,6 +164,8 @@ The cutting engine (`engine.py`, ~8,700 lines) works on the uncut scan and is de
 - **Outline SVG** (optional): the outline of each cut photo saved as a vector file, for printing, laser cutting or layout.
 - **Orientation.** An image classifier (PP-ResNet50, OpenCV Zoo) proposes the right way up for each photo; your rotations are remembered as corrections.
 
+![A finished photo: rotate, name, right-click menu, delete and undo](docs/img/fix-a-photo.gif)
+
 ### Fronts and backs
 
 - *side* = FRONT, BACK or AUTO. Each back is matched to its front by comparing the outline of the paper, mirrored, to a tenth of a millimetre; uncertain matches are flagged (`_back_TO_CHECK`) and can be picked by hand in a side-by-side chooser.
@@ -134,9 +174,11 @@ The cutting engine (`engine.py`, ~8,700 lines) works on the uncut scan and is de
 
 ### Cut lab
 
+![Cut lab: the shape menu, then white border and the offset of the edge](docs/img/cut-lab.gif)
+
 A full-screen editor for a single photo, working on its raw scan:
 
-- **Shape** (the families above), **edge** controls — *detail* (every tooth ↔ smooth), *offset* (tighter ↔ looser, in mm) and *detection* (only sharp edges ↔ faint edges too) — per-side offsets in mm with **find edge**, and per-corner choices.
+- **Shape**: one menu with every family above, each with its icon and a line that says what it is for; **edge** controls — *detail* (every tooth ↔ smooth), *offset* (tighter ↔ looser, in mm) and *detection* (only sharp edges ↔ faint edges too) — per-side offsets in mm with **find edge**, and per-corner choices.
 - Tools: **frame** (drag sides, corners, the middle; rotate with the round handle), **side** (lock one side on a straight edge of the scan), **corner**, **add**, **erase**, **snap**, **zone** (tell SCN what is inside a box), **pick** (sample the paper or the background), **smooth**, **level** (draw a line that should be horizontal or vertical: the photo is straightened to it).
 - Views: raw scan + cut, result, before/after, edge map, zoom. Undo/redo. **Next weak spot** jumps to the part of the outline the engine is least sure about. **Apply** recuts from the raw scan.
 
@@ -162,15 +204,44 @@ Optional, per print (`restore.py`). Always applied to a **copy**: the scanned or
 - **Dust and scratches**: only small specks and thin lines that stand out from their surroundings much more than the photo's grain are rebuilt; faces are detected (YuNet) and protected — eyes, teeth and highlights are never touched.
 - **Faded colours**: per-channel levels (the cyan that fades first leaves prints red/magenta), a little saturation back. Black-and-white and sepia prints keep their tone.
 - The restore panel exposes every parameter, with reset per group.
+
+![Levels moved by hand while comparing before and after](docs/img/levels.gif)
+
+- **Presets** (`ritocco.py`): adjust one photo, press **save as preset**, and use that look on others. **While you scan**: the PRESET row in the scan controls gives it to every new photo; it is off until you switch it on and goes back to off when SCN closes. **On photos you already have**: tick them in Output, then **preset ▾**; they are done one by one in the background, never while the scanner works, and the last round can be undone. Marks made by hand on a photo (specks, red eyes) stay its own, and the original is never touched.
+
+![A look saved on one photo, then given to three others](docs/img/presets.gif)
+
+- **Right-click** a finished photo for everything you can do with it: edit, preset or film look, labels, rename, rotate, cut again, file it as the back of another photo, delete. With several photos selected it works on all of them.
+- **Delete** (`cestino.py`): the bin on a photo, or several photos selected and **Del**. SCN asks first and lists the files that leave the folder: the photo, its back, the raw scan, the original. **Undo** puts everything back; they leave the disk only with *delete for good*, in FOLDER.
+
+- **Film looks and LUTs** (`lut.py`): the colours of 66 films (colour negative, slides, instant, black and white), each shown on the photo you have open, with an amount slider. **load a LUT** takes your own: `.cube` (1D and 3D), `.3dl`, HaldCLUT images and `.zip` packs. A look works on one photo, on many at once, or on every new scan from the PRESET row, and it can be part of a preset. The looks imitate the colours of a film, not its grain, and come from the [RawTherapee Film Simulation Collection](https://rawpedia.rawtherapee.com/Film_Simulation) (CC BY-SA 4.0). LUTs made for LOG video look too strong on a scan: lower the amount.
+
+![One photo in the colours of 66 films](docs/img/film-looks.png)
+
 - **More tools in the same panel** (`esperto.py`), on every photo and film frame: levels with the histogram, curves per channel, black / grey / white droppers, noise, sharpness, printing dots, red eyes, paper and ink; film balance after the scan on film frames.
 - **Zoom** with the wheel or a trackpad pinch, move by dragging or with two fingers, double-click for real pixels: before and after are shown at full resolution.
+
+![Zoom to the real pixels in the before / after panel](docs/img/zoom.gif)
+
+### Animation
+
+The ANIMATION tab turns the scanner into an animation stand (`animazione.py`, `animout.py`, `animatte.py`): every scan is a frame.
+
+- **Frames** come from the scanner (**PREVIEW** shows the glass, **SCAN FRAME** scans the field you placed on it, **RESCAN** replaces the frame you are on), from the inbox folder, from files dropped on the stage (a GIF, APNG or WebP brings all its frames and their timing) and from photos already in the archive (*animate…*). The scans are never touched, and every change can be undone.
+- **Cut-out.** One menu for the whole animation: *Off*, *Objects* (anything on the glass: toys, leaves, hands, cut paper; cut out of the scanner lid) or a print shape (*Straight*, *White border*, *Deckled*, *Rounded*, *Oval*, *Polygon*, *Follow edge*) applied to every print in the frame, each left where it lies. A print the chosen shape does not suit stays cut as an object, and the frame is marked. **Edit cut-out** opens one frame with a brush to add and erase, the tools on the left and the filmstrip below; hand edits survive a change of shape.
+- **Colour and preset.** Colour or black and white, and one preset for the whole animation (the same presets, film looks and LUTs as the photos). It is applied when the animation plays and when it is exported: the stored frames are never changed.
+- **Resolution.** Width and height are typed in pixels (with a lock for the proportions, a swap key and ready formats: 16:9, 9:16, 1:1, 4:3, 3:2, 4K). After a PREVIEW the field, the rectangle of the glass that becomes the frame, is moved and resized over the picture: every frame is the same area of the glass. SCN scans it at the first real step of the scanner that is enough and reduces it to the exact size, never enlarged; one line always says the real dpi and pixels. **Frame rate** from 1 to 30 frames per second, with minus and plus keys.
+- **Stage:** play, step, loop / once / ping-pong, hold a frame longer, reorder by dragging, duplicate, reverse, onion skin over the neighbouring frames. **Align** puts the sheet of every frame on the first one (move and turn, never scale) and can be removed again; Alt and the arrows nudge a frame by hand.
+- **Animations** live in their own cards: open one again at any time and go on, rename, delete with undo.
+- **Export** screen: GIF (hard-edge transparency), **MOV with transparency** (QuickTime Animation written by SCN itself, constant frame rate, every frame a key frame: made for video timelines), PNG sequence, APNG, WebP, and ProRes 4444 or MP4 through ffmpeg when it is on the computer. Several formats in one go; size (full, 1080p, 720p, 540p or typed, never larger than the animation), frame rate, loop and repeats, background, estimated sizes.
+- An animation folder copied from another computer is not trusted: it cannot reach files outside itself, and oversized pictures are refused before they are opened.
 
 ### Documents and PDF
 
 The DOCUMENTS tab treats written pages as pages, not photographs (`documenti.py`, `pdfout.py`):
 
-- from the glass or from the **feeder** (WIA feeders on Windows and network scanners over eSCL / WSD, single- or double-sided);
-- **deskew** from the text lines, **blank page** detection (the empty back of a one-sided sheet), **clean paper** (yellowed background, shadows and folds go white, ink stays — colour, grey or black and white), **punch-hole removal** along the margins, small slips (receipts, tickets) cropped to their content;
+- from the glass or from the **feeder** (WIA and 64-bit TWAIN on Windows, SANE on Linux and macOS, network scanners over eSCL / WSD; single- or double-sided);
+- **deskew** from the text lines, up to 35 degrees, **blank page** detection (the empty back of a one-sided sheet), **clean paper** (yellowed background, shadows and folds go white, ink stays — colour, grey or black and white), **punch-hole removal** along the margins, small slips (receipts, tickets) cropped to their content;
 - **MAKE PDF**: A4 portrait pages (landscape only for originals that would not fit at their real size), each original at its **true size**, centred; full-page documents fill the page. The writer streams one page at a time, so even a whole archive does not fill the memory.
 
 ### Reading (text recognition)
@@ -184,7 +255,22 @@ The DOCUMENTS tab treats written pages as pages, not photographs (`documenti.py`
 
 **PEOPLE** groups the faces found in your finished photos so you can sort the archive by person (`volti.py`). Two small OpenCV Zoo networks run inside OpenCV, no GPU needed: **YuNet** finds faces and landmarks, **SFace** computes a face embedding; similar embeddings are clustered into *proposals*. You give the names, merge and split groups. SCN never names anyone by itself and never searches outside your archive.
 
+### Labels and photo data (IPTC)
+
+**LOG** lists every scan. Select one photo or many (Ctrl, Shift, or the square next to a day for the whole day) and write their data on the right (`iptc.py`). In Output, **right-click** a photo, or several selected ones, and choose **labels and data** to open the LOG on them.
+
+![Three photos selected in the LOG get the same labels and collection](docs/img/info.gif)
+
+- **Labels** go on and off many photos at once, without touching the other labels each photo has. Click a label in the list to see only those photos; the search also looks in labels and titles.
+- **Fields**: title, headline, description, people shown, organisations, event, date (also partial: `1958`, `1958-07`); sublocation, city, province or state, country, country code; author, role, credit line, email, website, copyright notice, terms of use; collection or source, inventory number, the physical object, job identifier, instructions, description writer.
+- **Only what you change is written.** Where the selected photos have different values the field says so, and stays as it is unless you type in it. **Undo** takes back the last save.
+- **A standard, inside the file**: 26 fields of **IPTC Core and Extension** as XMP (labels are its keywords), in PNG, JPEG and TIFF.
+- **Nothing is lost.** What SCN reads by itself (text and date on the back, kind of original) stays unless you change it. If Lightroom, ExifTool or another program wrote the metadata, SCN keeps all of it and only adds what is missing.
+- **The image is not touched**: only the text packet inside PNG, JPEG or TIFF changes, never the pixels. Your fields follow the photo in `cut/named`, in `export` and in the FOLDER copies.
+
 ### Names, folders and copies
+
+![Click the name on a card and type](docs/img/names.gif)
 
 - Click the name on a card to rename a photo; the copy with the new name goes to `cut/named`.
 - **FOLDER ▾ → settings** (off until you switch it on): SCN keeps tidy copies of the finished photos in a folder of yours, with the names, subfolders, formats and resolutions you choose, plus a safety copy on another disk (`copie.py`). SCN only touches files it wrote itself: a copy you edited is never overwritten.
@@ -222,6 +308,8 @@ SCN talks to scanners through several back-ends and picks the best one automatic
 | **Image Capture (ICA)** | macOS | Through ImageCaptureCore. |
 | **Inbox folder** | all | Any device or program that can save a file. |
 
+If the scanner you chose is unplugged and another one answers, SCN says which one it is using, follows the real limits of that scanner and goes back to yours by itself when it returns. **AUTO** looks for film only on scanners that can light it.
+
 Developed and tested daily on the **Epson Perfection V600**, tested on the **Epson Perfection V850** and, by the beta testers, on office multifunction printers over the network and on Linux. A *speed* profile is measured per scanner so progress estimates match the hardware.
 
 ---
@@ -235,6 +323,7 @@ SCANS/
   cut/          finished photos, fronts and backs (a back = its front's name + _back)
   uncut/        every scan exactly as it came from the scanner: no colour, no dust removal, not cut
   documents/    document pages
+  animations/   one folder per animation: its frames, cut-outs and settings (appears when used)
   inbox/        files from other programs, cameras, phones
   export/       copies exported as TIFF / JPEG and PDFs (appears when used)
   log.csv       one line per scan
@@ -291,8 +380,9 @@ window.py ──(pywebview: WebView2 on Windows, WKWebView on macOS)──┐
                                                                  │    ├─ sane.py, escl.py, scanengine_lite.py, scandrivers_pubblici.py
                                                                  ├─ engine.py      detection, straightening, cutting   ◄── cutworker.py ×N
                                                                  ├─ film.py        frames, density inversion, roll statistics
-                                                                 ├─ restore.py     dust, scratches, fading · esperto.py  levels, curves, noise
+                                                                 ├─ restore.py     dust, scratches, fading · esperto.py  levels, curves, noise · ritocco.py  presets · lut.py  film looks, LUTs · cestino.py  deleting
                                                                  ├─ documenti.py   pages; pdfout.py  PDF writer
+                                                                 ├─ animazione.py  animations; animout.py  GIF, MOV and the other files; animatte.py  cut-out
                                                                  ├─ colour.py      ICC output, IT8 calibration
                                                                  ├─ ocr.py, deep.py  reading; volti.py  people
                                                                  └─ layout.py      archive names
@@ -329,7 +419,7 @@ Then open `http://127.0.0.1:8765/` if the browser does not open by itself. On Li
 | `lingue/`, `temi/` | translations and looks |
 | `mac/` | what the macOS app is made of |
 | `strumenti/` | package builder and tests |
-| `docs/` | text manuals shipped in the packages |
+| `docs/` | text manuals shipped in the packages; the pictures of this page (`docs/img`) |
 | `licenze/` | licence texts |
 
 ---
@@ -367,6 +457,15 @@ SCN tells you when a new release is out (see [Privacy and network](#privacy-and-
 Bug reports and ideas are also welcome as [GitHub issues](../../issues). We are fully open to suggestions: requests for new scanners, features and fixes are what shapes the next versions.
 
 ---
+
+## Contributing
+
+Ideas, reports and pull requests are welcome, in English or Italian. You do not need to write code: the **REPORT** button is enough.
+
+- **Small, self-contained pull requests** are the easiest to accept: we read them, try them and, when they fit, merge them, so the change stays in the history under your name. We may add a fix of ours on top.
+- **When a proposal has to be adapted**, we may write it again inside SCN and close the pull request without merging it. In that case you are thanked by name in the README, in `CREDITS.txt` and in the release notes, and we tell you why.
+- For something big, open an issue first, so nobody works for nothing.
+- What you send is published under the same license as SCN (GPL, version 3 or later). Please do not attach private photos or documents to a pull request.
 
 ## License and credits
 

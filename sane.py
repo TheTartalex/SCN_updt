@@ -262,9 +262,18 @@ def _env(extra=False):
     return e
 
 
-def _run(args, timeout=60, extra=False):
+def _run(args, timeout=60, extra=False, ferma=False):
     if not (extra_available() if extra else available()): raise RuntimeError('SANE is not installed')
     exe, b = (SYS_EXE, None) if SYS else (XEXE, XBIN) if extra else (EXE, BIN)
+    if ferma and os.name != 'nt':                             # (5.33) STOP = Ctrl-C: scanimage annulla la passata (sane_cancel) ed esce
+        import signal
+        from scanners import FERMA
+        p = subprocess.Popen([exe] + args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=_env(extra), cwd=b)
+        via = FERMA.quando(lambda: p.poll() is None and p.send_signal(signal.SIGINT))
+        try: o, e = p.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired: p.kill(); p.communicate(); raise
+        finally: via()
+        FERMA.controlla(); return p.returncode, o.decode('utf-8', 'replace'), e.decode('utf-8', 'replace')
     r = subprocess.run([exe] + args, capture_output=True, timeout=timeout, env=_env(extra), creationflags=NOWIN, cwd=b)
     return r.returncode, r.stdout.decode('utf-8', 'replace'), r.stderr.decode('utf-8', 'replace')
 
@@ -422,6 +431,45 @@ class SaneScanner:
         rs = self.resolutions(); up = [r for r in rs if r >= dpi]
         return min(up) if up else max(rs)
 
+    # --- (5.33) ALIMENTATORE con SANE (Epson DS, Fujitsu, Canon DR, multifunzione su Linux e Mac): scanimage --batch, un file per pagina
+    def _sorg_fogli(self):
+        """-> (sorgente per un lato, argomenti per fronte/retro o None)"""
+        vv = (options(self.id).get('source') or {}).get('values') or []
+        adf = [v for v in vv if any(w in v.lower() for w in ('adf', 'feeder', 'document'))]
+        uno = [v for v in adf if 'duplex' not in v.lower() and 'back' not in v.lower()]; due = [v for v in adf if 'duplex' in v.lower()]
+        s = (uno or due or [None])[0]
+        if s is None: return None, None
+        if due: return s, ['--source', due[0]]
+        o = options(self.id, s); m = [v for v in ((o.get('adf-mode') or {}).get('values') or []) if v.lower() == 'duplex']
+        if m: return s, ['--source', s, '--adf-mode', m[0]]
+        return s, ['--source', s, '--duplex=yes'] if 'duplex' in o else None
+
+    def feeder_info(self):
+        s, d = self._sorg_fogli(); return {'feeder': s is not None, 'duplex': d is not None}
+
+    def scan_feeder(self, dpi, out_prefix, color=True, duplex=False, max_pages=None):
+        import glob
+        from scanners import ScannerNeedsUser
+        s, due = self._sorg_fogli()
+        if s is None: raise ScannerNeedsUser('no_feeder', 'This scanner has no document feeder (ADF): place the pages on the glass instead.')
+        self.opts = options(self.id, s); real = self.dpi_fogli = self._snap(dpi)
+        mode = next((m for m in ((self.opts.get('mode') or {}).get('values') or []) if m.lower().startswith('color' if color else 'gray')), None)
+        dup = bool(duplex and due)
+        args = ['-d', self.id] + (due if dup else ['--source', s]) + (['--mode', mode] if mode else []) + ['--resolution', str(real), '--format=tiff',
+                f'--batch={out_prefix.replace("%", "%%")}_%03d.tif'] + ([f'--batch-count={int(max_pages)}'] if max_pages else [])
+        self.log('SANE: scanimage ' + ' '.join(args[2:]))
+        rc, out, err = _run(args, timeout=3600, extra=self.extra, ferma=True)
+        ff = sorted(f for f in glob.glob(glob.escape(out_prefix) + '_[0-9]*.tif') if os.path.getsize(f))
+        m = ((err or out).strip().splitlines() or [f'scanimage exit {rc}']); testo = ' '.join(m).lower()
+        guai = next((x for x in (('jam', 'jam', 'Paper jam in the scanner: open it, remove the paper and try again.'), ('cover', 'cover_open', 'The scanner lid or cover is open: close it and try again.'),
+                                 ('out of documents', 'no_paper', 'The document feeder is empty: load the pages and try again.')) if x[0] in testo), None)
+        if guai and (guai[1] != 'no_paper' or not ff): raise ScannerNeedsUser(guai[1], guai[2])
+        if not ff:
+            if 'busy' in testo: raise BusyError(m[-1])
+            raise RuntimeError('SANE: ' + m[-1])
+        if rc not in (0, 7): raise RuntimeError('SANE: ' + m[-1])
+        return {'pages': ff, 'dpi': real, 'duplex': dup, 'name': self.name, 'id': self.id, 'backend': 'sane'}
+
     def scan(self, dpi, x_in, y_in, w_in, h_in, path, color=True):
         import numpy as np, cv2
         bw, bh = self.bed
@@ -443,7 +491,7 @@ class SaneScanner:
                '-l', f'{x_in * k:.2f}', '-t', f'{y_in * k:.2f}', '-x', f'{w_in * k:.2f}', '-y', f'{h_in * k:.2f}', '-o', tif]
         self.log(('SANE (driver aggiuntivo, sperimentale)' if self.extra else 'SANE') + ': scanimage ' + ' '.join(args[2:]))
         if os.path.exists(tif): os.remove(tif)
-        rc, out, err = _run(args, timeout=1800, extra=self.extra)
+        rc, out, err = _run(args, timeout=1800, extra=self.extra, ferma=True)
         if rc != 0 or not os.path.exists(tif) or os.path.getsize(tif) == 0:
             msg = (err or out or f'scanimage exit {rc}').strip().splitlines()
             m = msg[-1] if msg else f'scanimage exit {rc}'
@@ -457,7 +505,7 @@ class SaneScanner:
             cv2.imencode('.png', img)[1].tofile(path)
             os.remove(tif)
         return {'dpi': real, 'bed': [bw, bh], 'name': self.name, 'id': self.id, 'backend': 'sane',
-                'area': [x_in, y_in, w_in, h_in], 'resolutions': self.resolutions(), 'source': self.source or ''}
+                'area': [x_in, y_in, w_in, h_in], 'resolutions': self.resolutions(), 'res_max': max(self.resolutions()), 'source': self.source or ''}
 
 
 class BusyError(RuntimeError):

@@ -168,7 +168,7 @@ def write_tiff(path, rgb, dpi=None, icc=None, xmp=None, exif=None):
             else: out += struct.pack('<HHII', t, typ, cnt, val)
         fh.write(out + struct.pack('<I', 0)); fh.write(bytes(extra))
         fh.seek(4); fh.write(struct.pack('<I', ifd))
-    os.replace(tmp, path)
+    import upath; upath.al_posto(tmp, path)                                  # (5.33) aperto un attimo da un altro programma: si riprova
 
 
 def tiff_metti_exif(buf, exif):

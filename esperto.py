@@ -25,7 +25,7 @@ log = lambda m: None
 # ---------------------------------------------------------------- i parametri
 def base():
     return dict({k: v[2] for k, v in NUMERI.items()}, tipo='', livelli={c: list(LIV0) for c in CANALI},
-                curve={c: [list(x) for x in CUR0] for c in CANALI}, occhi=[], film=None)
+                curve={c: [list(x) for x in CUR0] for c in CANALI}, occhi=[], film=None, lut=None)
 
 
 def _num(v, lo, hi, d):
@@ -55,6 +55,10 @@ def pulisci(e):
     if isinstance(e.get('film'), dict):                        # i comandi della pellicola (exposure, contrast, temp, tint, sharpen)
         import film
         o['film'] = film.ritocchi(e['film'])
+    if isinstance(e.get('lut'), dict):                         # (5.33) i colori di un rullino o di un LUT: {'nome', 'quanto'}
+        import lut
+        n = e['lut'].get('nome')
+        if isinstance(n, str) and n and lut.pulito(n) == n: o['lut'] = {'nome': n, 'quanto': round(_num(e['lut'].get('quanto', 100), 0, 100, 100))}
     if isinstance(e.get('occhi'), (list, tuple)):
         for x in e['occhi'][:60]:
             if isinstance(x, (list, tuple)) and len(x) == 3: o['occhi'].append([round(_num(v, 0, 1e6, 0), 1) for v in x])
@@ -64,7 +68,7 @@ def pulisci(e):
 def neutro(e):
     """niente da fare?"""
     if not e: return True
-    return (not any(e[k] for k in ('rumore', 'rumore_col', 'ai', 'nitidezza', 'retino', 'carta', 'inchiostro')) and not e['occhi']
+    return (not any(e[k] for k in ('rumore', 'rumore_col', 'ai', 'nitidezza', 'retino', 'carta', 'inchiostro')) and not e['occhi'] and not (e.get('lut') or {}).get('quanto')
             and all(e['livelli'][c] == LIV0 and e['curve'][c] == CUR0 for c in CANALI))
 
 
@@ -193,13 +197,16 @@ def fase1(img, alpha, e, dpi, ctx=None):
 
 
 def fase2(r, e, ctx=None):
-    """livelli, curve, nitidezza (BGR uint16)"""
+    """livelli, curve, rullino o LUT, nitidezza (BGR uint16)"""
     sc = float((ctx or {}).get('sc', 1.0))
     if any(e['livelli'][c] != LIV0 or e['curve'][c] != CUR0 for c in CANALI):
         T = [tabella(e, c) for c in ('b', 'g', 'r')]; o = np.empty_like(r)
         def st(y):
             for k in range(3): o[y:y + 512, :, k] = T[k][r[y:y + 512, :, k]]
         _strisce(st, r.shape[0]); r = o
+    if (e.get('lut') or {}).get('quanto'):                     # (5.33) dopo luce, livelli e curve: come in una stampa, prima si espone e poi c'e' la carta
+        import lut
+        r = lut.applica(r, e['lut']['nome'], e['lut']['quanto'], (ctx or {}).get('sp') or lut.spazio())
     s = e['raggio'] * sc
     if e['nitidezza'] and s >= 0.25:
         g = cv2.cvtColor(r, cv2.COLOR_BGR2GRAY).astype(np.float32); d = g - cv2.GaussianBlur(g, (0, 0), s); t = e['soglia'] * 257.0

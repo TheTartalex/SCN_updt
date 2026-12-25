@@ -59,7 +59,21 @@ def _version():
 def _start_engine(hosted):
     py = sys.executable
     args = [py, os.path.join(HERE, 'server.py')] + (['--hosted'] if hosted else [])
-    return subprocess.Popen(args, cwd=HERE, creationflags=NOWIN)
+    try: os.remove(_porta_f())
+    except OSError: pass
+    return subprocess.Popen(args, cwd=HERE, creationflags=NOWIN, env=dict(os.environ, SCN_PORTA_F=_porta_f()))
+
+
+def _porta_f():
+    import tempfile
+    return os.path.join(tempfile.gettempdir(), f'scn_porta_{os.getpid()}.txt')
+
+
+def _porta():
+    """(5.33) la porta del motore di QUESTA finestra: la scrive lui appena e' su. None = non e' ancora partito"""
+    try:
+        with open(_porta_f()) as f: return int(f.read())
+    except (OSError, ValueError): return None
 
 
 def _colorref(hexcol):
@@ -232,34 +246,42 @@ def _fit_size(w, h):
 
 
 def _engine_call(path, body=b'{}', timeout=1.5):
-    """(4.52) una domanda al motore sulla prima porta che risponde -> dict o None"""
+    """(4.52) una domanda al motore di questa finestra -> dict o None. (5.33) Solo alla SUA porta: prima si provavano 10 porte in fila, e
+    su Windows una porta chiusa fa aspettare tutto il tempo dato: 10 secondi di finestra bloccata ("Non risponde") a motore spento"""
     import urllib.request, json as _j
-    for p_ in range(PORT, PORT + 10):
-        try:
-            r = urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{p_}{path}', data=body, method='POST',
-                                                              headers={'Content-Type': 'application/json'}), timeout=timeout).read()
-            return _j.loads(r.decode('utf-8', 'replace') or '{}')
-        except Exception:
-            continue
-    return None
+    p_ = _porta()
+    if not p_: return None
+    try:
+        r = urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{p_}{path}', data=body, method='POST',
+                                                          headers={'Content-Type': 'application/json'}), timeout=timeout).read()
+        return _j.loads(r.decode('utf-8', 'replace') or '{}')
+    except Exception:
+        return None
 
 
-_CLOSE = {'asking': False, 'go': False}
+_CLOSE = {'asking': False, 'go': False, 't': 0.0, 'proc': None}
 
 
 def _on_closing(win):
     """(4.52) la X della finestra con il laboratorio aperto e modifiche non salvate: prima si chiede (salva / scarta /
-    annulla) dentro SCN; la finestra si chiude dopo la risposta. Ritorna False = non chiudere adesso."""
+    annulla) dentro SCN; la finestra si chiude dopo la risposta. Ritorna False = non chiudere adesso.
+    (5.33) LA X NON ASPETTA MAI: qui siamo nel filo della finestra, e ogni attesa e' una finestra bloccata. Motore spento = si chiude e
+    basta; motore acceso = la domanda la fa un altro filo. Una seconda X mentre il motore non risponde chiude comunque"""
     if _CLOSE['go']: return True
-    try:
-        r = _engine_call('/api/cutlab', b'{"action":"dirty?"}', 1.0) or {}
-    except Exception:
-        r = {}
-    if not r.get('dirty'): return True
-    if _CLOSE['asking']: return False
-    _CLOSE['asking'] = True
+    pr = _CLOSE['proc']
+    if (pr is not None and pr.poll() is not None) or not _porta(): return True
+    if _CLOSE['asking']: return _CLOSE['asking'] == 'motore' and time.time() - _CLOSE['t'] > 1.0
+    _CLOSE.update(asking='motore', t=time.time())
+
+    def _chiudi():
+        _CLOSE['go'] = True; _CLOSE['asking'] = False
+        try: win.destroy()
+        except Exception as e: _log(f'chiusura della finestra: {e}')
 
     def _ask():
+        r = _engine_call('/api/cutlab', b'{"action":"dirty?"}', 2.0) or {}
+        if not r.get('dirty'): return _chiudi()
+        _CLOSE['asking'] = 'utente'
         try: win.evaluate_js("try{labAskClose(true)}catch(e){}")
         except Exception: pass
         t0 = time.time(); seen = False
@@ -271,9 +293,7 @@ def _on_closing(win):
             if q.get('asking'): seen = True
             elif seen:                             # annullato: la finestra resta aperta
                 _CLOSE['asking'] = False; return
-        _CLOSE['go'] = True; _CLOSE['asking'] = False
-        try: win.destroy()
-        except Exception: pass
+        _chiudi()
     threading.Thread(target=_ask, daemon=True).start()
     return False
 
@@ -293,6 +313,12 @@ def _watch_engine(proc, win):
                 _log('SCN si aggiorna: chiudo la finestra'); _CLOSE['go'] = True
                 try: win.destroy()
                 except Exception as e: _log(f'chiusura per aggiornare: {e}')
+            return
+        if rc == 75:                               # (5.33) server.aspetta_chi_chiude: quello di prima non se ne va
+            _log('la copia di prima non si chiude: SCN non parte'); _CLOSE['go'] = True
+            msg = 'The previous SCN is still closing and did not finish. Close this window, wait a minute and open SCN again; if it happens again, restart the computer.'
+            try: win.evaluate_js("(function(){var d=document.getElementById('dead');if(d){window.FERMO=1;d.textContent=%r;d.style.display='block'}})()" % msg)
+            except Exception: pass
             return
         if giri > 600: return
         try: import aggiorna; aggiorna.motore_morto(rc)    # la versione appena installata non va: torna quella di prima
@@ -440,18 +466,75 @@ def _lingua():
     except Exception: return 'en'
 
 
+_UNICA = []
+
+
+def _finestre(u, k, titolo='SCN'):
+    """le finestre di questo SCN gia' aperte: stesso titolo e stesso Python (una cartella di nome "SCN" aperta in Esplora file non conta)"""
+    from ctypes import wintypes as T
+    PROC = ctypes.WINFUNCTYPE(T.BOOL, T.HWND, T.LPARAM); trovate = []; io_ = {os.path.normcase(os.path.abspath(x)) for x in (sys.executable, getattr(sys, '_base_executable', None)) if x}
+    u.GetWindowTextW.argtypes = [T.HWND, T.LPWSTR, ctypes.c_int]; u.GetWindowThreadProcessId.argtypes = [T.HWND, ctypes.POINTER(T.DWORD)]
+    u.IsWindowVisible.argtypes = [T.HWND]; u.EnumWindows.argtypes = [PROC, T.LPARAM]
+    k.OpenProcess.argtypes = [T.DWORD, T.BOOL, T.DWORD]; k.OpenProcess.restype = T.HANDLE; k.CloseHandle.argtypes = [T.HANDLE]
+    k.QueryFullProcessImageNameW.argtypes = [T.HANDLE, T.DWORD, T.LPWSTR, ctypes.POINTER(T.DWORD)]
+    def una(h, _):
+        b = ctypes.create_unicode_buffer(64); u.GetWindowTextW(h, b, 64)
+        if b.value != titolo or not u.IsWindowVisible(h): return True
+        pid = T.DWORD(); u.GetWindowThreadProcessId(h, ctypes.byref(pid))
+        if pid.value == os.getpid(): return True
+        p = k.OpenProcess(0x1000, False, pid.value)                    # PROCESS_QUERY_LIMITED_INFORMATION
+        if p:
+            n = T.DWORD(1024); e = ctypes.create_unicode_buffer(1024)
+            if k.QueryFullProcessImageNameW(p, 0, e, ctypes.byref(n)) and os.path.normcase(e.value) in io_: trovate.append(h)
+            k.CloseHandle(p)
+        return True
+    u.EnumWindows(PROC(una), 0); return trovate
+
+
+def _gia_aperta():
+    """(5.33) UNA FINESTRA SOLA (Windows). Con due clic di troppo sull'icona si aprivano due finestre sullo stesso motore: chiudendone una il
+    motore si spegneva e l'altra restava li' senza rispondere piu'. La seconda volta adesso si porta davanti quella che c'e' -> True.
+    Se la prima sta ancora partendo si aspetta un attimo; se non si trova (si sta chiudendo) si parte come sempre"""
+    if os.name != 'nt': return False
+    import hashlib
+    from ctypes import wintypes as T
+    k = ctypes.WinDLL('kernel32', use_last_error=True); u = ctypes.WinDLL('user32', use_last_error=True)
+    k.CreateMutexW.argtypes = [ctypes.c_void_p, T.BOOL, T.LPCWSTR]; k.CreateMutexW.restype = T.HANDLE
+    nome = 'Local\\SCN_finestra_' + hashlib.md5(os.path.normcase(HERE).encode('utf-8', 'replace')).hexdigest()[:16]; k.CloseHandle.argtypes = [T.HANDLE]
+    def mio():                                                         # True = nessun altro SCN aperto (il segno si tiene finche' questo processo vive)
+        h = k.CreateMutexW(None, False, nome); c_era = ctypes.get_last_error() == 183      # ERROR_ALREADY_EXISTS
+        if h and c_era: k.CloseHandle(h)
+        elif h: _UNICA.append(h)
+        return not c_era
+    if mio(): return False
+    u.IsIconic.argtypes = [T.HWND]; u.ShowWindow.argtypes = [T.HWND, ctypes.c_int]; u.SetForegroundWindow.argtypes = [T.HWND]
+    for _ in range(20):
+        v = _finestre(u, k)
+        if v:
+            if u.IsIconic(v[0]): u.ShowWindow(v[0], 9)                 # SW_RESTORE
+            u.SetForegroundWindow(v[0]); return True
+        time.sleep(.2)
+        if mio(): return False                                         # quello di prima ha finito di chiudersi: si parte
+    h = k.CreateMutexW(None, False, nome)                              # (5.33) si parte lo stesso (il motore aspetta che l'altro finisca), col segno: un altro clic trova questa finestra
+    if h: _UNICA.append(h)
+    return False
+
+
 def main():
     try:                                                   # (5.32) prima di tutto: si sta aggiornando, o l'aggiornamento si e' interrotto a meta'?
         import aggiorna
         if aggiorna.in_corso(): _log('SCN si sta aggiornando (o rimette la versione di prima): si riapre da solo appena finito'); return
     except Exception as e: _log(f'aggiornamento: {e}')
+    try:
+        if _gia_aperta(): _log('SCN e\' gia\' aperto: porto davanti la sua finestra'); return
+    except Exception as e: _log(f'finestra gia\' aperta?: {e}')
     # (5.05) Mac, primo avvio: prima chiede dove vanno le scansioni (il motore legge la scelta quando parte)
     if IS_MAC:
         try: _mac_chiedi_cartella()
         except Exception as e: _log(f'domanda sulla cartella delle scansioni non riuscita ({e}): SCN parte come sempre')
     # (4.16) il motore parte PRIMA di tutto il resto: carica numpy e OpenCV mentre qui si prepara la finestra
     t0 = time.time()
-    proc = _start_engine(hosted=True)
+    proc = _CLOSE['proc'] = _start_engine(hosted=True)
     try: _unblock_dotnet()
     except Exception as e: _log(f'sblocco librerie: {e}')
     try:
@@ -502,17 +585,19 @@ def main():
     if proc.poll() is None:
         try: import aggiorna; aggiorna.chiusa_da_chi_usa()
         except Exception: pass
-    import urllib.request
-    for p_ in range(PORT, PORT + 10):
-        try:
-            urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{p_}/api/quit', data=b'{}', method='POST'), timeout=1.5).read()
-        except Exception:
-            pass
+    # (5.33) solo al motore di questa finestra: le altre 9 porte costavano 1,5 secondi l'una, e a finestra chiusa SCN restava li' a chiudersi
+    t0 = time.time(); ok = False
+    while proc.poll() is None and time.time() - t0 < 6 and not ok:
+        ok = _engine_call('/api/quit', b'{}', 1.5) is not None
+        if not ok: time.sleep(.3)
     try:
-        proc.wait(timeout=150)          # (4.52) un salvataggio del laboratorio in corso finisce prima (max ~2 minuti)
+        proc.wait(timeout=150 if ok else 15)          # (4.52) un salvataggio del laboratorio in corso finisce prima (max ~2 minuti)
     except Exception:
         try: proc.kill()
         except Exception: pass
+    try: os.remove(_porta_f())
+    except OSError: pass
+    _log(f'SCN spento in {time.time() - t0:.1f} s')
 
 
 if __name__ == '__main__':

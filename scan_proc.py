@@ -18,10 +18,7 @@ def main():
         dpi, color, prefix = int(sys.argv[2]), sys.argv[3] == '1', sys.argv[4]
         backend = sys.argv[5] or 'wia'; dev = sys.argv[6] or None
         duplex = sys.argv[7] == '1'; mx = int(sys.argv[8] or 0) or None
-        if backend not in ('wia', 'twain64', 'wsd', 'ipp', 'escl', 'esclusb', 'ica', 'remoto'):     # (5.31) anche eSCL di rete
-            raise scanners.ScannerNeedsUser('no_feeder', 'The document feeder works with the WIA or the 64-bit TWAIN driver: choose one in SCANNER.')
-        sc = scanners.open_scanner(backend, dev, log=lambda m: print(m, flush=True))
-        info = sc.scan_feeder(dpi, prefix, color=color, duplex=duplex, max_pages=mx)
+        info = scanners.fogli(backend, dev, dpi, prefix, color, duplex, mx, nome=os.environ.get('SCN_SCANNER', ''), log=lambda m: print(m, flush=True))
         with open(prefix + '.json', 'w', encoding='utf-8') as f:
             json.dump(info, f)
         return
@@ -33,15 +30,28 @@ def main():
     backend = sys.argv[8] if len(sys.argv) > 8 else 'wia'
     dev = sys.argv[9] if len(sys.argv) > 9 and sys.argv[9] else None
     sc = scanners.open_scanner(backend, dev, log=lambda m: print(m, flush=True))
-    info = sc.scan(dpi, x, y, w, h, out, color=color)
+    scanners.FERMA.controlla()
+    try: info = sc.scan(dpi, x, y, w, h, out, color=color)
+    except Exception:
+        if scanners.FERMA.adesso() and hasattr(sc, 'close'): sc.close()        # (5.33) fermata: si lascia libero lo scanner
+        raise
     with open(out + '.json', 'w', encoding='utf-8') as f:
         json.dump(info, f)
     if hasattr(sc, 'close'): sc.close()
 
 
+def main_o_ferma():
+    """(5.33) con STOP l'errore del driver e' quello che ci si aspetta: si esce col codice 6"""
+    if os.environ.get('SCN_STOP'): scanners.FERMA.guarda(os.environ['SCN_STOP'])
+    try: main()
+    except Exception:
+        if not scanners.FERMA.adesso(): raise
+        sys.stderr.write('SCN-FERMATA\n'); sys.exit(6)
+
+
 if __name__ == '__main__':
     try:
-        main()
+        main_o_ferma()
     except scanners.ScannerBusy as e:
         why, c, seen = [], e, 0                     # (4.63) il motivo vero (es. l'errore WSD dello scanner), nel registro
         while c is not None and seen < 5:

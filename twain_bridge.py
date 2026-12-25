@@ -197,27 +197,68 @@ def _popup_guard(only_comm=False):
             sweep()                                                              # rete di sicurezza
     threading.Thread(target=loop, daemon=True).start()
 
-def _models(name):
-    """i numeri di modello in un nome: 'EPSON Perfection V800/V850' -> {'800', '850'}"""
+# (5.33) le marche, dal nome o dalla linea di prodotto: 'Samsung Scanner Class Driver' non ha il modello nel nome, ma non e' mai un Epson
+BRANDS = {'epson': 'epson|perfection|expression|workforce', 'canon': 'canon|canoscan|lide|pixma|sensys', 'hp': r'\bhp\b|hewlett|scanjet|officejet|laserjet|deskjet',
+          'plustek': 'plustek|opticfilm|opticbook', 'fujitsu': 'fujitsu|scansnap', 'nikon': 'nikon|coolscan', 'konica': 'konica|minolta',
+          'microtek': 'microtek|scanmaker', **{b: b for b in ('samsung', 'brother', 'ricoh', 'xerox', 'kodak', 'lexmark', 'kyocera', 'sharp', 'mustek',
+                                                             'avision', 'panasonic', 'reflecta', 'visioneer', 'pantum', 'toshiba')}}
+
+
+def brands(name):
     import re
-    return {m for m in re.findall(r'(?<![\d.])\d{2,}(?![\d.])', name or '')}
+    return {b for b, rx in BRANDS.items() if re.search(rx, (name or '').lower())}
+
+
+def _models(name):
+    """i modelli in un nome, come (lettere, numero): 'EPSON Perfection V800/V850' -> {('V', '800'), ('V', '850')}"""
+    import re
+    n = re.sub(r'(?i)\b(32|64)[- ]?bits?\b|\b(usb|lpt|com|twain|wia)[-_ ]?\d+\b', ' ', name or '')
+    return {(p.upper(), d) for p, d in re.findall(r'(?<![A-Za-z0-9.])((?:[A-Za-z]{1,2} )?|[A-Za-z]*-?)(\d{2,})(?!\.?\d)', n)
+            for p in [re.sub('[^A-Za-z]', '', p)]}
+
+
+def same_model(a, b):
+    """(5.33) stesso numero e lettere che non si contraddicono: V600 = 'Perfection V600 Photo', ma non XP-600"""
+    return any(d == e and (not p or not q or p.endswith(q) or q.endswith(p)) for p, d in _models(a) for q, e in _models(b))
+
+
+def is_other(want, n):
+    """(5.33) il driver n e' di sicuro di un altro scanner? (marca diversa, o modello diverso)"""
+    bw, bn = brands(want), brands(n)
+    return bool(bw and bn and not bw & bn) or bool(_models(want) and _models(n) and not same_model(want, n))
+
+
+def is_same(want, n):
+    """(5.33) il driver n e' di sicuro di questo scanner? Stesso modello, o stessa marca quando uno dei due nomi non dice il modello"""
+    return not is_other(want, n) and (same_model(want, n) or bool(brands(want) & brands(n)))
 
 
 def rank_sources(names, want=None, last=None):
     """(5.31) quali driver TWAIN provare, in ordine, per lo scanner scelto in SCN (want = il suo nome in Windows).
     Prima si prendeva il primo con 'epson' nel nome: con una stampante Epson collegata insieme allo scanner si apriva
     quello della stampante. Adesso: quelli con lo stesso modello; se nessuno ha il modello nel nome, quello che ha gia'
-    funzionato (last) e quelli generici. MAI il driver di un altro modello."""
+    funzionato (last) e quelli generici. MAI il driver di un altro modello, ne' (5.33) di un'altra marca: lista vuota = nessuno."""
     real = [n for n in names if 'wia' not in n.lower() and 'freeimage' not in n.lower() and 'software scanner' not in n.lower()]
     def order(n):
         l = n.lower()
         return (0 if want and l == want.lower() else 1, 0 if 'perfection' in l else 1, 0 if 'epson' in l else 1)
-    mod = _models(want)
-    if not mod: return sorted(real, key=order) or list(names)
-    same = [n for n in real if _models(n) & mod]
+    if not want: return sorted(real, key=order) or list(names)
+    real = [n for n in real if not is_other(want, n)]
+    same = [n for n in real if same_model(want, n)]
     if same: return sorted(same, key=order)
     out = [last] if last and last in real else []
-    return out + sorted((n for n in real if not _models(n) and n not in out), key=order)
+    return out + sorted((n for n in real if n not in out), key=order)
+
+
+def film_light(src, T):
+    """(5.33) il driver ha la luce della pellicola? True / False = lo dichiara lui, None = non si capisce"""
+    try: v = src.get_capability(T.ICAP_LIGHTPATH)
+    except Exception as e: return False if type(e).__name__ in ('CapUnsupported', 'BadCapability') else None
+    def lista(x):
+        if isinstance(x, list): return x
+        return next((l for l in map(lista, x) if l), None) if isinstance(x, tuple) else None
+    v = lista(v)
+    return T.TWLP_TRANSMISSIVE in v if v else None
 
 
 def open_best(sm, want=None):
@@ -623,6 +664,11 @@ def main():
                 if mx and want > float(mx):
                     log.append(f'risoluzione chiesta {want:g} oltre il massimo {mx} per questa zona: uso {mx}')
                     t = float(mx)
+                if not film:
+                    # (5.33) stampe: mai oltre l'ottica dichiarata, sopra ci sono solo pixel inventati
+                    try: nat = float(cur(src, T.ICAP_XNATIVERESOLUTION) or 0)
+                    except Exception: nat = 0
+                    if nat >= 150 and t > nat: log.append(f'risoluzione {t:g} oltre l\'ottica {nat:g}: uso {nat:g}'); t = nat
                 return t, mx
 
             def try_res(t):
@@ -652,7 +698,7 @@ def main():
                 setcap(src, T.ICAP_LIGHTPATH, T.TWTY_UINT16, T.TWLP_REFLECTIVE, log)
             if film:
                 if not setcap(src, T.ICAP_LIGHTPATH, T.TWTY_UINT16, T.TWLP_TRANSMISSIVE, log):
-                    print(json.dumps({'ok': False, 'error': 'the source does not accept the film light', 'log': log, 'source': name})); return   # (5.01) core.py cerca 'film light' (e il vecchio 'pellicola')
+                    print(json.dumps({'ok': False, 'error': 'the source does not accept the film light', 'film_light': film_light(src, T), 'log': log, 'source': name})); return   # (5.01) core.py cerca 'film light' (e il vecchio 'pellicola')
             want_deep = not (len(sys.argv) > 8 and sys.argv[8] == '0')
             deep, gamma = False, None
             if want_deep:

@@ -21,6 +21,8 @@ Thank you to the people whose work SCN stands on:
   - OpenCV Zoo: YuNet (Shiqi Yu), SFace and PP-ResNet50 (PaddlePaddle) models.
   - Optional readers, downloaded on request: llama.cpp (ggml), Qwen3.5, ITA-OCR, olmOCR 2, LightOnOCR (Historic
     German Handwriting) and PaddleOCR-VL.
+  - Film looks (folder "rullini"): RawTherapee Film Simulation Collection by Pat David, Pavlov Dmitry and Michael Ezra
+    (CC BY-SA 4.0), 66 looks chosen and reduced in size by Critical Hit Club.
   - Fonts: Inter, by The Inter Project Authors (SIL Open Font License 1.1); Yellowtail, by Astigmatic
     (Apache License 2.0), used for the READ icon.
   - pytwain (GPL version 2), used only by the separate TWAIN helper program.
@@ -40,7 +42,15 @@ Thanks to sickn33 (https://github.com/sickn33)
   Found and reported, with proposed fixes (pull requests #2, #3 and #4, December 2026), three faults in reading files
   with several pages: originals with the same name overwritten, the dpi of each TIFF page, PDFs with an indirect /Length.
   The fixes in SCN 5.32 follow those proposals, rewritten by Critical Hit Club.
-  Wrote the straightening of documents tilted by more than 6.5 degrees (pull request #5, merged for SCN 5.33).
+  Wrote the straightening of documents tilted by more than 6.5 degrees (pull request #5, merged for SCN 5.33), and six more
+  corrections in the same version (pull requests #6 - #11): the edge of the glass out of the crop of a straightened page, no PDF
+  with a missing page, proportions and dpi of an SCN PDF opened again in SCN, smaller pages of a TIFF kept, every page of a
+  TIFF dropped into Output, and the copy tests on macOS.
+
+Thanks to depahk (https://github.com/depahk)
+  Wrote the fix that keeps the SCN window open when it runs from a virtual environment on Windows (pull request #12, SCN 5.33)
+  and suggested deleting photos from inside SCN (#13), marking a photo as a back (#14), the right-click menu (#15) and working on
+  several photos at once (#16).
 
 Film: roll colour and infrared dust cleaning
   Ideas and thresholds from filmscan by TheTartalex, https://github.com/TheTartalex/gretag_masterflex
@@ -65,7 +75,8 @@ Grazie a chi ha scritto il lavoro su cui SCN poggia: filmscan di TheTartalex (MI
 SANE e MSYS2 per i driver degli scanner su Windows; Python e le sue librerie (NumPy, OpenCV, Pillow, ONNX Runtime,
 RapidOCR / PaddleOCR, rawpy / LibRaw, pywebview, zeroconf e le altre); i modelli di OpenCV Zoo (YuNet, SFace,
 PP-ResNet50); i lettori facoltativi che si scaricano su richiesta (llama.cpp, Qwen3.5, ITA-OCR, olmOCR 2,
-LightOnOCR, PaddleOCR-VL); i font Inter (SIL Open Font License 1.1) e Yellowtail (Apache License 2.0);
+LightOnOCR, PaddleOCR-VL); i colori delle pellicole, dalla RawTherapee Film Simulation Collection di Pat David, Pavlov
+Dmitry e Michael Ezra (CC BY-SA 4.0); i font Inter (SIL Open Font License 1.1) e Yellowtail (Apache License 2.0);
 pytwain (GPL versione 2), usato solo dal programma di appoggio TWAIN, che e' un programma a parte.
 
   Un grazie speciale a TheTartalex: dalla sua proposta (pull request #1, dicembre 2026, GPL versione 3) nasce molto della
@@ -75,7 +86,12 @@ pytwain (GPL versione 2), usato solo dal programma di appoggio TWAIN, che e' un 
 
   Grazie a sickn33 (https://github.com/sickn33), che ha trovato e segnalato con le sue proposte (pull request #2, #3 e #4) tre
   errori nei file a piu' pagine: originali con lo stesso nome sovrascritti, dpi di ogni pagina TIFF, PDF con /Length a parte.
-  E' suo il raddrizzamento dei documenti storti piu' di 6,5 gradi (pull request #5, unita per la 5.33).
+  E' suo il raddrizzamento dei documenti storti piu' di 6,5 gradi (pull request #5, unita per la 5.33), e altre sei correzioni
+  nella stessa versione (#6 - #11): bordo del vetro fuori dal ritaglio, niente PDF con una pagina in meno, misure giuste dei PDF
+  di SCN riaperti, pagine piccole dei TIFF, tutte le pagine di un TIFF trascinato, le prove delle copie su macOS.
+
+  Grazie a depahk (https://github.com/depahk): sua la correzione che tiene aperta la finestra di SCN avviato da un ambiente virtuale su
+  Windows (pull request #12, 5.33), e l'idea di cancellare le foto da dentro SCN (#13), con altre per le prossime versioni.
 
   Pellicola: colore del rullino e pulizia della polvere con l'infrarosso
   Idee e soglie da filmscan di TheTartalex (link sopra), licenza MIT. Il codice in SCN e' scritto per SCN.

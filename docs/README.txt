@@ -44,6 +44,8 @@ BASIC USE
   4. Film: choose the source (or AUTO) and put the film holder on the glass. PREVIEW ONLY shows the frames,
      SCAN ALL scans each frame. DUST cleans dust and scratches where the scanner allows it.
   5. Documents: switch the top tab to DOCUMENTS, scan the pages (glass or feeder), then MAKE PDF.
+     Animation: switch the top tab to ANIMATION. PREVIEW shows the glass: place the field, then every
+     SCAN FRAME is one frame. Move things, scan again. EXPORT makes a GIF, a MOV with transparency and more.
   6. Not happy with a cut? Press CUT LAB on the photo's card and adjust it by hand. The LEVEL tool
      straightens a photo: draw a line along something that should be horizontal or vertical.
   7. To name a photo, click the name on its card and type. The copy with the new name is in cut\named.
@@ -67,8 +69,9 @@ WHERE THE PHOTOS ARE (folder SCANS)
     uncut      each scan exactly as it came from the scanner: no colour correction, no dust removal,
                not cut out (SCN cuts it again from here when you use RECUT or CUT LAB)
     documents  the pages of your documents
+    animations one folder for each animation: its frames and its settings
     inbox      where other scanner programs save their scans for SCN
-    export     appears only when you export copies (TIFF / JPEG) or PDFs
+    export     appears only when you export copies (TIFF / JPEG), PDFs or animations
     log.csv    the list of every scan; catalog.csv (and catalog_backs.csv): what is written on the
                photos and their backs, for Excel or other programs
     .scn       a hidden folder with what SCN needs to work: thumbnails, the faces and names of PEOPLE,

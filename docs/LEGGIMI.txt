@@ -11,7 +11,88 @@ PRIMA VOLTA (pacchetto autonomo per Windows 10/11 a 64 bit)
   Problemi? In SCN: LOG > "report a problem" e manda lo zip che crea. Se SCN non si apre: DIAGNOSI.bat.
   Mac e Linux, e come fare il beta test: BETA.txt.
 
-NOVITA' 5.33 · IN PREPARAZIONE
+NOVITA' 5.33 · ANIMATION, PRESET DI RITOCCO, RULLINI E LUT, ETICHETTE E DATI NEL LOG, RISOLUZIONE VERA
+  - ANIMATION (animazione.py, animout.py, animatte.py): una scheda nuova tra PHOTOS · FILM e DOCUMENTS. Ogni scansione e' un
+    fotogramma. PREVIEW mostra il vetro e ci si mette sopra il CAMPO, il rettangolo che diventa il fotogramma: da li' SCAN FRAME
+    scansiona solo quello, e i fotogrammi sono tutti la stessa zona del vetro. RESOLUTION: larghezza e altezza scritte in pixel, con i
+    formati pronti (16:9, 9:16, 1:1, 4:3, 3:2, 4K); una riga dice a quanti dpi lavora davvero lo scanner; mai ingrandito. CUT-OUT:
+    OBJECTS (tutto quello che sta sul vetro, sfondo trasparente) oppure una forma per ogni stampa (straight, white border, deckled,
+    rounded, oval, polygon, follow edge); EDIT CUT-OUT corregge un fotogramma a mano col pennello. Un PRESET solo per tutta
+    l'animazione (gli stessi delle foto, rullini e LUT compresi): i fotogrammi salvati non cambiano. FRAME RATE da 1 a 30. Sul palco:
+    riordina trascinando, tieni un fotogramma piu' a lungo, onion skin, ALIGN porta il foglio di ogni fotogramma sul primo.
+    EXPORT: GIF, MOV con la trasparenza (pronto per una timeline video), sequenza PNG, APNG, WebP; ProRes 4444 e MP4 se nel computer
+    c'e' ffmpeg. I fotogrammi arrivano anche dalla cartella inbox, da file trascinati (un GIF porta tutti i suoi) e dalle foto gia'
+    in archivio. Provato con scansioni simulate e con ffmpeg, non ancora su tanti scanner ne' in tutti i programmi di montaggio.
+  - LA RISOLUZIONE CHE VEDI E' QUELLA CHE HAI: il cursore mostra solo i passi veri dello scanner in uso, fino alla sua risoluzione
+    ottica (quelli che il driver interpola soltanto non ci sono piu'). Se lo scanner da' meno di quanto chiesto il file dice il numero
+    vero: prima SCN ingrandiva la scansione fino al numero chiesto. Provato con prova_dpi.py.
+  - LO SCANNER CHE RISPONDE DAVVERO: se quello scelto e' staccato e ne risponde un altro (per esempio una multifunzione), SCN lo dice,
+    usa i limiti di quello e torna al tuo appena lo ricolleghi. AUTO non apre piu' il driver della pellicola di uno scanner che non
+    c'e' (anteprime bloccate per 35-45 secondi). Provato con prova_autofilm.py.
+  - FORME DI TAGLIO: nel laboratorio un solo menu con tutte le forme, due nuove (OVAL, ROUNDED), icone ridisegnate. Una forma scelta
+    a mano non puo' piu' tagliare dentro la foto: se non e' adatta a quella stampa resta il taglio automatico e SCN dice perche'.
+    INSTANT nel laboratorio usa le misure vere di Polaroid e Instax. RECUT con una forma scelta nella sua finestra la usa anche sulle
+    foto regolate nel laboratorio. Provato con prova_tipi.py, prova_forme.py, prova_recut_tipo.py.
+  - PELLICOLA CON UNO SCANNER CHE SCN NON PUO' ACCENDERE (tutti i Mac, alcuni driver; segnalazione di un utente): un pannello da' i tre
+    passi per scansionarla col programma dello scanner e salvarla nella cartella inbox. Prima si apriva una cartella e basta.
+  - TIFF, JPEG E JPEG XL (segnalazione di un utente): scegliendo il formato SCN dice dove vanno le copie e quante ne ha salvate, e il
+    menu FOLDER le apre. Il PNG resta il file di SCN, come prima.
+  - SCN SI CHIUDE SUBITO E SI RIAPRE SUBITO, anche riaperto mentre si sta ancora chiudendo. Provato con prova_chiusura.py.
+  - PRESET DI RITOCCO: regoli una foto nella finestra EDIT (livelli, restauro, polvere, luce, colore, curve,
+    rumore), premi SAVE AS PRESET e gli dai un nome. Poi lo usi in tre modi: su un'altra foto, dal menu in cima a EDIT; mentre
+    scansioni, con la riga PRESET tra i comandi (spenta finche' non si accende, e di nuovo spenta quando SCN si chiude); sulle foto
+    gia' fatte, spuntandole in OUTPUT (Maiusc prende tutte quelle in mezzo) e poi "preset" nella barra che appare. Le foto si fanno una
+    alla volta dietro le quinte, mai mentre lo scanner lavora; se chiudi SCN riprendono al prossimo avvio. "undo the last preset"
+    riporta com'erano quelle dell'ultimo giro. I puntini e gli occhi rossi segnati a mano restano di ogni foto; l'originale non si
+    tocca mai. I retri non lo ricevono. Stanno in .scn/retouch.json (archivi vecchi: _ritocco.json). Provato con prova_ritocco.py.
+  - RULLINI E LUT (lut.py): nella finestra EDIT, sotto PRESET, c'e' FILM LOOK. "choose a film" mostra la foto aperta con i colori di 66
+    pellicole (negativi a colori, diapositive, istantanee, bianco e nero); "amount" dice quanto. "load a LUT" carica i propri: .cube
+    (1D, 3D e insieme), .3dl, immagini HaldCLUT (.png, .tif) e .zip che ne contengono fino a 200. I preset di Lightroom (.xmp,
+    .lrtemplate) non sono LUT: SCN lo dice. Rullini e LUT stanno anche nel menu dei preset: valgono per le nuove scansioni e per
+    tante foto insieme, e un preset salvato si porta dietro il suo. Si applicano dopo livelli e curve, a 16 bit, anche sui fotogrammi.
+    Imitano i colori, non la grana. I LUT fatti per i video LOG su una scansione vengono troppo forti: si abbassa "amount".
+    I rullini sono una scelta della RawTherapee Film Simulation Collection (CC BY-SA 4.0, cartella "rullini"). I LUT caricati stanno
+    in .scn/luts (archivi vecchi: _lut); uno tolto va in "removed", cosi' le foto che lo usano lo ritrovano. Provato con prova_lut.py.
+  - UNA FOTO FINITA NON RESTA MAI SCRITTA A META'. Se il PC si spegneva durante un salvataggio, o due lavori toccavano la stessa foto nello
+    stesso momento, il file poteva restare troncato. Adesso ogni foto si scrive accanto e prende il posto di quella di prima solo quando e'
+    completa (upath.scrivi). Un file di impostazioni rovinato non impedisce piu' l'avvio.
+  - RITOCCO: scorrendo la colonna con la rotella non si spostano piu' i cursori che passano sotto il mouse.
+  - LA X CHIUDE SUBITO. A motore occupato o gia' spento, su Windows la finestra restava bloccata una decina di secondi ("Non risponde").
+  - "THIS IS A BACK" (tasto destro su una foto, issue #14 di depahk): la foto diventa il retro di quella che scegli. Il nome e i dati che ci
+    avevi scritto passano al fronte, dove il fronte non ne ha di suoi. READ AGAIN funziona su piu' foto insieme (#16).
+  - ALIMENTATORE DEI FOGLI: se il driver scelto non sa usarlo, SCN prova da solo un altro driver dello stesso scanner; funziona anche con
+    SANE; se un foglio si inceppa le pagine gia' fatte restano. Provato con driver finti, non ancora con un alimentatore vero.
+  - TASTO DESTRO SU UNA FOTO IN OUTPUT (idea di depahk, issue #15): ritocco, preset o rullino, etichette e dati, nome, rotazione, taglio,
+    lettura, cancella. Se la foto e' tra quelle selezionate vale per tutte (anche la rotazione, issue #16).
+  - UNA FINESTRA SOLA: aprendo SCN due volte si avevano due finestre sullo stesso motore; chiudendone una l'altra non rispondeva piu'.
+    Adesso su Windows la seconda volta torna davanti la finestra gia' aperta, e una finestra rimasta senza motore lo dice in grande.
+  - TASTI DEI COMANDI tutti della stessa misura, anche quello scelto (al 125-150% di Windows si vedevano diversi).
+  - CANCELLARE UNA FOTO (cestino.py, richiesta di depahk, issue #13): il cestino sulla foto, oppure piu' foto selezionate e il tasto Canc.
+    SCN chiede sempre conferma e dice quali file spariscono dalla cartella. Con la foto vanno il suo retro, la grezza, l'originale, il
+    TIFF a 16 bit, i tagli di prima, nome, etichette e facce; un retro ancora da verificare resta. UNDO rimette tutto identico. I file
+    aspettano in .scn/deleted (archivi vecchi: _cancellate) finche' non si preme "delete for good" nella finestra FOLDER. Se una foto e'
+    aperta in un altro programma non si tocca. Provato con prova_cestino.py.
+  - DATI ED ETICHETTE NEL LOG (richiesta di un utente): nell'elenco del LOG si sceglie una foto o tante (Ctrl, Maiusc, o il quadratino
+    del giorno per tutto il giorno) e a destra si scrivono etichette, titolo, descrizione, persone, data, luogo, autore, diritti, fondo,
+    numero d'inventario... Si scrive solo quello che si cambia; dove le foto hanno valori diversi il campo lo dice e resta com'e'.
+    Le etichette si mettono e si tolgono a tante foto senza toccare le altre che hanno; un clic su un'etichetta nell'elenco mostra solo
+    quelle foto. UNDO annulla l'ultimo salvataggio. Da OUTPUT: tasto destro su una foto, "labels and data". Doppio clic: apre la foto.
+    Sono 26 campi dello standard IPTC Core ed Extension, scritti dentro il file (XMP in PNG, JPEG e TIFF) senza toccare l'immagine; le
+    etichette sono le sue parole chiave. Seguono la foto in cut\named, in export e nelle copie di FOLDER. La data puo' essere
+    incompleta (1958, 1958-07). Stanno in .scn/iptc.json (negli archivi vecchi _iptc.json).
+  - CURVE piu' facili da trovare: nella finestra EDIT stanno subito sotto LEVELS e gia' aperte (prima in fondo e chiuse).
+  - METADATI DI UN ALTRO PROGRAMMA (corretto): se in una foto di cut li aveva scritti un altro programma, SCN al giro dopo ci
+    riscriveva sopra i suoi. Adesso li tiene tutti e aggiunge solo quello che manca.
+  - Il nome scritto sulla scheda e' anche il titolo dentro il file. Provato con strumenti/prova_info.py.
+  - STOP FERMA DAVVERO LA PASSATA (segnalazione da un Mac): premuto due volte aspettava comunque la fine della passata, anche se lo
+    scanner non rispondeva piu'. Adesso, con gli scanner di rete, quelli del Mac e SANE su Mac e Linux, SCN dice al driver di annullare;
+    se dopo 12 secondi e' ancora li' chiude la passata. Dall'alimentatore restano le pagine gia' fatte. WIA e TWAIN su Windows finiscono
+    la passata come prima: interrotti a meta' bloccano lo scanner finche' non lo si spegne. Provato con prova_stop.py (scanner finti).
+  - LA FINESTRA CHE SI CHIUDEVA DA SOLA (di depahk, pull request #12): solo su Windows e solo avviando SCN dai sorgenti in un venv.
+  - SEI CORREZIONI DI sickn33 (pull request #6 - #11), provate con prova_pagine.py: il ritaglio di una pagina raddrizzata non arriva
+    piu' al bordo del vetro; se una pagina non si legge, il PDF di DOCUMENTS si ferma, dice quale e tiene la lista (prima usciva con una
+    pagina in meno e diceva "fatto"); un PDF di SCN riaperto in SCN tiene proporzioni e dpi (prima si allungava fino all'A4); in un TIFF
+    con pagine grandi e piccole le piccole restano; un TIFF, GIF o WebP di piu' pagine trascinato in OUTPUT entra tutto, in ordine.
   - DOCUMENTI, PAGINE MOLTO STORTE (di sickn33, pull request #5 su GitHub, con le nostre aggiunte): si raddrizzano fino a
     35 gradi (prima 6,5), senza perdere gli angoli e tenendo la misura della pagina quando ci sta. Il bordo scuro del vetro, che in
     certi scanner si vede, non blocca piu' il raddrizzamento e non resta di traverso. Vale solo per i documenti, non per le foto.

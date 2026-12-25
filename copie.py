@@ -27,6 +27,8 @@ FORMATI = {'png': '.png', 'tiff': '.tif', 'jpeg': '.jpg', 'jxl': '.jxl'}
 STATO = {'fase': '', 'fatti': 0, 'totale': 0, 'ultimo': '', 'errore': ''}
 OCCUPATO = lambda: False
 AVVISA = lambda: None
+SCRITTE = lambda quante, dove: None      # (5.33) un giro ha scritto delle copie ({formato: quante}) nella cartella 'dove': lo dice la riga di stato
+_FATTE = []                                 # i formati delle copie scritte nella cartella di adesso, una voce per file
 _L = threading.RLock(); _GIRO = threading.Lock(); _SV = threading.Event(); _MEM = {}
 
 
@@ -475,7 +477,8 @@ def allinea(c, radice, ix, fermo=lambda: False, segna=lambda op, **k: None):
         if not come[3] and come[0] != 'png' and not LY.is_back(n0):                          # il fronte prende data e testo dal suo retro
             b = next((x for x in (os.path.join(k.DIR_PRONTE, n0 + s + '.png') for s in LY.back_suffixes()) if os.path.exists(x)), '')
             bk = f'{os.path.getmtime(b):.0f}' if b else ''
-        key = f'{mt:.0f}|{bk}|{come[0]}|{come[1]}|{come[2]}'; r = ix.get(q); v = _P(radice, meta[q])
+        import iptc; im = iptc.impronta(n0)                      # (5.33) i campi di INFO: cambiati quelli, la copia si rifa'
+        key = f'{mt:.0f}|{bk}|{come[0]}|{come[1]}|{come[2]}' + (f'|i{im}' if im else ''); r = ix.get(q); v = _P(radice, meta[q])
         if r and r['key'] == key and r['file'] == meta[q] and os.path.lexists(v): continue
         t = ''
         try:
@@ -501,7 +504,7 @@ def allinea(c, radice, ix, fermo=lambda: False, segna=lambda op, **k: None):
                 if r and r['file'] == meta[q] and _nostra(v, r, True): os.replace(t, v); break
                 try: _sposta(t, v); break
                 except FileExistsError: nome(q, 2); v = _P(radice, meta[q])
-            ix[q] = x; segna('fatto', q=q, v=x)
+            ix[q] = x; segna('fatto', q=q, v=x); _FATTE.append(come[0])
             if not r and n0 not in nuove: nuove.append(n0)
         except Staccato: raise
         except Exception as x:
@@ -553,7 +556,7 @@ def giro(manuale=False):
     """un allineamento completo (cartella + copia di sicurezza)"""
     c = leggi()
     if not c['attivo'] or not (manuale or c['auto']): return []
-    k = _core(); tutte = []
+    k = _core(); tutte = []; scritte = []
     with _GIRO:
         STATO.update(fase='copio', errore=''); AVVISA()
         try:
@@ -564,13 +567,15 @@ def giro(manuale=False):
                 if not manuale and not _c_e(r, ix):            # vuota: quasi sempre e' il disco staccato. Riempirla di nuovo lo decide chi usa SCN
                     STATO['errore'] = 'the folder is empty (disk not connected?): nothing was copied. COPY NOW fills it again: ' + r; continue
                 resta = [l for l in _righe(g)]; gg = Giornale(g, os.path.abspath(r))
+                _FATTE.clear()
                 try: n = allinea(c, r, ix, OCCUPATO, gg)
                 except Staccato as x: STATO['errore'] = str(x); n = []
                 finally: gg.chiudi(); _salva_indice(tutto, resta)
-                if r == dest(c): tutte = n
+                if r == dest(c): tutte = n; scritte = _FATTE[:]
             if tutte: k.log_line(f'copie: {len(tutte)} foto nuove in {dest(c)}')
         except Exception as x: STATO['errore'] = str(x)[:200]; k.log_line('copie: ' + traceback.format_exc()[-400:])
         finally: STATO.update(fase='', ultimo=time.strftime('%H:%M')); AVVISA()
+    if scritte: SCRITTE({fm: scritte.count(fm) for fm in scritte}, dest(c))
     return tutte
 
 

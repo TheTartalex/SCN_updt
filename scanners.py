@@ -110,15 +110,17 @@ def wia_raw():
 
 
 def pick_wia(dm, device_id=None, name=None):
-    """Sceglie lo scanner: stesso id -> stesso nome -> un Epson -> qualsiasi scanner -> qualsiasi dispositivo WIA."""
+    """Sceglie lo scanner: stesso id e nome -> stesso nome -> stesso id -> un Epson -> qualsiasi scanner -> qualsiasi dispositivo WIA.
+    (5.33) il nome prima dell'id: Windows rinumera gli id quando si stacca e si riattacca. Chi chiama guarda quale ha avuto davvero."""
     infos = []
     for i in range(1, dm.DeviceInfos.Count + 1):
         di = dm.DeviceInfos.Item(i)
         try: n = str(di.Properties('Name').Value)
         except Exception: n = ''
         infos.append((di, n, str(di.DeviceID)))
-    for test in (lambda di, n, d: device_id and d == device_id,
+    for test in (lambda di, n, d: device_id and d == device_id and name and n.lower() == name.lower(),
                  lambda di, n, d: name and n.lower() == name.lower(),
+                 lambda di, n, d: device_id and d == device_id,
                  lambda di, n, d: 'epson' in n.lower(),
                  lambda di, n, d: _is_scanner(di, n),
                  lambda di, n, d: True):
@@ -189,6 +191,16 @@ def list_twain():
         return [{'backend': 'twain', 'error': f'{type(e).__name__}: {e}'}]
 
 
+def limite(elenco, ottica):
+    """(5.33) SOLO RISOLUZIONI VERE. elenco = quelle che dichiara il driver, ottica = quella vera dello scanner (None: non la dice).
+    -> (elenco senza gli scatti interpolati, ottica da dichiarare o None). Un'ottica piu' bassa di tutto l'elenco e' un errore del driver"""
+    try: o = int(float(ottica or 0))
+    except (TypeError, ValueError): o = 0
+    if o < 150: o = 0
+    sotto = [r for r in elenco if not o or r <= o]
+    return (sotto, o or None) if sotto else (list(elenco), None)
+
+
 # ------------------------------------------------------------------ (3.79) TWAIN A 64 BIT, senza ponte
 # scanengine_lite.py (licenza MIT, nella cartella dell'app) parla col gestore TWAIN 2 (twaindsm.dll) direttamente dal
 # Python a 64 bit di SCN: si vedono i driver TWAIN a 64 bit, che il ponte a 32 bit di sempre non puo' caricare. Molti
@@ -209,6 +221,47 @@ def list_twain64():
             return [{'backend': 'twain64', 'id': d.id, 'name': d.label} for d in devs]
     except Exception as e:
         return [{'backend': 'twain64', 'error': str(e)}]
+
+
+class ScanStopped(RuntimeError):
+    """(5.33) la passata interrotta con STOP"""
+
+
+class _Ferma:
+    """(5.33) STOP premuto due volte: chi sta scansionando lo dice al driver, col comando di annullamento del driver stesso (DELETE in
+    eSCL, cancelScan sul Mac, Ctrl-C a scanimage). Solo dove e' sicuro: vedi core.si_ferma(). WIA e TWAIN finiscono la passata"""
+    def __init__(self):
+        import threading
+        self._e = threading.Event(); self._l = threading.Lock(); self._cb = []
+    def adesso(self): return self._e.is_set()
+    def controlla(self):
+        if self._e.is_set(): raise ScanStopped('stopped')
+    def quando(self, f):
+        with self._l: self._cb.append(f); gia = self._e.is_set()
+        if gia: self._prova(f)
+        def via():
+            with self._l:
+                if f in self._cb: self._cb.remove(f)
+        return via
+    @staticmethod
+    def _prova(f):
+        try: f()
+        except Exception: pass
+    def chiedi(self):
+        with self._l:
+            if self._e.is_set(): return
+            self._e.set(); cb = list(self._cb)
+        for f in cb: self._prova(f)
+    def guarda(self, path):
+        """un filo che aspetta il file di STOP scritto da core"""
+        import threading
+        def giro():
+            while not os.path.exists(path): time.sleep(.15)
+            self.chiedi()
+        threading.Thread(target=giro, daemon=True, name='ferma').start()
+
+
+FERMA = _Ferma()
 
 
 def _se_raise(se, e):
@@ -249,8 +302,21 @@ class Twain64Scanner:
         self.src = next((x for x in caps.sources if x.kind.value == 'flatbed'), caps.sources[0])
         self.bed = (self.src.max_width_mm / 25.4, self.src.max_height_mm / 25.4)
 
+    def _limiti(self):
+        # il motore, se lo scanner non dichiara l'ottica, mette il massimo dell'elenco: uguali = non si sa chi dei due e'
+        tutte = [int(r) for r in getattr(self.src, 'resolution_list', tuple)()]; ott = int(getattr(self.src, 'optical_dpi', 0) or 0)
+        rr, o = limite(tutte, ott)
+        if o and hasattr(self.src.resolutions, 'maximum') and tutte[0] < o < tutte[-1] and o not in rr: rr.append(o)     # intervallo continuo
+        return rr, (o if tutte and o and o < max(tutte) else None)
+
     def resolutions(self):
-        return [int(r) for r in self.src.resolution_list()]
+        return self._limiti()[0]
+
+    def _snap(self, dpi):
+        rs = self.resolutions()
+        if not rs: return int(dpi)
+        if hasattr(getattr(self.src, 'resolutions', None), 'maximum'): return int(min(max(dpi, rs[0]), rs[-1]))
+        return min([r for r in rs if r >= dpi] or [rs[-1]])              # mai meno dettaglio di quanto chiesto
 
     def feeder_info(self):
         kinds = [x.kind.value for x in self.sc.capabilities.sources]
@@ -265,38 +331,41 @@ class Twain64Scanner:
         if os.path.exists(path): os.remove(path)
         cv2.imencode(os.path.splitext(path)[1] or '.png', a)[1].tofile(path)
 
+    def _token(self):
+        t = self.se.CancelToken(); FERMA.quando(t.cancel); return t                # (5.33) STOP arriva fino al driver
+
     def scan(self, dpi, x_in, y_in, w_in, h_in, path, color=True):
         se = self.se
         bw, bh = self.bed
         if w_in <= 0 or h_in <= 0: x_in, y_in, w_in, h_in = 0.0, 0.0, bw, bh
         x_in = max(0.0, min(x_in, bw - 0.1)); y_in = max(0.0, min(y_in, bh - 0.1))
         w_in = min(w_in, bw - x_in); h_in = min(h_in, bh - y_in)
-        st = se.ScanSettings(source=self.src.id, resolution=int(dpi), color_mode=se.ColorMode.COLOR if color else se.ColorMode.GRAY,
+        st = se.ScanSettings(source=self.src.id, resolution=self._snap(dpi), color_mode=se.ColorMode.COLOR if color else se.ColorMode.GRAY,
                              area=se.Area(x_in * 25.4, y_in * 25.4, w_in * 25.4, h_in * 25.4), max_pages=1)
         try:
-            page = next(iter(self.sc.iter_pages(st)), None)
+            page = next(iter(self.sc.iter_pages(st, cancel=self._token())), None)
         except se.ScanEngineError as e:
             _se_raise(se, e)
         if page is None: raise RuntimeError(f'{self.what}: the scanner returned no image')
         self._save(page, path)
         return {'dpi': int(page.format.xres), 'bed': [bw, bh], 'name': self.name, 'id': self.id, 'backend': self.backend,
-                'area': [x_in, y_in, w_in, h_in], 'resolutions': self.resolutions()[:60], 'res_max': max(self.resolutions() or [int(dpi)])}
+                'area': [x_in, y_in, w_in, h_in], 'resolutions': self.resolutions()[:60], 'res_max': max(self.resolutions() or [int(dpi)]), 'ottica': self._limiti()[1]}
 
     def scan_feeder(self, dpi, out_prefix, color=True, duplex=False, max_pages=None):
         se = self.se
         fi = self.feeder_info()
         if not fi['feeder']:
             raise ScannerNeedsUser('no_feeder', 'This scanner has no document feeder (ADF): place the pages on the glass instead.')
-        st = se.ScanSettings(source='adf_duplex' if (duplex and fi['duplex']) else 'adf', resolution=int(dpi),
+        st = se.ScanSettings(source='adf_duplex' if (duplex and fi['duplex']) else 'adf', resolution=self._snap(dpi),
                              color_mode=se.ColorMode.COLOR if color else se.ColorMode.GRAY, max_pages=max_pages or None)
         pages = []; real = int(dpi)
         try:
-            for page in self.sc.iter_pages(st):
+            for page in self.sc.iter_pages(st, cancel=self._token()):
                 f = f'{out_prefix}_{len(pages) + 1:03d}.png'
-                self._save(page, f); pages.append(f); real = int(page.format.xres)
+                self._save(page, f); pages.append(f); real = self.dpi_fogli = int(page.format.xres)
                 self.log(f'alimentatore: pagina {len(pages)}')
         except se.ScanEngineError as e:
-            if not (isinstance(e, se.MediaError) and e.reason == 'no_paper' and pages): _se_raise(se, e)
+            if not (isinstance(e, se.MediaError) and e.reason == 'no_paper' and pages) and not (pages and FERMA.adesso()): _se_raise(se, e)      # (5.33) STOP: le pagine gia' fatte restano
         return {'pages': pages, 'dpi': real, 'duplex': bool(duplex and fi['duplex']), 'name': self.name, 'id': self.id, 'backend': self.backend}
 
     def close(self):
@@ -513,7 +582,9 @@ class WiaScanner:
 
     def resolutions(self):
         if getattr(self, '_res', None) is not None: return self._res
-        self._res = self._resolutions()
+        tutte = self._resolutions(); self._res, o = limite(tutte, self.optical()); self._ott = o if tutte else self.optical()
+        if getattr(self, '_continuo', False) and o and tutte[0] < o < tutte[-1] and o not in self._res: self._res.append(o)
+        if len(self._res) < len(tutte): self.log(f'WIA: il driver elenca fino a {tutte[-1]} dpi, lo scanner ne vede {o}: gli scatti interpolati non si usano')
         return self._res
 
     def _resolutions(self):
@@ -524,7 +595,7 @@ class WiaScanner:
         except Exception:
             pass
         try:
-            lo, hi, st = int(p.SubTypeMin), int(p.SubTypeMax), max(1, int(p.SubTypeStep))
+            lo, hi, st = int(p.SubTypeMin), int(p.SubTypeMax), max(1, int(p.SubTypeStep)); self._continuo = True
             return list(range(lo, hi + 1, st)) if (hi - lo) // st < 5000 else [lo, hi]
         except Exception:
             return []
@@ -532,7 +603,7 @@ class WiaScanner:
     def _snap_dpi(self, dpi):
         rs = self.resolutions()
         if not rs: return int(dpi)
-        if len(rs) == 2 and rs[1] - rs[0] > 50 and dpi not in rs:     # intervallo continuo
+        if getattr(self, '_continuo', False) and len(rs) == 2 and rs[1] - rs[0] > 50 and dpi not in rs:     # intervallo continuo
             return int(min(max(dpi, rs[0]), rs[1]))
         bigger = [r for r in rs if r >= dpi]
         return bigger[0] if bigger else rs[-1]                           # mai meno dettaglio di quanto chiesto
@@ -550,10 +621,12 @@ class WiaScanner:
 
     def scan(self, dpi, x_in, y_in, w_in, h_in, path, color=True):
         bw, bh = self.bed
-        if w_in <= 0 or h_in <= 0: x_in, y_in, w_in, h_in = 0.0, 0.0, bw, bh      # tutto il vetro
+        intero = w_in <= 0 or h_in <= 0
+        if intero: x_in, y_in, w_in, h_in = 0.0, 0.0, bw, bh      # tutto il vetro
         x_in = max(0.0, min(x_in, bw - 0.1)); y_in = max(0.0, min(y_in, bh - 0.1))
         w_in = min(w_in, bw - x_in); h_in = min(h_in, bh - y_in)
         real = self._snap_dpi(dpi)
+        dpi = min(dpi, self._ott or max(self.resolutions() or [dpi]))       # (5.33) oltre l'ottica (o, se non la dice, oltre l'elenco) solo pixel inventati
         if dpi > real + 1:
             # (3.48) il massimo che il driver dichiara puo' valere solo per il vetro intero (V600 in WIA: 1200):
             # su una foto piccola si chiede quanto vuoi e si legge cosa ha accettato davvero
@@ -567,13 +640,17 @@ class WiaScanner:
         if not self._set(6146, 1 if color else 2, required=False):
             self._set(4103, 3 if color else 2, required=False)
         self._set(6147, int(real)); self._set(6148, int(real), required=False)
+        avuta = self._dpi_adesso()
+        if avuta and avuta != int(real):                  # (5.33) il driver ne ha messa un'altra senza dirlo: si richiede una volta, poi vale la sua
+            self._set(6147, int(real)); self._set(6148, int(real), required=False); avuta = self._dpi_adesso()
+            if avuta and avuta != int(real): self.log(f'WIA: chiesti {int(real)} dpi, il driver ne ha messi {avuta}'); real = avuta
         self._set(6149, int(x_in * real)); self._set(6150, int(y_in * real))
         # area gia' limitata al vetro qui sopra; i limiti che il driver espone (SubTypeMax) possono essere
         # quelli di una risoluzione precedente, quindi non li uso: se il driver rifiuta, riduco di poco e riprovo
         W = max(1, int(w_in * real)); H = max(1, int(h_in * real))
         for shrink in (0, 2, 8, 32):
             try:
-                self._set(6151, max(1, W - shrink)); self._set(6152, max(1, H - shrink)); break
+                self._set(6151, max(1, W - shrink)); self._set(6152, max(1, H - shrink)); W, H = max(1, W - shrink), max(1, H - shrink); break
             except Exception:
                 if shrink == 32: raise
         if self.film:
@@ -600,15 +677,28 @@ class WiaScanner:
         if os.path.exists(path): os.remove(path)
         img.SaveFile(path)                            # cv2 riconosce il formato dal contenuto
         return {'dpi': real, 'bed': [bw, bh], 'name': self.name, 'id': self.id, 'backend': 'wia',
-                'area': [x_in, y_in, w_in, h_in], 'resolutions': self.resolutions()[:60],
-                'res_max': max(self.resolutions() or [int(real)]), 'ottica': self.optical()}
+                'area': [x_in, y_in, W / real, H / real], 'resolutions': self.resolutions()[:60],
+                'res_max': max(self.resolutions() or [int(real)]), 'ottica': self._ott, **({'film_item': self._ha_pellicola()} if intero else {})}
+
+    def _ha_pellicola(self):
+        """(5.33) c'e' l'elemento pellicola in questo driver WIA? None = non si e' potuto leggere"""
+        try: return self._film_item() is not None
+        except Exception: return None
 
     def optical(self):
         """(5.32) la risoluzione ottica dichiarata dallo scanner (WIA_DPS_OPTICAL_XRES/YRES), o None. Il massimo dell'elemento
         (6147) in molti driver vale per il vetro intero: 1200 anche su scanner da 4800 o 6400"""
-        try: v = [int(self._prop(self.dev, i).Value) for i in (3090, 3091)]
+        v = []
+        for i in (3090, 3091):
+            try: v.append(int(self._prop(self.dev, i).Value))
+            except Exception: pass
+        return min(v) if v and min(v) >= 150 else None
+
+    def _dpi_adesso(self):
+        """la risoluzione che il driver ha adesso, o None"""
+        try: v = int(self._prop(self.item, 6147).Value)
         except Exception: return None
-        return min(v) if min(v) >= 150 else None
+        return v if v >= 25 else None
 
     # --- (3.78) ALIMENTATORE (ADF), anche fronte/retro: documenti a piu' pagine dai multifunzione
     # WIA 2: l'alimentatore e' un elemento a parte (categoria FEEDER); WIA 1: lo stesso elemento, scelto sulla radice con
@@ -644,6 +734,31 @@ class WiaScanner:
                 pass
         return None
 
+    def _stato_fogli(self):
+        """WIA_DPS_DOCUMENT_HANDLING_STATUS (1 = ci sono fogli nell'alimentatore), o None se il driver non lo dice"""
+        try: return int(self._prop(self.dev, 3087).Value)
+        except Exception: return None
+
+    def _misure(self):
+        """area del foglio in pollici com'e' adesso nel driver: (larghezza, altezza) o None"""
+        try: return tuple(int(self._prop(self.item, p).Value) / int(self._prop(self.item, r).Value) for p, r in ((6151, 6147), (6152, 6148)))
+        except Exception: return None
+
+    def _foglio_intero(self, pollici, dpi):
+        """(5.33) certi driver, cambiando la risoluzione, lasciano l'area coi punti di prima: a 300 dpi usciva solo un angolo del foglio"""
+        if not pollici: return
+        for pid, inc in ((6151, pollici[0]), (6152, pollici[1])):
+            try:
+                if int(self._prop(self.item, pid).Value) < inc * dpi * .98: self._set(pid, int(inc * dpi), required=False)
+            except Exception: pass
+
+    def feeder_dice(self):
+        """quello che il driver dice dell'alimentatore, per il registro"""
+        def v(p):
+            try: return int(self._prop(self.dev, p).Value)
+            except Exception: return None
+        return f'WIA: puo\' {v(3086)} · stato {v(3087)} · scelta {v(3088)} · elemento a parte {"si" if self._feeder_item() is not None else "no"}'
+
     def scan_feeder(self, dpi, out_prefix, color=True, duplex=False, max_pages=None):
         """-> {'pages': [file...], 'dpi', 'duplex'}; file out_prefix_001.png, _002 ... Fronte/retro: in ordine di arrivo
         (fronte 1, retro 1, fronte 2...)."""
@@ -672,20 +787,28 @@ class WiaScanner:
                 if dp is not None and duplex and fi['duplex']: dp.Value = 0x001 | 0x004
             except Exception:
                 pass
-        old = self.item; self.item = item
+        old = self.item; self.item = item; r0 = self._misure()
         try:
-            real = self._snap_dpi(dpi)
+            real = self.dpi_fogli = self._snap_dpi(dpi)
             if not self._set(6146, 1 if color else 2, required=False):
                 self._set(4103, 3 if color else 2, required=False)
             self._set(6147, int(real)); self._set(6148, int(real), required=False)
-            pages = []
+            real = self.dpi_fogli = self._dpi_adesso() or real; self._foglio_intero(r0, real)          # (5.33) quella che il driver ha messo davvero
+            pages = []; fmt = 'bmp'; dubbio = ''
             while not max_pages or len(pages) < max_pages:
                 try:
-                    img = item.Transfer(WIA_FMT['bmp'])
+                    try: img = item.Transfer(WIA_FMT[fmt]) if fmt else item.Transfer()
+                    except Exception as e:                                # (5.33) un driver che non da' BMP: il formato che vuole lui
+                        if pages or not fmt or wia_hresult(e) is not None or not any(k in str(e).lower() for k in ('-2147024809', '-2147467263', '-2145320948', 'format')): raise
+                        fmt = None; img = item.Transfer()
                 except Exception as e:
                     hr = wia_hresult(e)
                     if hr == 0x80210003 and pages: break                  # carta finita: fine normale del lotto
                     if hr is not None: raise_wia(e)
+                    st = self._stato_fogli()
+                    if pages and st is not None and not st & 0x001:       # (5.33) finita anche per i driver che non lo dicono con quel codice. Ma potrebbe essere un foglio inceppato: si dice
+                        dubbio = f'{type(e).__name__}: {e}'[:300]; self.log(f'alimentatore: vuoto dopo {len(pages)} pagine, ma il driver ha dato un errore sconosciuto: {dubbio}'); break
+                    if st is not None and not st & 0x001: raise ScannerNeedsUser('no_paper', 'The document feeder is empty: load the pages and try again.') from e
                     raise
                 f = f'{out_prefix}_{len(pages) + 1:03d}.bmp'
                 if os.path.exists(f): os.remove(f)
@@ -693,7 +816,7 @@ class WiaScanner:
                 self.log(f'alimentatore: pagina {len(pages)}')
         finally:
             self.item = old
-        return {'pages': pages, 'dpi': real, 'duplex': bool(duplex and fi['duplex']), 'name': self.name, 'id': self.id, 'backend': 'wia'}
+        return {'pages': pages, 'dpi': real, 'duplex': bool(duplex and fi['duplex']), 'name': self.name, 'id': self.id, 'backend': 'wia', **({'dubbio': dubbio} if dubbio else {})}
 
 
 # ------------------------------------------------------------------ TWAIN
@@ -736,10 +859,38 @@ class TwainScanner:
             pass
         return DEFAULT_BED
 
+    def _limiti(self):
+        """(5.33) -> (risoluzioni vere, ottica o None, intervallo continuo?) come le dichiara la sorgente TWAIN"""
+        t = self.twain; elenco, cont = [], False
+        try:
+            v = self.src.get_capability(t.ICAP_XRESOLUTION)
+            if isinstance(v, tuple) and len(v) == 2: v = v[1]            # (tipo, valore)
+            if isinstance(v, dict): elenco = [v['MinValue'], v['MaxValue']]; cont = True
+            elif isinstance(v, (tuple, list)): elenco = v[-1] if v and isinstance(v[-1], (tuple, list)) else v      # (attuale, di serie, [valori])
+            elif v: elenco = [v]
+            elenco = sorted({int(round(float(x))) for x in elenco if float(x) > 0})
+        except Exception: elenco, cont = [], False
+        nat = []
+        for c in ('ICAP_XNATIVERESOLUTION', 'ICAP_YNATIVERESOLUTION'):
+            try: nat.append(float(self._cap(getattr(t, c))))
+            except Exception: pass
+        rr, o = limite(elenco, min(nat) if nat else None)
+        if cont and o and o < elenco[-1] and o not in rr: rr.append(o)
+        if not elenco: return [], (int(min(nat)) if nat and min(nat) >= 150 else None), False
+        return rr, o, cont
+
     def scan(self, dpi, x_in, y_in, w_in, h_in, path, color=True):
         t = self.twain
         bw, bh = self.bed
         if w_in <= 0 or h_in <= 0: x_in, y_in, w_in, h_in = 0.0, 0.0, bw, bh
+        try: self.src.set_capability(t.ICAP_UNITS, t.TWTY_UINT16, t.TWUN_INCHES)
+        except Exception: pass
+        try: self.src.set_image_layout((x_in, y_in, x_in + w_in, y_in + h_in))           # il massimo di certi driver dipende dalla zona
+        except Exception: pass
+        rr, ott, cont = self._limiti(); chiesti = dpi
+        if rr: dpi = min(max(dpi, rr[0]), rr[-1]) if cont else min([r for r in rr if r >= dpi] or [rr[-1]])
+        elif ott: dpi = min(dpi, ott)
+        if dpi != chiesti: self.log(f'twain: chiesti {chiesti} dpi, questo scanner ne ha {dpi}')
         for cap, typ, val in ((t.ICAP_UNITS, t.TWTY_UINT16, t.TWUN_INCHES),
                               (t.ICAP_PIXELTYPE, t.TWTY_UINT16, t.TWPT_RGB if color else t.TWPT_GRAY),
                               (t.ICAP_XRESOLUTION, t.TWTY_FIX32, float(dpi)), (t.ICAP_YRESOLUTION, t.TWTY_FIX32, float(dpi))):
@@ -749,6 +900,7 @@ class TwainScanner:
             self.src.set_image_layout((x_in, y_in, x_in + w_in, y_in + h_in))
         except Exception as e:
             self.log(f'twain: zona non accettata ({e})')
+            if type(e).__name__ != 'CheckStatus': x_in, y_in, w_in, h_in = 0.0, 0.0, bw, bh       # esce il vetro intero
         real = dpi
         try: real = float(self._cap(t.ICAP_XRESOLUTION)) or dpi
         except Exception: pass
@@ -783,8 +935,10 @@ class TwainScanner:
         cv2.imencode('.png', im)[1].tofile(path)
         try: os.remove(bmp)
         except OSError: pass
-        return {'dpi': int(round(real)), 'bed': [bw, bh], 'name': self.name, 'id': self.id, 'backend': 'twain',
-                'area': [x_in, y_in, w_in, h_in]}
+        out = {'dpi': int(round(real)), 'bed': [bw, bh], 'name': self.name, 'id': self.id, 'backend': 'twain', 'area': [x_in, y_in, w_in, h_in]}
+        if rr: out.update(resolutions=rr, res_max=rr[-1])
+        if ott: out['ottica'] = ott
+        return out
 
     def close(self):
         for o in (self.src, self.sm):
@@ -846,8 +1000,8 @@ def film_probe(device_id=None, out_txt=None, test_png=None):
     lines = []; res = {'metodo': None, 'ok': False, 'note': ''}
     try:
         dm = win32com.client.Dispatch('WIA.DeviceManager')
-        di, n = pick_wia(dm, device_id)
-        lines.append(f'scanner: {n}')
+        di, n = pick_wia(dm, device_id, os.environ.get('SCN_SCANNER'))
+        lines.append(f'scanner: {n}'); res['name'] = n
         dev = di.Connect()
         lines.append('== proprieta del dispositivo'); lines.extend(_props_dump(dev))
         items = []
@@ -920,9 +1074,69 @@ def film_probe(device_id=None, out_txt=None, test_png=None):
     return res
 
 
+def _modelli(n):
+    """le sigle di modello in un nome: 'EPSON DS-1630 (USB)' -> {'DS1630'}"""
+    import re
+    return {x.replace('-', '').replace(' ', '').upper() for x in re.findall(r'(?<![A-Za-z0-9])[A-Za-z]{0,6}[- ]?\d{2,5}[A-Za-z]{0,3}(?![A-Za-z0-9])', n or '')}
+
+
+def _altri_driver(backend, nome):
+    """(5.33) lo STESSO scanner visto da un altro driver di Windows, per l'alimentatore: [(backend, id)]. Mai un altro modello"""
+    if os.name != 'nt' or backend not in ('wia', 'twain', 'twain64', 'sane'): return
+    for be, elenco in (('wia', list_wia), ('twain64', list_twain64)):
+        if be == backend: continue
+        try: dd = [d for d in elenco() if d.get('id') and 'error' not in d]
+        except Exception: continue
+        m = _modelli(nome); ug = [d for d in dd if m & _modelli(d.get('name'))]
+        if ug: yield be, ug[0]['id']
+
+
+def fogli(backend, device_id, dpi, prefix, color=True, duplex=False, max_pages=None, nome='', log=print):
+    """(5.33) TUTTE LE PAGINE DELL'ALIMENTATORE. Se il driver scelto non sa usarlo si prova con un altro driver dello stesso scanner; se
+    un foglio si inceppa a meta' lotto le pagine gia' fatte restano (info['interrotto'] dice perche' si e' fermato)"""
+    import glob, itertools
+    no = None
+    for be, dev in itertools.chain([(backend, device_id)], _altri_driver(backend, nome or device_id or '')):
+        if be == 'twain': no = no or ScannerNeedsUser('no_feeder', 'The 32-bit TWAIN driver of this scanner cannot use the document feeder: in SCANNER choose the same scanner with the WIA or the 64-bit TWAIN driver.'); continue
+        if be != backend: log(f'alimentatore: provo con il driver {be} dello stesso scanner ({dev})')
+        sc = None
+        try:
+            sc = open_scanner(be, dev, log=log)
+            if hasattr(sc, 'feeder_dice'): log('alimentatore: ' + sc.feeder_dice())
+            info = sc.scan_feeder(dpi, prefix, color=color, duplex=duplex, max_pages=max_pages)
+            return info
+        except ScannerNeedsUser as e:
+            if e.code != 'no_feeder': errore = e
+            else: no = no or e; log(f'alimentatore, {be}: {e}'); continue
+        except Exception as e:
+            if FERMA.adesso() or (be != backend and no is not None and not glob.glob(glob.escape(prefix) + '_[0-9]*')):
+                if FERMA.adesso(): raise
+                log(f'alimentatore, {be}: {e}'); continue
+            errore = e
+        finally:
+            if sc is not None and hasattr(sc, 'close') and (be != backend or FERMA.adesso()):
+                try: sc.close()
+                except Exception: pass
+        ff = sorted(f for f in glob.glob(glob.escape(prefix) + '_[0-9]*') if f.lower().endswith(('.png', '.bmp', '.jpg', '.tif')))
+        if ff and not _si_apre(ff[-1]): ff.pop()
+        if not ff: raise errore
+        log(f'alimentatore: fermo dopo {len(ff)} pagine: {errore}')
+        return {'pages': ff, 'dpi': int(getattr(sc, 'dpi_fogli', 0) or dpi), 'duplex': bool(duplex), 'backend': be, 'interrotto': str(errore)[:300]}
+    raise no or ScannerNeedsUser('no_feeder', 'This scanner has no document feeder (ADF): place the pages on the glass instead.')
+
+
+def _si_apre(f):
+    """un file scritto a meta' non e' una pagina"""
+    try:
+        from PIL import Image
+        with Image.open(f) as im: im.load()
+        return True
+    except Exception: return False
+
+
 def open_scanner(backend='wia', device_id=None, log=print):
     if backend == 'wia-film':
-        return WiaScanner(device_id, log=log, film=True)
+        return WiaScanner(device_id, log=log, film=True, name=os.environ.get('SCN_SCANNER'))
     if backend == 'prova':
         return ProvaScanner(device_id)
     if backend == 'twain':
@@ -949,7 +1163,7 @@ def open_scanner(backend='wia', device_id=None, log=print):
             return escl.EsclScanner(device_id, log=log)
         except ConnectionError as e:
             raise ScannerMissing(str(e))
-    return WiaScanner(device_id, log=log)
+    return WiaScanner(device_id, log=log, name=os.environ.get('SCN_SCANNER'))     # (5.33) il nome scelto in SCN
 
 
 def ensure_twain():

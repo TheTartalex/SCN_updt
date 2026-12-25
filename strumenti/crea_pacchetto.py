@@ -55,13 +55,13 @@ if UNIX:
                  'scn.ico', 'scn.icns', 'scn_icon.svg', 'scn_logo.svg']
 # (4.65) l'archivio di base del verso (le caratteristiche di 232 foto di chi ha fatto SCN) resta fuori. (4.66) Il giudice
 # del verso invece e' quello di questo PC, con le correzioni: solo numeri, nessuna foto (deciso dal team di SCN, the SCN team - 5.0)
-DIRS = ['python', 'py32', 'sane', 'sane_extra', 'temi', 'lingue', 'licenze']  # cartelle intere (senza __pycache__); sane_extra = driver aggiuntivi (3.77)
+DIRS = ['python', 'py32', 'sane', 'sane_extra', 'temi', 'lingue', 'licenze', 'rullini']  # cartelle intere (senza __pycache__); sane_extra = driver aggiuntivi (3.77)
 MODELLI = ['yunet.onnx', 'resnet50_imagenet.onnx', 'verso.npz']
 SKIP_DIRS = {'__pycache__'}
 OBBLIGATORI = ['SCN.bat', 'server.py', 'core.py', 'engine.py', 'window.py', 'ui.html', 'python/python.exe',
                'python/pythonw.exe', 'py32/python.exe', 'modelli/yunet.onnx', 'modelli/verso.npz', 'README.txt', 'LEGGIMI.txt']
 if UNIX:
-    DIRS = ['temi', 'lingue', 'licenze']
+    DIRS = ['temi', 'lingue', 'licenze', 'rullini']
     MODELLI = ['yunet.onnx', 'verso.npz']   # (4.19) la rete del verso (100 MB) la scarica SCN al primo avvio
     OBBLIGATORI = ['SCN.command', 'SCN.sh', 'requirements.txt', 'server.py', 'core.py', 'engine.py', 'upath.py', 'ui.html',
                    'modelli/yunet.onnx', 'modelli/verso.npz', 'README.txt', 'LEGGIMI.txt']
@@ -262,6 +262,9 @@ def main():
     cont = '--continua' in a
     tempo = float(a[a.index('--tempo') + 1]) if '--tempo' in a else 0
     t0 = time.time(); ver = versione()
+    leggimi = os.path.join(HERE, 'README.md')                      # (5.33) i nomi dei file nel README sono quelli veri: vanno cambiati a ogni versione
+    if os.path.isfile(leggimi) and f'SCN_{ver}_win64.zip' not in open(leggimi, encoding='utf-8').read():
+        raise SystemExit(f'README.md parla di un\'altra versione: metti SCN_{ver}_... nella tabella dei download')
     outd = os.path.join(HERE, '_pacchetto'); os.makedirs(outd, exist_ok=True)
     zp = os.path.join(outd, f'SCN_{ver}_mac.zip' if MAC else f'SCN_{ver}_linux.zip' if UNIX else f'SCN_{ver}_win64.zip')
     if MAC:                                      # (5.04) prima l'app firmata (zip di lavoro), poi lo zip finale con l'installer

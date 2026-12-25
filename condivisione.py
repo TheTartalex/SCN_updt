@@ -868,6 +868,8 @@ def _info(d):
         if rr: out['resolutions'] = rr
     if testo(d.get('name'), 80): out['name'] = testo(d['name'], 80)
     if isinstance(d.get('duplex'), bool): out['duplex'] = d['duplex']
+    for k in ('interrotto', 'dubbio'):                          # (5.33) l'alimentatore dell'altro computer si e' fermato: si deve sapere anche qui
+        if testo(d.get(k), 300): out[k] = testo(d[k], 300)
     return out
 
 

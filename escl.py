@@ -107,15 +107,21 @@ def capabilities(base, timeout=10):
         ic = root.find(tag, NS)
         if ic is None: continue
         mw, mh = _t(ic, 'scan:MaxWidth'), _t(ic, 'scan:MaxHeight')
-        res = sorted({int(x.text) for x in ic.iterfind('.//scan:DiscreteResolution/scan:XResolution', NS) if x.text and x.text.isdigit()})
+        num = lambda e, tag: int(_t(e, tag)) if (_t(e, tag) or '').strip().isdigit() else 0
+        dd = [(num(e, 'scan:XResolution'), num(e, 'scan:YResolution')) for e in ic.iterfind('.//scan:DiscreteResolution', NS)]
+        res = sorted({a for a, b in dd if a and b in (0, a)} or {a for a, b in dd if a})       # (5.33) SCN chiede la stessa in x e in y
         if not res:                                       # alcuni danno un intervallo invece dell'elenco
             mn, mx = _t(ic, './/scan:XResolutionRange/scan:Min'), _t(ic, './/scan:XResolutionRange/scan:Max')
             if mn and mx: res = [r for r in (75, 100, 150, 200, 300, 400, 600, 1200, 2400, 4800) if int(mn) <= r <= int(mx)]
+        # (5.33) l'ottica vera: sopra, lo scanner allarga soltanto i pixel, e quegli scatti non si offrono
+        from scanners import limite
+        ott = [v for v in (num(ic, f'.//scan:{a}Optical{b}Resolution') for a in ('Max', '') for b in 'XY') if v]
+        maxd = max(res or [0]); res, ott = limite(res, min(ott) if ott else None)
         modes = [x.text for x in ic.iterfind('.//scan:ColorMode', NS) if x.text]
         fmts = [x.text for x in ic.iterfind('.//pwg:DocumentFormat', NS) if x.text] + \
                [x.text for x in ic.iterfind('.//scan:DocumentFormatExt', NS) if x.text]
         caps['sources'][name] = {'w_in': int(mw) / 300 if mw else 8.5, 'h_in': int(mh) / 300 if mh else 11.7,
-                                 'resolutions': res or [300], 'modes': modes, 'formats': list(dict.fromkeys(fmts))}
+                                 'resolutions': res or [300], 'ottica': ott if ott and res and ott <= maxd else None, 'modes': modes, 'formats': list(dict.fromkeys(fmts))}
     if 'Feeder' in caps['sources']:                       # (5.31) fronte/retro dall'alimentatore
         caps['sources']['Feeder']['duplex'] = root.find('scan:Adf/scan:AdfDuplexInputCaps', NS) is not None
     if not caps['sources']:
@@ -228,6 +234,8 @@ class EsclScanner:
             raise
         if not loc: raise RuntimeError('eSCL: the scanner did not return a job')
         if not loc.startswith('http'): loc = urllib.parse.urljoin(self.base + '/', loc)
+        from scanners import FERMA                            # (5.33) STOP: si annulla il lavoro sullo scanner, come vuole eSCL
+        FERMA.quando(lambda: _req(loc, 'DELETE', timeout=10).close())
         return loc
 
     def _fetch(self, loc, timeout=600, budget=120, more=False):
@@ -235,8 +243,10 @@ class EsclScanner:
         quanto e' grande la scansione (budget, in secondi) e finche' lo scanner dice 'Processing' si continua ad aspettare
         (al massimo 30 minuti): prima ci si arrendeva dopo 2 minuti anche con una scansione lunga ad alta risoluzione.
         more=True (alimentatore): 404 = non ci sono altre pagine -> None."""
+        from scanners import FERMA
         t0 = time.time()
         while True:
+            FERMA.controlla()
             try:
                 with _req(loc.rstrip('/') + '/NextDocument', timeout=timeout) as r:
                     return r.read(), (r.headers.get('Content-Type') or '')
@@ -291,7 +301,7 @@ class EsclScanner:
         rs = sc['resolutions']; up = [r for r in rs if r >= dpi]; real = min(up) if up else max(rs)
         fmts = sc['formats']
         fmt = 'image/png' if 'image/png' in fmts else 'image/jpeg' if ('image/jpeg' in fmts or not fmts) else fmts[0]
-        dup = bool(duplex and fi['duplex'])
+        dup = bool(duplex and fi['duplex']); self.dpi_fogli = real
         self._paper()
         try:
             loc = self._job(self._settings(real, 0, 0, sc['w_in'], sc['h_in'], color, fmt, src='Feeder', duplex=dup))
@@ -307,6 +317,9 @@ class EsclScanner:
                 f = f'{out_prefix}_{len(pages) + 1:03d}.png'
                 cv2.imencode('.png', img)[1].tofile(f); pages.append(f)
                 self.log(f'alimentatore: pagina {len(pages)}')
+        except Exception:
+            from scanners import FERMA
+            if not (pages and FERMA.adesso()): raise          # (5.33) STOP: le pagine gia' fatte restano
         finally:
             try: _req(loc, 'DELETE', timeout=10).close()
             except Exception: pass
@@ -346,4 +359,5 @@ class EsclScanner:
         if not color and img.ndim == 3: img = cv2.cvtColor(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
         cv2.imencode('.png', img)[1].tofile(path)                       # 16 bit restano 16 bit nel PNG
         return {'dpi': real, 'bed': [bw, bh], 'name': self.name, 'id': self.id, 'backend': 'escl', 'bits': 16 if img.dtype == np.uint16 else 8,
-                'area': [x_in, y_in, w_in, h_in], 'resolutions': self.resolutions()}
+                'area': [x_in, y_in, w_in, h_in], 'resolutions': self.resolutions(),
+                'res_max': max(self.resolutions()), 'ottica': self.caps['sources'][self.src].get('ottica')}

@@ -1,0 +1,14 @@
+FILM LOOKS OF SCN (folder "rullini")
+
+These HaldCLUT images are a selection of the RawTherapee Film Simulation Collection, version 2015-09-20.
+Authors:  Pat David, Pavlov Dmitry, Michael Ezra
+Source:   https://rawpedia.rawtherapee.com/Film_Simulation
+Licence:  Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+          https://creativecommons.org/licenses/by-sa/4.0/   full text in licenze/CC-BY-SA-4.0.txt
+
+Changes made by Critical Hit Club: 66 looks chosen out of 294, in their normal (not pushed or pulled) version; reduced from
+144 (Ektar 100: 256) to 36 steps per side, HaldCLUT level 6; some files renamed. The changed files keep the same licence.
+They were made with strumenti/fai_rullini.py. The authors do not endorse SCN.
+
+The names of the films only say which film each look tries to resemble. They are trademarks of their owners, who have no
+link with SCN or with the authors of the collection and do not endorse them.

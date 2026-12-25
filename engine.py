@@ -1,5 +1,5 @@
 """SCN - motore: ricerca delle stampe, raddrizzatura e scontorno (lo scanner si comanda da scanners.py)."""
-import os, time, json, math
+import os, re, time, json, math
 import numpy as np
 import cv2
 
@@ -1855,9 +1855,11 @@ def _clean_sides(out, al, dpi, info):
 #   istantanea     polaroid, instax e simili: cornice chiara piatta, rettangolo sui quattro lati veri
 #   rettangolo     (solo a richiesta) rettangolo pieno e dritto dentro la carta: niente trasparenza, niente lati inclinati
 #   fondo          scansione su fondo scuro o colorato: scontorno di precisione sulla sagoma
+#   ovale          (5.33, solo a richiesta) tonda o ovale: un'ellisse pulita sul bordo vero
+#   stondata       (5.33, solo a richiesta) lati dritti e quattro angoli tondi uguali, col raggio misurato
 #   semplice       fuori da 400-800 dpi: scontorno di base, senza rifinitura dei lati
-TIPI = ('dritta', 'dritta-bordo', 'dentellata', 'forma', 'istantanea', 'rettangolo', 'fondo', 'semplice')
-TIPI_FORZABILI = ('dritta', 'forma', 'istantanea', 'rettangolo', 'dentellata', 'cartoncino', 'pezzi', 'bordo', 'poligono')   # (4.78) + bordo bianco · (5.09) + poligono
+TIPI = ('dritta', 'dritta-bordo', 'dentellata', 'forma', 'istantanea', 'rettangolo', 'fondo', 'semplice', 'ovale', 'stondata')
+TIPI_FORZABILI = ('dritta', 'forma', 'istantanea', 'rettangolo', 'dentellata', 'cartoncino', 'pezzi', 'bordo', 'poligono', 'ovale', 'stondata')   # (4.78) + bordo bianco · (5.09) + poligono · (5.33) + ovale, stondata
 LISCIO = None             # (4.48) lisciatura del contorno vero chiesta dal laboratorio (0..100, None = automatica)
 FORCE = None              # tipo chiesto per lo scontorno in corso (None = decide il motore)
 
@@ -2213,6 +2215,252 @@ def _shape_cut(img, dpi, info, forma='poligono'):
     info['esito'] = {'rettangolo': 'straight rectangle around the outline of the object',
                      'bordo': 'outline of the object followed closely'}.get(forma, 'outline of the object, straight sides and sharp corners') + ' · ' + info.get('esito', '')
     return res
+
+
+# ------------------------------------------------------------------ (5.33) OVALE E STONDATA, solo a richiesta
+# Due forme pulite sul bordo vero della carta: l'ellisse (stampe tonde Kodak No.1, ritratti ovali, etichette) e i lati
+# dritti con quattro angoli tondi uguali (stampe anni '70, carte da gioco, cartoline). Il bordo si misura con raggi da
+# fuori verso dentro, al decimo di pixel; la forma e' quella che i raggi confermano quasi tutti: se no, niente forma.
+FORMA_DPI = 600.0         # si misura al massimo a questi dpi (il taglio si fa sulla scansione piena)
+FORMA_TOL = 0.3           # mm: un raggio conferma la forma se il bordo e' entro questa distanza (e 8 su 10 entro 0,2: niente dentellate)
+
+
+def _non_coperchio(V, lid):
+    """quanto un colore (BGR) NON e' coperchio: lontananza dal coperchio com'e' o in ombra (fino al 20% piu' scuro, neutro)"""
+    s = np.clip(V @ lid / max(1.0, float(lid @ lid)), 0.80, 1.03)
+    return np.sqrt(((V - s[..., None] * lid) ** 2).sum(-1))
+
+
+def _filo_raggi(I, lid, soglia, P, N, mm, win, media, chiuso, filo=2.5):
+    """il bordo della carta lungo i raggi P + t N, da fuori (+win mm) verso dentro -> (scarto px, + = fuori; visto).
+    La carta comincia dove il colore non e' piu' coperchio ne' ombra; il filo sta a meta' del salto. Carta bianca come il
+    coperchio: resta il filo d'ombra, e la carta comincia dal suo lato interno (scuro almeno filo). Ogni raggio
+    e' la media dei vicini (media = quanti)."""
+    st = 0.5; w = win * mm; dentro = max(4.0, 1.0 * mm)
+    ts = np.arange(w, -w - dentro, -st)
+    X = (P[:, None, 0] + N[:, None, 0] * ts).astype(np.float32); Y = (P[:, None, 1] + N[:, None, 1] * ts).astype(np.float32)
+    V = cv2.remap(I, X, Y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    k = max(1, int(round(media))) | 1; h = min(k // 2, len(P) - 1)
+    if h:                                                                 # media lungo il bordo (chiuso: si gira; lato: capi ripetuti)
+        A = np.cumsum(np.concatenate([np.zeros_like(V[:1]), np.pad(V, ((h, h), (0, 0), (0, 0)), mode='wrap' if chiuso else 'edge')]), 0, dtype=np.float64)
+        V = (A[2 * h + 1:] - A[:-2 * h - 1]) / (2 * h + 1)
+    V = V.astype(np.float64); q = _non_coperchio(V, lid); L = V.mean(-1)
+    nw = int(round(2 * w / st)) + 1; tieni = max(2, int(round(0.25 * mm / st))); pl = max(2, int(round(0.5 * mm / st)))
+    off = np.full(len(P), np.nan); fz = max(2, int(round(max(3.0, 0.12 * mm) / st)))
+    def primo(sg):                                                        # il primo tratto (0,25 mm) tutto oltre la soglia, raggio per raggio (-1 = nessuno)
+        c = np.cumsum(np.pad((q > sg).astype(np.int32), ((0, 0), (1, 0))), 1); p = (c[:, tieni:] - c[:, :-tieni])[:, :nw] == tieni
+        return np.where(p.any(1), p.argmax(1), -1)
+    # l'ombra accanto a una carta crema prende il suo colore: la carta comincia a meta' strada verso il colore di quella carta
+    c0 = primo(soglia); dopo = np.minimum(np.maximum(c0, 0)[:, None] + pl + np.arange(pl), len(ts) - 1)
+    c1 = primo(np.clip(0.5 * np.median(np.take_along_axis(q, dopo, 1), 1), soglia, 25.0)[:, None]); c0 = np.where((c0 > 0) & (c1 > 0), c1, c0)
+    chiaro = lid.mean() > 180
+    for i in range(len(P)):
+        col = int(c0[i])
+        if col == 0: continue                                             # gia' carta (o altro) a capo raggio: il bordo non si vede
+        # carta bianca: il fondo del filo d'ombra, se dopo la luce risale (e se il colore, un disegno, comincia piu' dentro)
+        fine = nw - 1 if col < 0 else col - pl; bianca = False
+        if fine > 2 and chiaro:
+            j = 1 + int(np.argmin(L[i, 1:fine])); dopo = L[i, j:min(j + fz + pl, fine + 1)]
+            bianca = min(np.median(L[i, max(0, j - pl - fz):max(1, j - fz)]), dopo.max()) - L[i, j] >= filo
+        if bianca: a, m, z = j, min(j + fz + pl, len(ts) - 1), L[i]; fuori, carta = z[j], dopo.max()
+        elif col > 0: a, m, z = max(0, col - fz), min(col + fz, len(ts) - 1), q[i]; fuori, carta = z[a], np.median(z[m:m + pl])      # sul colore: l'ombra non sposta il filo
+        else: continue
+        if carta - fuori < filo: continue
+        f = (z[a:m + pl] - fuori) / (carta - fuori); g = np.where(f >= 0.5)[0]
+        if len(g) and g[0] > 0: off[i] = ts[a + g[0] - 1] - st * (0.5 - f[g[0] - 1]) / (f[g[0]] - f[g[0] - 1])
+    return np.nan_to_num(off), np.isfinite(off)
+
+
+def _conica(P):
+    """l'ellisse che passa meglio tra i punti (distanza vera, i punti fuori posto non contano) -> (cx, cy, a, b, theta) o None"""
+    o = P.mean(0); s = max(1e-6, float(P.std())); x, y = ((P - o) / s).T
+    D = np.stack([x * x, x * y, y * y, x, y, np.ones_like(x)], 1); w = np.ones(len(x))
+    for _ in range(12):
+        v = np.linalg.eigh((D * (w * w)[:, None]).T @ D)[1][:, 0]
+        g = np.hypot(2 * v[0] * x + v[1] * y + v[3], v[1] * x + 2 * v[2] * y + v[4]) + 1e-9
+        d = np.abs(D @ v) / g; w = np.sqrt(np.clip(1 - (d / (4.5 * 1.4826 * float(np.median(d)) + 1e-9)) ** 2, 0, 1)) / g
+    A = np.array([[v[0], v[1] / 2], [v[1] / 2, v[2]]])
+    if np.linalg.det(A) <= 1e-9: return None
+    c = -0.5 * np.linalg.solve(A, v[3:5]); e, R = np.linalg.eigh(A / (c @ A @ c - v[5]))
+    if e[0] <= 0: return None
+    return (float(c[0] * s + o[0]), float(c[1] * s + o[1]), float(s / math.sqrt(e[0])), float(s / math.sqrt(e[1])), math.atan2(R[1, 0], R[0, 0]))
+
+
+def _dist_ellisse(X, Y, E):
+    """distanza dal bordo dell'ellisse (+ dentro), giusta vicino al bordo"""
+    cx, cy, a, b, t = E; c, s = math.cos(t), math.sin(t); X = X - cx; Y = Y - cy
+    x = (X * c + Y * s) / a; y = (Y * c - X * s) / b; k = np.hypot(x, y)
+    return k * (1 - k) / np.maximum(np.hypot(x / a, y / b), 1e-9)
+
+
+def _dist_quadro(X, Y, L, r):
+    """distanza dal bordo del quadrilatero L = [(normale, scarto)] con gli angoli tondi di raggio r (+ dentro)"""
+    D = [o - (X * n[0] + Y * n[1]) for n, o in L]; sd = np.minimum(np.minimum(D[0], D[1]), np.minimum(D[2], D[3]))
+    if r > 0:
+        for i in range(4):
+            c = _line_inter((L[i - 1][0], L[i - 1][1] - r), (L[i][0], L[i][1] - r))
+            sd = np.where((D[i - 1] < r) & (D[i] < r), np.minimum(sd, r - np.hypot(X - c[0], Y - c[1])), sd)
+    return sd
+
+
+def _buco(no, passo):
+    """il tratto piu' lungo di raggi che non confermano (giro chiuso), nella misura di passo"""
+    if no.all(): return len(no) * passo
+    z = np.where(~no)[0]; return float(np.max(np.diff(np.r_[z, z[0] + len(no)])) - 1) * passo
+
+
+def _carta_oltre(S, lid, soglia, sd, ms):
+    """c'e' un altro bordo di carta FUORI dalla forma? Andando verso fuori il coperchio schiarisce sempre; se la luce scende
+    di colpo (carta bianca, poi il suo filo d'ombra) la forma trovata e' un disegno dentro la carta"""
+    H, W = sd.shape; Y, X = np.mgrid[0:H, 0:W]; g = S.mean(-1); q = _non_coperchio(S, lid) > soglia; visti = 0
+    cy, cx = (np.array(np.nonzero(sd > 0)).mean(1)); st = np.floor((np.arctan2(Y - cy, X - cx) / math.pi + 1) * 4).astype(int) % 8
+    p = max(1.0, 0.2 * ms); fascia = np.floor((-sd - 0.5 * ms) / p).astype(int); nb = int(8 * ms / p); k = max(1, int(round(0.4 * ms / p)))
+    for s in range(8):
+        z = (st == s) & (fascia >= 0) & (fascia < nb); f, l, c = fascia[z], g[z], q[z]
+        L = [(np.median(l[f == i]), c[f == i].mean()) if (f == i).sum() >= 25 else (np.nan, 1.0) for i in range(nb)]
+        L, c = np.array(L).T; m = int(1.0 * ms / p) + 1
+        visti += any(L[i] - L[i + k] > 1.5 and c[i:i + m].max() < 0.3 for i in range(nb - k))      # colorato poco oltre: un'altra foto, non conta
+    return visti >= 2
+
+
+def _prova_ovale(I, lid, soglia, E, mm):
+    """da un'ellisse di partenza a quella vera -> (E, quota di raggi che confermano) o il motivo del no"""
+    for win in (5.0, 1.2, 0.8):
+        a, b, t = E[2:]
+        if b < 4 * mm or a > 4 * b: return 'no oval shape'
+        win = min(win, 0.4 * b / mm)
+        n = int(2 * math.pi * math.sqrt((a * a + b * b) / 2) / max(1.0, 0.15 * mm)); f = np.linspace(0, 2 * math.pi, 4 * n + 1)
+        l = np.r_[0, np.cumsum(np.hypot(np.diff(a * np.cos(f)), np.diff(b * np.sin(f))))]; f = np.interp(np.arange(n) * l[-1] / n, l, f)
+        R = np.array([[math.cos(t), math.sin(t)], [-math.sin(t), math.cos(t)]])
+        P = np.stack([a * np.cos(f), b * np.sin(f)], 1) @ R + E[:2]; N = np.stack([b * np.cos(f), a * np.sin(f)], 1)
+        N = (N / np.hypot(*N.T)[:, None]) @ R
+        o, v = _filo_raggi(I, lid, soglia, P, N, mm, win, 0.9 * mm / (l[-1] / n), True)
+        if v.mean() < 0.4: return 'edge not visible'
+        Q = P + N * o[:, None]; E = _conica(Q[v])
+        if E is None: return 'no oval shape'
+    z = np.abs(_dist_ellisse(Q[:, 0], Q[:, 1], E)); ok = v & (z < FORMA_TOL * mm)
+    if ok.mean() < 0.75 or (z[v] < 0.2 * mm).mean() < 0.8 or _buco(~ok, 1.0 / n) > 0.15: return 'the edge is not an oval'
+    return E, float(ok.mean())
+
+
+def _prova_stondata(I, lid, soglia, Q, mm):
+    """da un rettangolo di partenza ai quattro lati veri e al raggio degli angoli -> (lati, raggio, quota) o il motivo del no"""
+    cen = Q.mean(0); r = None; L = []
+    for i in range(4):                                                    # in ordine: gli angoli sono tra un lato e il prossimo
+        d = Q[(i + 1) % 4] - Q[i]; n = np.array([d[1], -d[0]]) / max(1e-6, float(np.hypot(*d)))
+        if n @ (Q[i] - cen) < 0: n = -n
+        L.append((n, float(n @ Q[i])))
+    for win in (5.0, 1.2, 0.8):
+        C = [_line_inter(L[i - 1], L[i]) for i in range(4)]; lun = [float(np.hypot(*(C[(i + 1) % 4] - C[i]))) for i in range(4)]
+        if min(lun) < 10 * mm: return 'too small'
+        N_, quote = [], []; win = min(win, 0.2 * min(lun) / mm)
+        for i in range(4):
+            e = 0.22 * lun[i] if r is None else min(0.4 * lun[i], r + 1.0 * mm); t = (C[(i + 1) % 4] - C[i]) / lun[i]
+            s = np.linspace(e, lun[i] - e, max(12, int((lun[i] - 2 * e) / max(1.0, 0.15 * mm)))); n, o = L[i]
+            P = C[i] + s[:, None] * t; d, v = _filo_raggi(I, lid, soglia, P, np.tile(n, (len(s), 1)), mm, win, 0.9 * mm / (s[1] - s[0]), False)
+            if v.mean() < 0.6:                                             # carta bianca e ombra debole: si media su 8 mm di lato
+                d, v = _filo_raggi(I, lid, soglia, P, np.tile(n, (len(s), 1)), mm, win, 8 * mm / (s[1] - s[0]), False, 1.2)
+            if v.mean() < 0.4: return 'edge not visible'
+            w = v.astype(np.float64); g = s - s.mean()
+            for _ in range(10):                                           # retta sui raggi, quelli fuori posto non contano
+                p = np.polyfit(g, d, 1, w=np.sqrt(w) + 1e-9); z = d - np.polyval(p, g)
+                w = v * np.clip(1 - (z / (4.5 * 1.4826 * float(np.median(np.abs(z[v]))) + 0.05)) ** 2, 0, 1)
+            ok = v & (np.abs(z) < FORMA_TOL * mm); quote.append(float(ok.mean()) if _buco(~ok, 1.0 / len(ok)) < 0.2 and (np.abs(z[v]) < 0.2 * mm).mean() > 0.8 else 0.0)
+            n2 = n - t * p[0]; n2 /= np.hypot(*n2); N_.append((n2, float(n2 @ (P.mean(0) + n * p[1]))))
+        L = N_; C = [_line_inter(L[i - 1], L[i]) for i in range(4)]
+        R = []
+        for i in range(4):
+            n1, n2 = L[i - 1][0], L[i][0]; u = -(n1 + n2) / np.hypot(*(n1 + n2)); tv = np.array([u[1], -u[0]])
+            rm = min(15 * mm, 0.4 * min(lun))
+            if r is None:                                                 # prima lungo la diagonale, dal vertice verso dentro
+                k = 0.2071 * rm; P = C[i] + u * k + np.linspace(-0.3, 0.3, 7)[:, None] * mm * tv
+                d, v = _filo_raggi(I, lid, soglia, P, np.tile(-u, (7, 1)), mm, k / mm + 0.6, 5, False)
+                if v.sum() >= 4: R.append(max(0.0, (k - float(np.median(d[v]))) / 0.4142))
+            else:                                                          # poi tutto l'arco, a ventaglio dal suo centro: vale il raggio che ci passa meglio
+                f = max(r, 0.6 * mm); a = np.radians(np.linspace(8, 82, max(15, int(1.3 * f / max(1.0, 0.1 * mm))))); N = n1 * np.cos(a)[:, None] + n2 * np.sin(a)[:, None]
+                c = _line_inter((n1, L[i - 1][1] - f), (n2, L[i][1] - f)); d, v = _filo_raggi(I, lid, soglia, c + N * f, N, mm, min(win, 0.5 * f / mm + 0.3), 3, False)
+                p = (c + N * (f + d[:, None]))[v]
+                if v.mean() >= 0.5:
+                    prove = np.arange(0.0, 1.6 * f + 0.5 * mm, 0.02 * mm)
+                    R.append(float(prove[np.argmin([np.abs(_dist_quadro(p[:, 0], p[:, 1], L, x)).sum() for x in prove])]))
+        if len(R) < 3: return 'corners not visible'
+        r = float(np.median(R))
+        if r > 0.4 * min(lun): return 'corners too round'
+    if max(abs(float(L[i - 1][0] @ L[i][0])) for i in range(4)) > math.sin(math.radians(2.0)): return 'sides not square'
+    if min(quote) < 0.7: return 'sides not straight'
+    if max(abs(x - r) for x in R) * 0.4142 > max(0.2 * mm, 0.06 * r): return 'corners not equal'
+    return L, r, float(np.mean(quote))
+
+
+def _forma_cut(img, dpi, prior, info, forma):
+    """(5.33) forma = 'ovale' | 'stondata' -> (out, al, ang, tr) o None (info['esito'] dice perche'). Si parte da due posti,
+    la sagoma vista dal colore e il riquadro dell'anteprima (carta bianca sul coperchio bianco), e vale la forma piu' larga
+    tra quelle confermate: mai un disegno dentro la carta al posto del suo bordo."""
+    H, W = img.shape[:2]; k = min(1.0, FORMA_DPI / dpi); B = to_bgr(img)
+    I = cv2.resize(B, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else B
+    fx, fy = I.shape[1] / W, I.shape[0] / H; mm = dpi * k / 25.4; b = max(3, int(1.0 * mm))
+    I = cv2.GaussianBlur(I, (0, 0), 0.7).astype(np.float32)
+    giro = np.concatenate([z.reshape(-1, 3) for z in (I[:b], I[-b:], I[:, :b], I[:, -b:])])[::3].astype(np.float64)
+    lid = np.median(giro, 0); q = _non_coperchio(giro, lid)
+    soglia = float(np.clip(np.median(q) + 6 * 1.4826 * np.median(np.abs(q - np.median(q))), 9.0, 30.0))
+    info['coperchio'] = [round(float(x), 1) for x in lid]; info['soglia'] = round(soglia, 1)
+    s = min(1.0, 120.0 / (dpi * k)); S = cv2.resize(I, None, fx=s, fy=s, interpolation=cv2.INTER_AREA) if s < 1 else I
+    sx, sy = S.shape[1] / I.shape[1], S.shape[0] / I.shape[0]; ms = mm * s
+    m = (_non_coperchio(S.astype(np.float64), lid) > soglia).astype(np.uint8)
+    d_ = max(3, int(round(1.0 * ms)) | 1); m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((d_, d_), np.uint8))
+    m = _largest_filled(cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)))
+    cs, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); via = []
+    if cs and m.sum() > (6 * ms) ** 2:
+        c = (cv2.convexHull(cs[0]) if forma == 'stondata' else cs[0]).reshape(-1, 2).astype(np.float64); c = (c + 0.5) / [sx, sy] - 0.5
+        via.append(cv2.boxPoints(cv2.minAreaRect(c.astype(np.float32))).astype(np.float64) if forma == 'stondata' else _conica(c))
+    if prior is not None:
+        p4 = (cv2.boxPoints(tuple(prior)).astype(np.float64) + 0.5) * [fx, fy] - 0.5; e1, e2 = p4[1] - p4[0], p4[2] - p4[1]
+        if np.hypot(*e1) < np.hypot(*e2): e1, e2 = e2, e1
+        via.append(p4 if forma == 'stondata' else (*p4.mean(0), np.hypot(*e1) / 2, np.hypot(*e2) / 2, math.atan2(e1[1], e1[0])))
+    Y, X = np.mgrid[0:m.shape[0], 0:m.shape[1]].astype(np.float64); X = (X + 0.5) / sx - 0.5; Y = (Y + 0.5) / sy - 0.5
+    best = None; perche = 'no object found on the lid'
+    for v in via:
+        if v is None: continue
+        r = _prova_ovale(I, lid, soglia, v, mm) if forma == 'ovale' else _prova_stondata(I, lid, soglia, v, mm)
+        if isinstance(r, str): perche = r; continue
+        sd = _dist_ellisse(X, Y, r[0]) if forma == 'ovale' else _dist_quadro(X, Y, r[0], r[1])
+        area = float((sd > 0).sum()); fuori = float((m[sd < -0.8 * mm] > 0).sum()) / max(1.0, area)
+        if fuori > 0.01 or _carta_oltre(S, lid, soglia, sd / (mm / ms), ms): perche = 'paper outside the shape'; continue
+        if best is None or area > best[0]: best = (area, r)
+    if best is None: info['esito'] = perche; return None
+    r = best[1]; info['confermato'] = round(r[-1], 3); f = (fx + fy) / 2; ds = dpi / 25.4; rit = max(0.5, 0.02 * ds)   # un filo dentro, come gli altri tagli
+    pieno = lambda p: (np.asarray(p, np.float64) + 0.5) / [fx, fy] - 0.5
+    if forma == 'ovale':
+        a, b, t = r[0][2] / f, r[0][3] / f, r[0][4]; c = pieno(r[0][:2])
+        if a - b < min(0.015 * b, 0.3 * ds): a = b = (a + b) / 2; t = 0.0       # tonda (il raggio cambia al massimo di 0,15 mm)
+        g = (t + math.pi / 4) % (math.pi / 2) - math.pi / 4 if a > 1.06 * b else 0.0   # in bolla solo se e' allungata davvero
+        w_, h_ = (2 * math.hypot(a * math.cos(t - g), b * math.sin(t - g)), 2 * math.hypot(a * math.sin(t - g), b * math.cos(t - g)))
+        info.update(assi_mm=[round(2 * a / ds, 2), round(2 * b / ds, 2)], tonda=a == b)
+    else:
+        L = []
+        for n, o in r[0]: q = pieno(n * o); L.append((n, float(n @ q)))
+        C = np.array([_line_inter(L[i - 1], L[i]) for i in range(4)]); D = np.roll(C, -1, 0) - C; lu = np.hypot(*D.T)
+        a4 = np.array([(math.atan2(-n[0], n[1]) + math.pi / 4) % (math.pi / 2) - math.pi / 4 for n, _ in L])
+        a4 = a4[0] + (a4 - a4[0] + math.pi / 4) % (math.pi / 2) - math.pi / 4; g = float((a4 * lu).sum() / lu.sum())
+        g = (g + math.pi / 4) % (math.pi / 2) - math.pi / 4
+        rg = r[1] / f; u, v = np.array([math.cos(g), math.sin(g)]), np.array([-math.sin(g), math.cos(g)])
+        c = u * (np.ptp(C @ u) / 2 + (C @ u).min()) + v * (np.ptp(C @ v) / 2 + (C @ v).min()); w_, h_ = float(np.ptp(C @ u)), float(np.ptp(C @ v))
+        info.update(lati_mm=[round(w_ / ds, 2), round(h_ / ds, 2)], raggio_mm=round(rg / ds, 2))
+    W2, H2 = int(math.ceil(w_)) + 5, int(math.ceil(h_)) + 5; cg, sg = math.cos(g), math.sin(g)
+    M = np.array([[cg, -sg, c[0] - cg * (W2 - 1) / 2 + sg * (H2 - 1) / 2], [sg, cg, c[1] - sg * (W2 - 1) / 2 - cg * (H2 - 1) / 2], [0, 0, 1]], np.float64)
+    if g == 0: M[:2, 2] = np.round(M[:2, 2])                               # non si gira: i pixel restano quelli della scansione
+    q = np.linalg.inv(M); al = np.zeros((H2, W2), np.uint8)
+    if forma == 'ovale': c = q[:2, :2] @ c + q[:2, 2]; F = (c[0], c[1], a - rit, b - rit, t - g); sdf = lambda X, Y: _dist_ellisse(X, Y, F)
+    else:
+        L = [(q[:2, :2] @ n, o + float((q[:2, :2] @ n) @ q[:2, 2]) - rit) for n, o in L]; sdf = lambda X, Y: _dist_quadro(X, Y, L, max(0.0, rg - rit))
+    out = cv2.warpPerspective(img, M, (W2, H2), flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
+    for y in range(0, H2, 256):                                           # a strisce: anche a 1200 dpi poca memoria
+        Y, X = np.mgrid[y:min(H2, y + 256), 0:W2].astype(np.float64)
+        z = np.clip(0.5 + sdf(X, Y), 0, 1); U, V_ = M[0, 0] * X + M[0, 1] * Y + M[0, 2], M[1, 0] * X + M[1, 1] * Y + M[1, 2]
+        z[(U < -0.5) | (V_ < -0.5) | (U > W - 0.5) | (V_ > H - 0.5)] = 0      # fuori dalla scansione non c'e' foto
+        al[y:y + 256] = np.round(z * 255)
+    info['esito'] = '%s · %.1f x %.1f mm' % (forma, w_ / ds, h_ / ds)
+    return out, al, -math.degrees(g), (M, 0.0, 0.0)
 
 
 WB_REFEREE = True
@@ -3305,8 +3553,199 @@ def straighten_and_cut(img, dpi, prior=None, bg_lab=None, contrast=None, tipo=No
     la forma si trova su una copia a 1200 dpi, dove tutte le regole del bordo sono state provate, e la foto finale si
     ricava con UNA sola trasformazione dalla scansione piena: stesso taglio a qualsiasi dpi, memoria e tempi sotto
     controllo (prima: tutto a piena risoluzione, gia' a 2400 dpi una 10x15 sono 130 milioni di pixel per ogni passaggio)."""
-    global FORCE
     if tipo == 'instant': return _instant_cut(img, dpi, prior, bg_lab, contrast)          # (5.32) il tasto INSTANT
+    if tipo in TIPI_FORZABILI and tipo != 'rettangolo' and img.ndim == 3: return _scelta_cut(img, dpi, prior, bg_lab, contrast, tipo)
+    if tipo is None and MEMO_OK and CUTAT_MEMO: return _taglio_auto(img, dpi, prior, bg_lab, contrast)[0]      # il laboratorio: AUTO appena fatto serve al confronto
+    return _taglio(img, dpi, prior, bg_lab, contrast, tipo)
+
+
+# (5.33) L'ULTIMO TAGLIO DI AUTO, tenuto da parte: un tipo scelto a mano si confronta con AUTO (_scelta_cut), e chi prova un tipo
+# dopo l'altro sulla stessa foto rifaceva AUTO ogni volta (0,6 s -> 14 s su una stampa vera). La chiave e' tutto quello che il
+# motore legge: i pixel della grezza, gli argomenti e le regolazioni del laboratorio. Uno solo, e nel processo principale solo se piccolo.
+_AUTO1 = [None, None]
+
+
+def _taglio_auto(img, dpi, prior, bg_lab, contrast):
+    """-> (taglio di AUTO, il suo LAST_CUT); LAST_CUT resta quello di AUTO, come dopo _taglio"""
+    key = None
+    if img.ndim == 3:
+        try: key = _cutat_key(img, dpi, prior, bg_lab, contrast) + repr([globals()[v] for v in TUNE_FASI.values()] + [LISCIO, VECTOR_DPI])
+        except Exception: key = None
+    k0, v = _AUTO1
+    if key is not None and k0 == key:
+        r, lc = _deep(v); LAST_CUT.clear(); LAST_CUT.update(lc); return r, _deep(lc)
+    _AUTO1[:] = None, None; v = k0 = None                                     # quello vecchio libera la memoria prima di cominciare
+    r = _taglio(img, dpi, prior, bg_lab, contrast); lc = dict(LAST_CUT)
+    if key is not None and r[0] is not None and r[1] is not None and r[0].nbytes + r[1].nbytes <= (300 if MEMO_OK else 48) << 20: _AUTO1[:] = key, _deep((r, lc))
+    return r, lc
+
+
+# ------------------------------------------------------------------ (5.33) SCELTO A MANO: MAI PEGGIO DI AUTO
+# Una ricetta scelta a mano puo' non essere adatta alla foto: allora il suo taglio perde carta (il cielo chiaro, il
+# cartoncino, il bordo dentellato: quello che ha il colore del coperchio). Il suo taglio si confronta con quello di AUTO sulla
+# grezza, e di ogni parte che lascia fuori si guarda il lato che AUTO aveva trovato: se li' c'e' un bordo vero (il colore
+# cambia di colpo attraversandolo) quella parte e' CARTA; se di qua e di la' e' uguale era coperchio, e toglierlo e' giusto (i
+# triangoli accanto alla patta di una busta). Misurato su 28 grezze vere: carta = bordo visto su almeno il 92% del lato,
+# coperchio = sul 3%; le parti perse sono almeno il 7,8% del taglio, le differenze innocue al massimo il 3%.
+SCELTA_PERSA = 0.03       # quota del taglio di AUTO: una ricetta che perde piu' carta di cosi' non vale
+SCELTA_SALTO = 4.0        # dE (colore doppio): da tanto in su, attraversando il lato, c'e' un bordo (coperchio 0,7-1,5; carta >= 11)
+SCELTA_CARTA = 0.5        # il bordo si vede su almeno tanto del lato: e' carta
+SCELTA_COPERCHIO = 0.2    # il bordo si vede su meno di tanto del lato: e' coperchio (in mezzo: non si sa)
+FORMA_COPERCHIO = 0.03    # FOLLOW EDGE: se nel taglio resta piu' coperchio di cosi', vale il contorno dell'oggetto
+FORMA_FUORI = 0.10        # ...e anche se l'oggetto ha piu' carta di cosi' fuori dal taglio (ombre e filo del bordo: al massimo 3,3%)
+RAGGIO_MIN = 1.2          # mm: sotto, un angolo e' solo consumato (misurati: 0,2-0,8), non tondo (cartoncini tondi veri: 4,9-7,5; carte da gioco 3)
+BORDO_LATI = 3            # lati con una fascia di carta chiara e liscia che fanno un bordo bianco
+
+
+def _su_grezza(img, al, tr, s):
+    """la sagoma di un taglio riportata sulla grezza rimpicciolita di s"""
+    W, H = max(8, int(round(img.shape[1] * s))), max(8, int(round(img.shape[0] * s)))
+    S = np.array([[W / img.shape[1], 0, 0.5 * W / img.shape[1] - 0.5], [0, H / img.shape[0], 0.5 * H / img.shape[0] - 0.5], [0, 0, 1]])
+    return cv2.warpPerspective(al, S @ _canvas_H(tr), (W, H), flags=cv2.INTER_LINEAR) > 127
+
+
+def _parti_perse(img, dpi, rif, al, tr):
+    """cosa lascia fuori il taglio (al, tr) di quello che tiene il taglio rif = (alfa, tr), sulla grezza a 150 dpi ->
+    {'carta', 'dubbio', 'coperchio', 'in_piu'} in quote dell'area di rif (in_piu: roba non del colore del coperchio), o None"""
+    if tr is None or rif[1] is None: return None
+    try: return _parti_perse_run(img, dpi, rif, al, tr)
+    except (cv2.error, ValueError, IndexError, np.linalg.LinAlgError): return None
+
+
+def _parti_perse_run(img, dpi, rif, al, tr):
+    s = min(1.0, 150.0 / dpi); mm = dpi * s / 25.4
+    A = _su_grezza(img, rif[0], rif[1], s); C = _su_grezza(img, al, tr, s); area = float(A.sum())
+    if area < 100: return None
+    H, W = A.shape
+    S = cv2.cvtColor(cv2.resize(img, (W, H), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2LAB).astype(np.float32)
+    S = cv2.GaussianBlur(S, (0, 0), 0.7); S[..., 1:] *= 2                    # la luce conta una volta, il colore due
+    b = max(3, int(1.5 * mm)); lid = np.median(np.concatenate([z.reshape(-1, 3) for z in (S[:b], S[-b:], S[:, :b], S[:, -b:])]), 0)
+    o = {'carta': 0.0, 'dubbio': 0.0, 'coperchio': 0.0, 'in_piu': float((C & ~A & (np.sqrt(((S - lid) ** 2).sum(-1)) > 8)).sum()) / area}
+    F = (A & ~C).astype(np.uint8)
+    if F.sum() < 0.005 * area: return o
+    # il lato di AUTO, appena lisciato, e quanto cambia il colore attraversandolo (da 1,5 mm dentro a 1,5 mm fuori, mediato su 3 mm di lato)
+    cs, _ = cv2.findContours(A.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    c = max(cs, key=cv2.contourArea).reshape(-1, 2).astype(np.float64)
+    if len(c) < 60: return None
+    sg = max(1.0, 0.7 * mm); c = np.stack([_gs_closed(c[:, 0], sg), _gs_closed(c[:, 1], sg)], 1)
+    t = np.roll(c, -2, 0) - np.roll(c, 2, 0); n = np.stack([t[:, 1], -t[:, 0]], 1) / (np.hypot(*t.T)[:, None] + 1e-9)
+    d = np.arange(-1.5 * mm, 1.5 * mm + 0.5); X = (c[:, None] + n[:, None] * d[None, :, None]).astype(np.float32)
+    V = cv2.remap(S, X[..., 0], X[..., 1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    k = min(len(c) - 1, 2 * int(round(1.5 * mm)) + 1) | 1; V = cv2.blur(np.concatenate([V[-k:], V, V[:k]]), (1, k))[k:-k]
+    salto = np.sqrt((np.ptp(V, axis=1) ** 2).sum(-1)) > SCELTA_SALTO
+    q = np.round(c).astype(int); q = q[:, 1].clip(0, H - 1), q[:, 0].clip(0, W - 1)
+    # parte per parte (staccate dai fili sottili lungo i lati): quanto del suo lato ha un bordo vero
+    r = max(1, int(round(0.5 * mm))); E = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1)); G = cv2.morphologyEx(F, cv2.MORPH_OPEN, E)
+    m_, lb, st, _ = cv2.connectedComponentsWithStats(G, 8); resto = float(F.sum()) - float(G.sum())
+    for i in range(1, m_):
+        a = float(st[i, 4])
+        if a < 0.002 * area: resto += a; continue
+        v = cv2.dilate((lb == i).astype(np.uint8), np.ones((2 * r + 3, 2 * r + 3), np.uint8))[q] > 0
+        p = float(salto[v].mean()) if v.sum() >= 5 else 0.35
+        o['carta' if p >= SCELTA_CARTA else 'coperchio' if p <= SCELTA_COPERCHIO else 'dubbio'] += a / area
+        o.setdefault('parti', []).append([round(100 * a / area, 1), round(p, 2)])
+    if o['carta'] + o['dubbio'] >= o['coperchio']: o['carta'] += resto / area    # i fili seguono la parte piu' grande
+    else: o['coperchio'] += resto / area
+    return o
+
+
+def _ha_bordo_bianco(img, al, dpi):
+    """c'e' un bordo di carta chiaro? Da 1,2 a 2,2 mm dentro il taglio, su almeno tre lati, la fascia e' chiara e di un colore
+    solo. Le stampe al vivo provate ne hanno al massimo una (il cielo); i bordi veri, anche dentellati, almeno tre"""
+    mm = dpi / 25.4; s = min(1.0, 150.0 / dpi)
+    I = cv2.cvtColor(cv2.resize(img, None, fx=s, fy=s, interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2LAB).astype(np.float32); m = mm * s; n = 0
+    for z in (I, I[::-1], I.transpose(1, 0, 2), I[:, ::-1].transpose(1, 0, 2)):
+        w = z.shape[1]; z = z[int(1.2 * m):int(2.2 * m) + 1, int(0.1 * w):int(0.9 * w)].reshape(-1, 3)
+        if not len(z): return False
+        q = np.median(z, 0); n += bool(q[0] >= 200 and (np.sqrt(((z - q) ** 2 * [1, 4, 4]).sum(-1)) < 22).mean() >= 0.7)
+    return n >= BORDO_LATI
+
+
+NON_TROVATO = {'dritta': 'straight sides not found', 'dentellata': 'teeth not found', 'cartoncino': 'card mount not found', 'istantanea': 'instant frame not found',
+               'bordo': 'white border not found', 'forma': 'irregular edge not found', 'poligono': 'polygon not used', 'ovale': 'oval edge not found', 'stondata': 'round corners not found'}
+
+
+def _scelta_cut(img, dpi, prior, bg_lab, contrast, tipo):
+    """(5.33) il taglio di un tipo scelto a mano: la sua ricetta, ma mai peggio di AUTO e sempre dicendo la verita'. 'riuscito'
+    e' vero solo se si e' fatto quello che si e' chiesto; se la ricetta perde carta che AUTO tiene, resta il taglio di AUTO."""
+    global CUTAT_MEMO, _CUTAT, _VF
+    memo = CUTAT_MEMO; CUTAT_MEMO = True                                     # la parte lunga del motore serve due volte: si fa una volta
+    auto = []
+    def fai_auto():
+        if not auto:
+            auto.extend(_taglio_auto(img, dpi, prior, bg_lab, contrast))
+        return auto[0], dict(auto[1].get('tipo') or {})
+    def segna(**k): LAST_CUT['tipo'] = dict(LAST_CUT.get('tipo') or {}, forzato=True, chiesto=tipo, **k)
+    def come_auto(perche, conto=None):
+        r, tp = fai_auto(); LAST_CUT.clear(); LAST_CUT.update(auto[1]); LAST_CUT['tipo'] = tp
+        if conto: LAST_CUT['scelta'] = conto
+        if tipo == 'dritta' and str(tp.get('codice')).startswith('dritta'): segna(riuscito=True); return r     # AUTO ha gia' i lati dritti, sulla carta intera
+        segna(riuscito=False, dettaglio='%s%s: cut as auto' % (NON_TROVATO[tipo], ' (%s)' % perche if perche else '')); return r
+    try:
+        if tipo == 'istantanea':                                              # la stessa ricetta del tasto INSTANT: le misure vere delle istantanee
+            r = _instant_cut(img, dpi, prior, bg_lab, contrast); v = LAST_CUT.get('vettore') or {}
+            if LAST_CUT.get('mode') == 'bordo' and v.get('taglio') == 'istantanea':
+                intero = v.get('esito') == 'riquadro intero'
+                if intero:                                                    # una cornice larga almeno 4 mm per lato: se AUTO e' quasi grande come il riquadro non l'ha persa, e non lascia coperchio
+                    lc = dict(LAST_CUT); ra = fai_auto()[0]
+                    if all(x - y <= 3.0 * dpi / 25.4 for x, y in zip(_dims(r[1]), _dims(ra[1]))): return come_auto('')
+                    LAST_CUT.clear(); LAST_CUT.update(lc)
+                segna(riuscito=not intero, **({'dettaglio': 'instant photo: sides not sure, the whole box is kept'} if intero else {})); return r
+            segna(riuscito=False, dettaglio='instant frame not found: cut as auto'); return r
+        r = _taglio(img, dpi, prior, bg_lab, contrast, tipo); lc = dict(LAST_CUT); tp = dict(lc.get('tipo') or {}); ok = bool(tp.get('riuscito')); rip = bool(tp.get('ripiego'))
+        if tipo == 'pezzi': return r
+        if tipo == 'stondata' and ok and lc['forma_chiesta']['raggio_mm'] < RAGGIO_MIN:
+            rg = lc['forma_chiesta']['raggio_mm']; r = lc = None
+            r = _scelta_cut(img, dpi, prior, bg_lab, contrast, 'dritta'); t2 = LAST_CUT['tipo']; come = 'cut with straight sides'
+            if not t2['riuscito'] or t2.get('ripiego'): r = come_auto(''); come = 'cut as auto'      # il ripiego sul contorno e' piu' largo della carta
+            segna(riuscito=False, dettaglio='corners not round (%.1f mm radius): %s' % (rg, come)); return r
+        if tipo == 'bordo' and ok and not rip:
+            if not _ha_bordo_bianco(r[0], r[1], dpi): segna(codice='dritta', riuscito=False, dettaglio='no white border on this print: straight sides on the edge of the paper')
+            return r
+        if ok and not rip and tipo in ('ovale', 'stondata', 'cartoncino'): return r
+        if tipo == 'dentellata' and ok and not rip:
+            ct = (lc.get('dentellato') or {}).get('contorno') or {}
+            if ct.get('denti_mm', 0) >= DECKLE_MIN_MM and ct.get('passo_mm', 0) >= DECKLE_MIN_PASSO: return r
+            if fai_auto()[1].get('codice') != 'dentellata': tp.update(codice='forma', riuscito=False, dettaglio='no teeth found (%.2f mm): the edge of the paper followed closely' % ct.get('denti_mm', 0))
+        elif not ok and not rip:                                              # la ricetta non ha trovato niente di suo: allora e' AUTO, e si dice
+            if tipo not in ('ovale', 'stondata', 'poligono'):
+                m_ = re.match(r'white border not found \((.*)\): cut as auto$', tp.get('dettaglio', '')); return come_auto(m_.group(1) if m_ else '')
+        ra, ta = fai_auto(); al, tr = r[1], lc.get('_tr'); tra = auto[1].get('_tr')
+        pp = _parti_perse(img, dpi, (ra[1], tra), al, tr)
+        if pp is None: perde = float((al > 127).sum()) < (1 - SCELTA_PERSA) * float((ra[1] > 127).sum()); dubbio = 0.0      # niente legame con la grezza: contano le aree
+        else:
+            dubbio = pp['dubbio']; via = pp['carta'] + (0.0 if tipo == 'poligono' else dubbio); perde = via > SCELTA_PERSA and via > pp['in_piu']
+        if perde:
+            m_ = None if ok else re.match(r'.*? not found \((.*)\): edge followed', tp.get('dettaglio', ''))
+            perche = m_.group(1) if m_ else 'the cut would lose paper'
+            return come_auto(perche, pp)
+        if tipo == 'poligono' and ok and dubbio > SCELTA_PERSA:
+            tp['dettaglio'] += ' · check it: %d%% of the automatic cut is left out' % round(100 * (dubbio + pp['carta']))
+        if tipo == 'forma' and ok and tr is not None:                         # coperchio rimasto accanto alla carta (la patta di una busta): il contorno vero dell'oggetto
+            si = {}
+            try: sc = _shape_cut(img, dpi, si, forma='bordo')
+            except (cv2.error, ValueError, IndexError, np.linalg.LinAlgError): sc = None
+            p2 = _parti_perse(img, dpi, (al, tr), sc[1], sc[3]) if sc is not None else None
+            fuori = p2 is not None and p2['in_piu'] > FORMA_FUORI             # carta rimasta fuori dal taglio (un lembo della scatola aperta, CS_0697)
+            if p2 is not None and (p2['coperchio'] > FORMA_COPERCHIO and p2['carta'] + p2['dubbio'] < 0.01 or fuori and p2['carta'] + p2['dubbio'] < SCELTA_PERSA):
+                LAST_CUT.clear(); LAST_CUT.update(mode='poligono', _tr=sc[3], ripiego=si, scelta=p2, vettore={'taglio': 'non dritto', 'esito': si.get('esito')},
+                                                  tipo={'codice': 'forma', 'dettaglio': '%s: the outline of the object followed closely' % ('the first cut was inside the paper' if fuori else 'the lid beside the paper left out')})
+                segna(riuscito=True); return sc[:3]
+            if fuori: tp.update(riuscito=False, dettaglio='some paper is outside this cut')       # piu' pezzi: ne' questo ne' il contorno li prendono tutti
+            if p2 is not None: pp = dict(pp or {}, contorno=p2)
+        LAST_CUT.clear(); LAST_CUT.update(lc); LAST_CUT['tipo'] = tp
+        if pp: LAST_CUT['scelta'] = pp
+        return r
+    finally:
+        CUTAT_MEMO = memo
+        if not memo:
+            with _CUTAT_LOCK: _CUTAT = None; _VF = None
+
+
+def _taglio(img, dpi, prior=None, bg_lab=None, contrast=None, tipo=None):
+    """il motore: tipo None = decide lui (AUTO); un tipo di TIPI_FORZABILI = quella ricetta e basta (le regole di una scelta
+    fatta a mano stanno in _scelta_cut)"""
+    global FORCE
     FORCE = tipo if tipo in TIPI_FORZABILI else None
     try:
         # (3.58) anche a 600 dpi una stampa grande (18x24) sono 27 milioni di pixel: lo scontorno pieno chiedeva 8 GB e
@@ -3324,7 +3763,7 @@ def straighten_and_cut(img, dpi, prior=None, bg_lab=None, contrast=None, tipo=No
             if pz is not None:
                 LAST_CUT.update(mode='pezzi', _tr=pz[3], pezzi=pi_, vettore={'taglio': 'pezzi strappati', 'esito': pi_.get('esito')},
                                 tipo={'codice': 'pezzi', 'forzato': True, 'chiesto': 'pezzi', 'riuscito': True,
-                                      'dettaglio': '%d torn pieces, kept where they lie' % pi_.get('pezzi', 0)})
+                                      'dettaglio': 'one piece, not torn apart: kept where it lies' if pi_.get('pezzi') == 1 else '%d torn pieces, kept where they lie' % pi_.get('pezzi', 0)})
                 return pz[:3]
             h_, w_ = img.shape[:2]                          # niente pezzi: si tiene il riquadro com'e', non s'inventa
             LAST_CUT.update(mode='intera', _tr=(np.eye(3), 0.0, 0.0), pezzi=pi_, vettore={'taglio': 'intera', 'esito': pi_.get('esito')},
@@ -3346,6 +3785,20 @@ def straighten_and_cut(img, dpi, prior=None, bg_lab=None, contrast=None, tipo=No
             poligono_fallito = si_.get('esito') or 'not found'
         else:
             poligono_fallito = None
+        # (5.33) OVALE / STONDATA chieste: la forma pulita sul bordo vero; se il bordo non la conferma, il contorno seguito
+        forma_fallita = None
+        if FORCE in ('ovale', 'stondata'):
+            oi_ = {}; ch_ = FORCE
+            try: ov_ = _forma_cut(img, dpi, prior, oi_, ch_)
+            except (cv2.error, ValueError, IndexError, np.linalg.LinAlgError) as e: ov_ = None; oi_['esito'] = 'error: %s' % e
+            LAST_CUT.clear()
+            if ov_ is not None:
+                det = ('straight sides and four equal round corners (%.1f mm radius)' % oi_['raggio_mm'] if ch_ == 'stondata' else
+                       'clean circle on the real edge (%.1f mm)' % oi_['assi_mm'][0] if oi_['tonda'] else 'clean oval on the real edge (%.1f x %.1f mm)' % tuple(oi_['assi_mm']))
+                LAST_CUT.update(mode=ch_, _tr=ov_[3], forma_chiesta=oi_, vettore={'taglio': ch_, 'esito': oi_['esito'], 'bolla': round(float(ov_[2]), 2)},
+                                tipo={'codice': ch_, 'forzato': True, 'chiesto': ch_, 'riuscito': True, 'dettaglio': det})
+                return ov_[:3]
+            forma_fallita = (ch_, oi_.get('esito') or 'not found'); FORCE = 'forma'
         # (4.78) BORDO BIANCO chiesto: la carta intera col suo bordo bianco, lati dritti. Se non si trova, si taglia come
         # AUTO e la scheda e il laboratorio lo dicono (prima una forma chiesta che non trovava niente tagliava in silenzio)
         bordo_fallito = None
@@ -3556,6 +4009,9 @@ def straighten_and_cut(img, dpi, prior=None, bg_lab=None, contrast=None, tipo=No
         if poligono_fallito:
             tp['forzato'] = True; tp['chiesto'] = 'poligono'; tp['riuscito'] = False
             tp['dettaglio'] = 'object outline not found (%s): edge followed by the engine' % poligono_fallito
+        if forma_fallita:
+            tp['forzato'] = True; tp['chiesto'] = forma_fallita[0]; tp['riuscito'] = False
+            tp['dettaglio'] = '%s (%s): edge followed by the engine' % ('oval edge not found' if forma_fallita[0] == 'ovale' else 'round corners not found', forma_fallita[1])
         if bordo_fallito:
             tp['forzato'] = True; tp['chiesto'] = 'bordo'; tp['riuscito'] = False
             tp['dettaglio'] = 'white border not found (%s): cut as auto' % bordo_fallito
@@ -7559,9 +8015,8 @@ def png_set_xmp(path, xmp):
         i += 12 + n
     if not put: return False
     st = os.stat(path)
-    tmp = path + '.xmp.tmp'
-    with open(tmp, 'wb') as fh: fh.write(b''.join(out))
-    os.replace(tmp, path)
+    import upath
+    upath.scrivi(path, b''.join(out))
     try: os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))   # stessa data del file: per SCN la foto non e' 'nuova'
     except OSError: pass
     return True
@@ -7595,7 +8050,8 @@ def save_png(path, img, alpha, dpi, meta=None):
                                                                 os.path.splitext(os.path.basename(path))[0]))
             except Exception:
                 pass
-    im.save(path, dpi=(dpi, dpi), compress_level=6, pnginfo=info, **({'icc_profile': icc} if icc else {}))
+    import upath                                              # (5.33) mai a meta'
+    upath.scrivi(path, lambda t: im.save(t, 'PNG', dpi=(dpi, dpi), compress_level=6, pnginfo=info, **({'icc_profile': icc} if icc else {})))
 
 
 # ------------------------------------------------------------------ abbinamento fronte / retro

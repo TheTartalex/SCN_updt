@@ -592,6 +592,15 @@ C-pkg  PYTHON PACKAGES IN THE WINDOWS PACKAGE (python\Lib\site-packages), versio
                  headers and build steps) is published next to each SCN release, in the file
                  SCN_sorgenti_SANE_1.4.0.zip (folder "sane_extra").
 
+[C8] Film looks (folder "rullini"): RawTherapee Film Simulation Collection, version 2015-09-20
+    Authors:     Pat David, Pavlov Dmitry, Michael Ezra
+    URL:         https://rawpedia.rawtherapee.com/Film_Simulation
+    Licence:     CC-BY-SA-4.0
+    Use in SCN:  bundled data (HaldCLUT images) for "film look"; read by lut.py, not part of the program code
+    Text:        licenze/CC-BY-SA-4.0.txt, rullini/LICENSE.txt
+    Notes:       Changed by Critical Hit Club: 66 looks chosen out of 294, reduced to 36 steps per side, some files renamed. The
+                 changed files keep the same licence. Film names are trademarks of their owners and only say what a look resembles.
+
 ====================================================================================================
 D. INSTALLED OR DOWNLOADED AT RUN TIME (not inside the release zip unless stated)
 ====================================================================================================
