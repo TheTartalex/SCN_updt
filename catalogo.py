@@ -292,3 +292,6 @@ def guarda():
             except Exception: _core().log_line('Lightroom, risposte: ' + traceback.format_exc()[-300:]); time.sleep(20)
             time.sleep(2)
     _T[0] = threading.Thread(target=fa, daemon=True, name='lightroom'); _T[0].start()
+
+
+if __name__ == '__main__' and sys.argv[1:] == ['--togli']: togli_plugin()

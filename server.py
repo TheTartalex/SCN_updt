@@ -7,7 +7,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 T_START = time.time()
-VERSION = '5.33'
+VERSION = '5.34'
 JXL_OK = None                 # JPEG XL: componente pillow-jxl presente? (si controlla all'avvio)
 
 

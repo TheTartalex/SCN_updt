@@ -67,9 +67,9 @@ Go to **[Releases](../../releases/latest)** and download the zip for your system
 
 | File | System | Size |
 |---|---|---|
-| `SCN_5.33_win64.zip` | Windows 10 / 11, 64-bit | ~250 MB |
-| `SCN_5.33_mac.zip` | macOS 13.4 (Ventura) or newer, Apple Silicon and Intel | ~470 MB |
-| `SCN_5.33_linux.zip` | Linux | ~2 MB (downloads its runtime on first start) |
+| `SCN_5.34_win64.zip` | Windows 10 / 11, 64-bit | ~250 MB |
+| `SCN_5.34_mac.zip` | macOS 13.4 (Ventura) or newer, Apple Silicon and Intel | ~470 MB |
+| `SCN_5.34_linux.zip` | Linux | ~2 MB (downloads its runtime on first start) |
 | `SCN_sorgenti_SANE_1.4.0.zip` | Source code of the SANE drivers shipped in the Windows package (GPL) | ~300 MB |
 
 ### Windows
@@ -92,7 +92,7 @@ The app bundles its own Python runtimes for arm64 and x86-64 and downloads nothi
 ### Linux
 
 ```sh
-unzip SCN_5.33_linux.zip && cd SCN
+unzip SCN_5.34_linux.zip && cd SCN
 sh SCN.sh
 ```
 
