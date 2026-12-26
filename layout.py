@@ -22,7 +22,7 @@ PROFILES = {
         'files': {
             'layout': None, 'state': 'stato.json', 'log': 'registro.csv', 'log_pending': '_registro_in_attesa.csv',
             'log_pending_done': '.fatto', 'catalog': 'catalogo.csv', 'catalog_backs': 'catalogo_retro.csv',
-            'cut_settings': '_tagli.json', 'cut_types': '_tipi.json', 'names': '_nomi.json', 'iptc': '_iptc.json', 'retouch': '_ritocco.json', 'edited_index': '_modificate.json', 'xmp_cache': '_metadati.json',
+            'cut_settings': '_tagli.json', 'cut_types': '_tipi.json', 'names': '_nomi.json', 'iptc': '_iptc.json', 'retouch': '_ritocco.json', 'edited_index': '_modificate.json', 'catalogs': '_cataloghi.json', 'xmp_cache': '_metadati.json',
             'film_rolls': 'grezze/pellicola/catalogo.json', 'export_index': 'esportate/_scn_copie.json',
             'people_index': '_volti/indice.json',
             'preview_tmp': '_anteprima_tmp.png', 'scan_err': '_scan_err.txt', 'film_test': '_prova_pellicola.png',
@@ -48,7 +48,7 @@ PROFILES = {
         'files': {
             'layout': '.scn/layout.json', 'state': '.scn/state.json', 'log': 'log.csv', 'log_pending': '.scn/log_pending.csv',
             'log_pending_done': '.done', 'catalog': 'catalog.csv', 'catalog_backs': 'catalog_backs.csv',
-            'cut_settings': '.scn/cut_settings.json', 'cut_types': '.scn/cut_types.json', 'names': '.scn/names.json', 'iptc': '.scn/iptc.json', 'retouch': '.scn/retouch.json', 'edited_index': '.scn/edited.json', 'xmp_cache': '.scn/xmp_cache.json',
+            'cut_settings': '.scn/cut_settings.json', 'cut_types': '.scn/cut_types.json', 'names': '.scn/names.json', 'iptc': '.scn/iptc.json', 'retouch': '.scn/retouch.json', 'edited_index': '.scn/edited.json', 'catalogs': '.scn/catalogs.json', 'xmp_cache': '.scn/xmp_cache.json',
             'film_rolls': '.scn/film_rolls.json', 'export_index': '.scn/export_index.json',
             'people_index': '.scn/people/index.json',
             'preview_tmp': '.scn/tmp/preview_tmp.png', 'scan_err': '.scn/tmp/scan_err.txt', 'film_test': '.scn/tmp/film_test.png',

@@ -100,22 +100,30 @@ def scelta(stato):
     return r
 
 
-def scegli_a_mano():
-    """la finestra del sistema per scegliere un programma -> percorso, '' se si annulla, None se la finestra non c'e'"""
-    c = _core(); T = 'SCN: choose the program that opens the photos'
+def finestra(titolo, tipo, est, dove_=''):
+    """la finestra del sistema per scegliere un file (tipo, est: 'Programs', 'exe'); su Mac est='app' sceglie un programma
+    -> percorso, '' se si annulla, None se la finestra non c'e'"""
+    c = _core(); t = titolo.replace("'", '').replace('"', '')
     try:
         if os.name == 'nt':
+            q = lambda x: "'" + str(x).replace("'", "''") + "'"
             ps = ("Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Application]::EnableVisualStyles(); $o = New-Object System.Windows.Forms.Form -Property @{TopMost=$true; ShowInTaskbar=$false; Opacity=0}; $o.Show(); $o.Activate(); "
-                  f"$d = New-Object System.Windows.Forms.OpenFileDialog; $d.Title = '{T}'; $d.Filter = 'Programs (*.exe)|*.exe'; $d.InitialDirectory = $env:ProgramFiles; $r = $d.ShowDialog($o); $o.Close(); [Console]::OutputEncoding = [Text.Encoding]::UTF8; "
+                  f"$d = New-Object System.Windows.Forms.OpenFileDialog; $d.Title = {q(t)}; $d.Filter = {q(f'{tipo} (*.{est})|*.{est}')}; $d.InitialDirectory = {q(dove_)}; $r = $d.ShowDialog($o); $o.Close(); [Console]::OutputEncoding = [Text.Encoding]::UTF8; "
                   "if ($r -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.FileName }")
             r = subprocess.run(['powershell', '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-Command', ps], capture_output=True, timeout=1800, creationflags=c.NOWIN)
-        elif sys.platform == 'darwin': r = subprocess.run(['osascript', '-e', f'POSIX path of (choose application with prompt "{T}" as alias)'], capture_output=True, timeout=1800)
-        elif shutil.which('zenity'): r = subprocess.run(['zenity', '--file-selection', '--title', T, '--filename', '/usr/bin/'], capture_output=True, timeout=1800)
-        elif shutil.which('kdialog'): r = subprocess.run(['kdialog', '--getopenfilename', '/usr/bin/', '--title', T], capture_output=True, timeout=1800)
+        elif sys.platform == 'darwin': r = subprocess.run(['osascript', '-e', f'POSIX path of (choose application with prompt "{t}" as alias)' if est == 'app' else f'POSIX path of (choose file with prompt "{t}" of type {{"{est}"}})'], capture_output=True, timeout=1800)
+        elif shutil.which('zenity'): r = subprocess.run(['zenity', '--file-selection', '--title', t, '--filename', (dove_ or os.path.expanduser('~')).rstrip('/') + '/'], capture_output=True, timeout=1800)
+        elif shutil.which('kdialog'): r = subprocess.run(['kdialog', '--getopenfilename', dove_ or os.path.expanduser('~'), '--title', t], capture_output=True, timeout=1800)
         else: return None
         p = r.stdout.decode('utf-8', 'replace').strip().splitlines(); p = p[-1].strip().rstrip('/') if p else ''
-        return p if p and os.path.exists(p) and (os.name != 'nt' or p.lower().endswith('.exe')) else ''
-    except Exception: c.log_line('scelta del programma: ' + traceback.format_exc()[-300:]); return None
+        return p if p and os.path.exists(p) and (os.name != 'nt' or p.lower().endswith('.' + est)) else ''
+    except Exception: c.log_line('scelta di un file: ' + traceback.format_exc()[-300:]); return None
+
+
+def scegli_a_mano():
+    """il programma che apre le foto, scelto da chi usa SCN"""
+    T = 'SCN: choose the program that opens the photos'
+    return finestra(T, 'Programs', 'exe', os.environ.get('ProgramFiles', '')) if os.name == 'nt' else finestra(T, '', 'app' if sys.platform == 'darwin' else '', '/usr/bin')
 
 
 def _ambiente():

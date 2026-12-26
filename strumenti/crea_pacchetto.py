@@ -55,13 +55,13 @@ if UNIX:
                  'scn.ico', 'scn.icns', 'scn_icon.svg', 'scn_logo.svg']
 # (4.65) l'archivio di base del verso (le caratteristiche di 232 foto di chi ha fatto SCN) resta fuori. (4.66) Il giudice
 # del verso invece e' quello di questo PC, con le correzioni: solo numeri, nessuna foto (deciso dal team di SCN, the SCN team - 5.0)
-DIRS = ['python', 'py32', 'sane', 'sane_extra', 'temi', 'lingue', 'licenze', 'rullini']  # cartelle intere (senza __pycache__); sane_extra = driver aggiuntivi (3.77)
+DIRS = ['python', 'py32', 'sane', 'sane_extra', 'temi', 'lingue', 'licenze', 'rullini', 'lightroom']  # cartelle intere (senza __pycache__); sane_extra = driver aggiuntivi (3.77)
 MODELLI = ['yunet.onnx', 'resnet50_imagenet.onnx', 'verso.npz']
 SKIP_DIRS = {'__pycache__'}
 OBBLIGATORI = ['SCN.bat', 'server.py', 'core.py', 'engine.py', 'window.py', 'ui.html', 'secondo.html', 'python/python.exe',
                'python/pythonw.exe', 'py32/python.exe', 'modelli/yunet.onnx', 'modelli/verso.npz', 'README.txt', 'LEGGIMI.txt']
 if UNIX:
-    DIRS = ['temi', 'lingue', 'licenze', 'rullini']
+    DIRS = ['temi', 'lingue', 'licenze', 'rullini', 'lightroom']
     MODELLI = ['yunet.onnx', 'verso.npz']   # (4.19) la rete del verso (100 MB) la scarica SCN al primo avvio
     OBBLIGATORI = ['SCN.command', 'SCN.sh', 'requirements.txt', 'server.py', 'core.py', 'engine.py', 'upath.py', 'ui.html', 'secondo.html',
                    'modelli/yunet.onnx', 'modelli/verso.npz', 'README.txt', 'LEGGIMI.txt']
