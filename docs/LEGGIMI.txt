@@ -17,7 +17,7 @@ PRIMA VOLTA CON LO ZIP (pacchetto autonomo per Windows 10/11 a 64 bit)
   Problemi? In SCN: LOG > "report a problem" e manda lo zip che crea. Se SCN non si apre: DIAGNOSI.bat.
   Mac e Linux, e come fare il beta test: BETA.txt.
 
-NOVITA' 5.34 · APRI IN PHOTOSHOP E RITORNO, PSD A LIVELLI, CATALOGHI, SECONDO MONITOR, DIGITAL ICE, COOLSCAN, INSTALLER · IN PREPARAZIONE
+NOVITA' 5.34 · APRI IN PHOTOSHOP E RITORNO, PSD A LIVELLI, CATALOGHI, SECONDO MONITOR, DIGITAL ICE, COOLSCAN, INSTALLER
   - APRI IN PHOTOSHOP, O NEL PROGRAMMA CHE VUOI (apri_con.py). Il tasto con la freccia su ogni foto, nella barra delle foto selezionate e
     nel menu del tasto destro. Il programma si sceglie in SETTINGS > photo program; di serie SCN cerca Photoshop, poi PhotoCraft (il
     programma libero di ArtCraft), poi gli altri che conosce (Affinity, GIMP, Krita...). QUANDO SALVI LI', LA FOTO CAMBIA ANCHE IN SCN:
