@@ -123,10 +123,10 @@ LangString oDesk ${LANG_GERMAN} "Symbol auf dem Desktop"
 
 
 LangString fatto ${LANG_ENGLISH} "Connect the scanner, open SCN and press SCAN ALL.$\r$\n$\r$\nTo remove SCN: Windows Settings, Apps. Your photos always stay where they are."
-LangString fatto ${LANG_ITALIAN} "Collega lo scanner, apri SCN e premi SCANSIONA.$\r$\n$\r$\nPer rimuovere SCN: Impostazioni di Windows, App. Le tue foto restano sempre dove sono."
-LangString fatto ${LANG_FRENCH} "Branchez le scanner, ouvrez SCN et appuyez sur NUMÉRISER.$\r$\n$\r$\nPour désinstaller SCN : Paramètres de Windows, Applications. Vos photos restent toujours où elles sont."
-LangString fatto ${LANG_SPANISH} "Conecta el escáner, abre SCN y pulsa ESCANEAR.$\r$\n$\r$\nPara quitar SCN: Configuración de Windows, Aplicaciones. Tus fotos se quedan siempre donde están."
-LangString fatto ${LANG_GERMAN} "Scanner anschließen, SCN öffnen und SCANNEN drücken.$\r$\n$\r$\nSCN entfernen: Windows-Einstellungen, Apps. Deine Fotos bleiben immer, wo sie sind."
+LangString fatto ${LANG_ITALIAN} "Collega lo scanner, apri SCN e premi SCAN ALL.$\r$\n$\r$\nPer rimuovere SCN: Impostazioni di Windows, App. Le tue foto restano sempre dove sono."
+LangString fatto ${LANG_FRENCH} "Branchez le scanner, ouvrez SCN et appuyez sur SCAN ALL.$\r$\n$\r$\nPour désinstaller SCN : Paramètres de Windows, Applications. Vos photos restent toujours où elles sont."
+LangString fatto ${LANG_SPANISH} "Conecta el escáner, abre SCN y pulsa SCAN ALL.$\r$\n$\r$\nPara quitar SCN: Configuración de Windows, Aplicaciones. Tus fotos se quedan siempre donde están."
+LangString fatto ${LANG_GERMAN} "Scanner anschließen, SCN öffnen und SCAN ALL drücken.$\r$\n$\r$\nSCN entfernen: Windows-Einstellungen, Apps. Deine Fotos bleiben immer, wo sie sind."
 
 LangString oApri ${LANG_ENGLISH} "Open SCN now"
 LangString oApri ${LANG_ITALIAN} "Apri SCN adesso"

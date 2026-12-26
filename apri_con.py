@@ -292,7 +292,7 @@ def apri(nomi, ed):
             if not ff: return DICE[0](f'{male[0]} cannot be opened: {err}', 'err')
             try: lancia(ed['path'], ff)
             except Exception as x: _core().log_line(f'apri con {ed["path"]}: {x}'); return DICE[0](f'{ed["nome"]} does not start: choose another program in SETTINGS.', 'err')
-            DICE[0](f'{len(ff)} photo{"s" if len(ff) != 1 else ""} open in {ed["nome"]}. When you save there, the photo changes here too.' + (f' Not done: {", ".join(male)}: see log.txt.' if male else ''), 'warn' if male else 'ok')
+            DICE[0](f'{len(ff)} photo{"s" if len(ff) != 1 else ""} open in {ed["nome"]}. When you save there, the photo changes here too.' + (f' · Not done: {", ".join(male)}: see log.txt' if male else ''), 'warn' if male else 'ok')
     guarda(); t = threading.Thread(target=fa, daemon=True, name='apri-con'); t.start(); return t
 
 

@@ -202,7 +202,7 @@ def _a_lightcraft(p, ff, cat, album):
 
 
 def _detto(prog, cat, nuove, gia, male):
-    DICE[0](f'{nuove} photo{"s" if nuove != 1 else ""} added to {cat} in {prog}.' + (f' {gia} already there.' if gia else '') + (f' {male} not added.' if male else ''), 'warn' if male else 'ok')
+    DICE[0](f'{nuove} photo{"s" if nuove != 1 else ""} added to {cat} in {prog}' + (f' · {gia} already there' if gia else '') + (f' · {male} not added' if male else ''), 'warn' if male else 'ok')
 
 
 # ---- Lightroom
