@@ -444,6 +444,30 @@ Function apriScn
 FunctionEnd
 
 ; ------------------------------------------------------------------ partenza
+; una sola alla volta: due installazioni insieme, o una sopra una rimozione non ancora finita (che Windows lascia andare in sottofondo), si
+; cancellerebbero i file a vicenda. In silenzio si aspetta il proprio turno, fino a 5 minuti (codice 8); con la finestra lo si dice
+!macro UNO_SOLO
+  System::Call 'kernel32::CreateMutex(p 0, i 0, t "Local\SCN_installazione") p .R8'
+  ${Do}
+    ${If} ${Silent}
+      System::Call 'kernel32::WaitForSingleObject(p R8, i 300000) i .R9'
+    ${Else}
+      System::Call 'kernel32::WaitForSingleObject(p R8, i 3000) i .R9'
+    ${EndIf}
+    ${If} $R9 != 258                              ; 258 = occupato. Libero, o chi lo teneva e' finito: tocca a noi, fino alla chiusura
+      ${Break}
+    ${EndIf}
+    ${If} ${Silent}
+      SetErrorLevel 8
+      Quit
+    ${EndIf}
+    ${If} ${Cmd} `MessageBox MB_ICONEXCLAMATION|MB_RETRYCANCEL "$(eUnaSola)" IDCANCEL`
+      SetErrorLevel 8
+      Quit
+    ${EndIf}
+  ${Loop}
+!macroend
+
 Function .onInit
   ${IfNot} ${RunningX64}
     MessageBox MB_ICONSTOP "$(e64)" /SD IDOK
@@ -463,6 +487,7 @@ Function .onInit
     SetErrorLevel 3
     Quit
   ${EndIf}
+  !insertmacro UNO_SOLO
   SetRegView 64
   SetShellVarContext current
   ReadRegStr $0 HKLM "SOFTWARE\Microsoft\Windows NT\CurrentVersion" CurrentBuildNumber
@@ -770,6 +795,7 @@ FunctionEnd
 
 ; ------------------------------------------------------------------ disinstallazione
 Function un.onInit
+  !insertmacro UNO_SOLO
   SetRegView 64
   SetShellVarContext current
   StrCpy $Dati 1

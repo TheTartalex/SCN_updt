@@ -284,3 +284,8 @@ LangString eArm ${LANG_ITALIAN} "Su un PC con processore ARM a SCN serve Windows
 LangString eArm ${LANG_FRENCH} "Sur un PC à processeur ARM, SCN a besoin de Windows 11."
 LangString eArm ${LANG_SPANISH} "En un PC con procesador ARM, SCN necesita Windows 11."
 LangString eArm ${LANG_GERMAN} "Auf einem PC mit ARM-Prozessor braucht SCN Windows 11."
+LangString eUnaSola ${LANG_ENGLISH} "SCN is already being installed or removed in another window. Let it finish and close it, then retry."
+LangString eUnaSola ${LANG_ITALIAN} "SCN si sta già installando o rimuovendo in un’altra finestra. Aspetta che finisca e chiudila, poi riprova."
+LangString eUnaSola ${LANG_FRENCH} "SCN est déjà en cours d’installation ou de suppression dans une autre fenêtre. Laissez-la terminer, fermez-la, puis réessayez."
+LangString eUnaSola ${LANG_SPANISH} "SCN ya se está instalando o quitando en otra ventana. Espera a que termine, ciérrala y vuelve a intentarlo."
+LangString eUnaSola ${LANG_GERMAN} "SCN wird bereits in einem anderen Fenster installiert oder entfernt. Lass es fertig werden, schließe es und versuche es dann erneut."
