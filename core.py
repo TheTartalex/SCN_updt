@@ -5096,14 +5096,15 @@ def _rest_finish(r, rf, a, p, gray, info, ctx=None):
         if p['quanto'] < 1 and info.get('colori') is not None: info['colori']['quanto'] = p['quanto']
     elif 'colori' in info:
         del info['colori']
-    e = p.get('esperto'); c = ctx if ctx is not None else {}; L = c.get('L') or {}; dpi = L.get('dpi') or 600
+    e = p.get('esperto'); c = ctx if ctx is not None else {}; L = c.get('L') or {}; dpi = L.get('dpi') or 600; T = c.get('tappa') or (lambda *a: None)      # (5.34) il PSD a livelli vuole vedere ogni passaggio
+    if rf is not None: T('restauro', r)
     if e and e.get('film') and L.get('reg'):                  # (5.32) i comandi della pellicola, cambiati dopo la scansione
         import film
         r0 = r; r = film.ritocca(r, L['reg'], e['film'], dpi, c.get('sc', 1.0) >= 1)
-        if r is not r0: info['esperto'] = True
+        if r is not r0: info['esperto'] = True; T('film', r)
     rg = p.get('reg') or {}
     if any(float(v or 0) for v in rg.values()):
-        r = restore.adjust(r, a, rg); info['regolazioni'] = {k: v for k, v in rg.items() if v}
+        r = restore.adjust(r, a, rg); info['regolazioni'] = {k: v for k, v in rg.items() if v}; T('luce', r)
     if e:                                                     # (5.32) modalita' esperto
         import esperto
         c['prima'] = r
@@ -5141,21 +5142,58 @@ def rest_su(g, a, dpi, p, gray=False, sc=1.0):
     return esperto.a8(_rest_finish(g, rf, a, p, gray, info, {'L': {'g': g, 'dpi': dpi}, 'sc': sc, 'sp': 'srgb'}))
 
 
+def _master16(name, L):
+    """(5.32) il master a 16 bit di questa foto, BGR; None se non c'e' o non e' piu' lei (L = la foto aperta da _rest_load)"""
+    import film
+    m = os.path.join(DIR_MASTER, name + '.tif')
+    if not os.path.exists(m): return None
+    g = film.tiff_grigio(m)                                   # (di TheTartalex) il master in bianco e nero ha un canale solo
+    if g is not None: g = cv2.cvtColor(np.ascontiguousarray(g if g.ndim == 2 else g[..., 0]), cv2.COLOR_GRAY2BGR)
+    else:
+        g = cv2.imdecode(np.fromfile(m, np.uint8), cv2.IMREAD_UNCHANGED)
+        g = None if g is None or g.ndim != 3 else np.ascontiguousarray(g[..., :3])
+    if g is None or g.dtype != np.uint16 or g.shape != L['g'].shape: return None
+    s = max(1, int((g.shape[0] * g.shape[1] / 2e6) ** 0.5)); q = np.abs((g[::s, ::s] >> 8).astype(np.int32) - L['g'][::s, ::s])[L['a'][::s, ::s] > 250]
+    return g if q.size and q.mean() <= 1.0 else None          # un altro taglio, o girata dopo
+
+
+def rest_strati(name, tappa, sedici=True):
+    """(5.34) i passaggi della foto finita, uno per uno, a 16 bit: tappa('base', la foto dello scanner, L), poi tappa(che cosa, com'e' dopo, i valori).
+    sedici: si parte dal master, se c'e'. Le immagini sono BGR; la foto in bianco e nero ha i tre canali uguali"""
+    import restore, film, esperto
+    L = _rest_load(name)
+    if L is None: raise RuntimeError('no such photo')
+    rj = L['rj']; p = rest_params(name, rj); e = p.get('esperto'); a = L['a']; back = LY.is_back(name); g = L['g'] if L.get('film') else _master16(name, L) if sedici else None
+    m16 = g is not None; g = g if m16 else L['g']; gray = L['gray']; M = colour.pipeline('stampe') if m16 and not L.get('film') and rj and not rj.get('params') and not gray else None; sp = colour.SETTINGS.get('space', 'srgb')
+    def T(cosa, r):
+        r = esperto.a16(r)
+        if M is not None: r = colour.convert(r, 'stampe')
+        if gray: r = cv2.cvtColor(cv2.cvtColor(r, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
+        tappa(cosa, r, e)
+    tappa('base', esperto.a16(g), L)
+    if M is not None: g = film._matrice(g, M, sp, True)
+    ai = (e or {}).get('ai') or 0; fr = rest_rete(name)
+    if ai and os.path.exists(fr):
+        q = cv2.imdecode(np.fromfile(fr, np.uint8), cv2.IMREAD_UNCHANGED)
+        if q is not None and q.shape == g.shape: g = _mischia(g, q, ai); T('ai', g)
+        del q
+    with _RC_LOCK:
+        restore.FINE.on = m16 and not L.get('film')
+        try:
+            if p['polvere']: g = restore.dust(g, a, L['dpi'], strength=p['forza'], info={}, back=back, skip=p['tieni'], extra=p['aggiungi']); T('polvere', g)
+            rf = restore.fade(g, a, info={}, back=back) if p['restauro'] else None
+            _rest_finish(g, rf, a, p, gray, {}, {'L': L, 'sp': 'srgb' if M is not None else None, 'tappa': T})
+        finally: restore.FINE.on = False
+
+
 def _rest_16(name, p, L, rj=None):
     """(5.32) lo stesso restauro rifatto sul master a 16 bit: una curva ripida su 8 bit lascerebbe gli scalini. None se il
     master non c'e' (o non e' piu' questa foto). rj: i dati del restauro com'e' adesso nel file (copie a 16 bit)"""
     import restore, film
-    m = os.path.join(DIR_MASTER, name + '.tif'); a = L['a']
-    if not os.path.exists(m): return None
+    a = L['a']
     try:
-        g = film.tiff_grigio(m)                               # (di TheTartalex) il master in bianco e nero ha un canale solo
-        if g is not None: g = cv2.cvtColor(np.ascontiguousarray(g if g.ndim == 2 else g[..., 0]), cv2.COLOR_GRAY2BGR)
-        else:
-            g = cv2.imdecode(np.fromfile(m, np.uint8), cv2.IMREAD_UNCHANGED)
-            g = None if g is None or g.ndim != 3 else np.ascontiguousarray(g[..., :3])
-        if g is None or g.dtype != np.uint16 or g.shape != L['g'].shape: return None
-        s = max(1, int((g.shape[0] * g.shape[1] / 2e6) ** 0.5)); q = np.abs((g[::s, ::s] >> 8).astype(np.int32) - L['g'][::s, ::s])[a[::s, ::s] > 250]
-        if not q.size or q.mean() > 1.0: return None                          # un altro taglio, o girata dopo
+        g = _master16(name, L)
+        if g is None: return None
         ai = (p.get('esperto') or {}).get('ai') or 0; fr = rest_rete(name)
         if ai and os.path.exists(fr):
             q = cv2.imdecode(np.fromfile(fr, np.uint8), cv2.IMREAD_UNCHANGED)
@@ -5483,6 +5521,8 @@ def rename_orig(a_, b_):
         if os.path.exists(src):
             try: os.replace(src, os.path.join(d_, b_ + suf))
             except OSError: log_line(f'copia {a_} -> {b_}: ' + traceback.format_exc()[-200:])
+    try: import apri_con; apri_con.rinomina(a_, b_)             # (5.34) anche il suo PSD
+    except Exception: log_line(f'file di Photoshop {a_} -> {b_}: ' + traceback.format_exc()[-200:])
     for fn_, lk_ in ((TAGLI_FILE, _TAGLI_LOCK), (TIPI_FILE, None)):
         try:
             if lk_ is not None: lk_.acquire()
