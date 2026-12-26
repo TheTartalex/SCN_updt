@@ -185,6 +185,7 @@ class Hub:
         self.preview = None; self.preview_ver = 0; self.preview_size = None
         self.preview_raw = None; self.film_live = False; self.film_geo = []; self.film_pv = None; self.film_kind = None
         self.boxes = []; self.bg = None; self.contrast = None; self.reviewed = False; self.source = None
+        self.viste = set(); self.secondo = {'name': None, 'params': None, 'box': None}; self.zona = None      # (5.34) il secondo monitor
         self.preview_img = None                            # (3.49) anteprima vera, per il clic sulla foto
         self.ready = False                                # True quando la pulizia iniziale dello scanner e' finita
         sc = self.state.setdefault('scanner', {'backend': 'wia', 'id': None, 'name': ''})
@@ -330,7 +331,7 @@ class Hub:
                         results=self.results[:60], contrast=self.contrast, reviewed=self.reviewed,
                         t0=self.job_t0, pending_fronts=len(self.fronts()), device=self.device_json(),
                         first_run=not self.state.get('setup_done'), film_preview=self.film_live,
-                        has_raw=self.preview_raw is not None, film_geo=self.film_geo, fkind=getattr(self, 'film_kind', None), feeder=self.feeder(),
+                        has_raw=self.preview_raw is not None, film_geo=self.film_geo, fkind=getattr(self, 'film_kind', None), feeder=self.feeder(), viste=len(self.viste), due=bool(self.state.get('due')), secondo=self.secondo, zona=dict(q=self.zona['q'], dpi=self.zona['dpi']) if self.zona and self.zona['pv'] == self.preview_ver else None,
                         nomi=core.nomi_load(), iptc=__import__('iptc').segnate(), rit=rit_json(), layout=LY.public_info(), update=dict(UPDATE) or None, agg=agg_json(), cond=cond_json())                         # (5.29) versione nuova                                                        # (5.03) i nomi dell'archivio per la pagina
 
     def feeder(self):
@@ -447,7 +448,7 @@ class Hub:
         out = []
         for b in self.boxes:
             (cx, cy), (w, h), a = b['rect']
-            out.append(dict(cx=cx, cy=cy, w=w, h=h, a=a, on=b['on'], state=b.get('state', 'todo' if b['on'] else 'off'), fi=b.get('fi'), pv=b.get('pv')))
+            out.append(dict(cx=cx, cy=cy, w=w, h=h, a=a, on=b['on'], state=b.get('state', 'todo' if b['on'] else 'off'), fi=b.get('fi'), pv=b.get('pv'), name=b.get('name')))
         return out
 
     def fronts(self):
@@ -625,6 +626,15 @@ class Hub:
         if self.busy or not self.film_live: return
         self.set_busy(True); self.worker.jobs.put((job, {}))
 
+    def cmd_zona(self, q):
+        """(5.34) dal secondo monitor: la zona inquadrata sul vetro (parti da 0 a 1) si rilegge nitida"""
+        if self.busy: return {'ok': False, 'msg': 'BUSY'}
+        if self.film_live or self.source or self.preview is None or core.CFG.get('backend') == 'cartella': return {'ok': False, 'msg': 'ONLY FOR PRINTS ON THE GLASS'}
+        x, y = (max(0.0, min(.98, _num(v, 0))) for v in q[:2]); w, h = max(.02, min(1 - x, _num(q[2], 1))), max(.02, min(1 - y, _num(q[3], 1)))
+        bw, bh = self.preview_size[0] / core.PREVIEW_DPI, self.preview_size[1] / core.PREVIEW_DPI; lim = min(600, self.print_max(), 3600 / max(w * bw, h * bh))
+        dpi = max((d for d in (150, 200, 300, 400, 600) if d <= lim), default=150)
+        self.set_busy(True); self.worker.jobs.put(('zona', dict(area=[x * bw, y * bh, w * bw, h * bh], dpi=dpi, q=[x, y, w, h], pv=self.preview_ver))); return {'ok': True, 'dpi': dpi}
+
     def cmd_espelli(self):
         """(5.34) EJECT: la pellicola o la diapositiva esce dal caricatore"""
         if self.busy or not self.feeder(): return
@@ -656,6 +666,8 @@ class Hub:
                 self.push('speed', tab=core.film_speed())
         elif kind == 'frac':
             self.push('frac', **kw)
+        elif kind == 'zona':                                 # (5.34)
+            self.zona = kw; self.push('zona', q=kw['q'], dpi=kw['dpi'])
         elif kind == 'scanner_stuck':
             self.push('scanner_stuck', on=bool(kw.get('on')))
         elif kind == 'preview':
@@ -668,7 +680,7 @@ class Hub:
             self.set_status(kw['text'])
         elif kind == 'done_one':
             if 0 <= kw['idx'] < len(self.boxes):
-                self.boxes[kw['idx']]['state'] = 'done'; self.push('box_state', idx=kw['idx'], state='done')
+                self.boxes[kw['idx']].update(state='done', name=kw['name']); self.push('box_state', idx=kw['idx'], state='done', name=kw['name'])      # (5.34) il nome: il secondo monitor sa che foto e'
             self.progress = (min(self.progress[0] + 1, self.progress[1]), self.progress[1])
             self.push('progress', i=self.progress[0], n=self.progress[1])
             r = dict(name=kw['name'], note=kw.get('note', ''), warn=bool(kw.get('warn')), k=kw['k'], secs=kw['secs'],
@@ -1401,14 +1413,19 @@ def rest_thumb(name):
     return dst
 
 
-def view_jpeg(name, src, w):
-    """foto intera rimpicciolita su fondo scuro, per il confronto: src 'orig' (pronte) o 'rest' (restaurate)"""
-    # (3.60) originale in 'originali' e restaurata in 'pronte'; le foto della 3.58-3.59: originale in pronte, copia in restaurate
+def _view_file(name, src):
     fp = film_paths(name)
     if fp: f = fp[1] if src == 'rest' else core.rest_files(name)[1][:-4] + '.jpg'     # (5.32) pellicola: il JPG di adesso e quello com'era
     else: f = os.path.join(core.DIR_REST if src == 'rest' else core.DIR_ORIG, name + '.png')
     if not os.path.exists(f): f = fp[1] if fp else os.path.join(DIR_PRONTE, name + '.png')
-    if not os.path.exists(f): return None
+    return f if os.path.exists(f) else None
+
+
+def view_jpeg(name, src, w):
+    """foto intera rimpicciolita su fondo scuro, per il confronto: src 'orig' (pronte) o 'rest' (restaurate)"""
+    # (3.60) originale in 'originali' e restaurata in 'pronte'; le foto della 3.58-3.59: originale in pronte, copia in restaurate
+    f = _view_file(name, src)
+    if not f: return None
     # (5.0) il confronto riaperto (o la stessa foto chiesta di nuovo) non rifa' tutto: si tiene l'ultima manciata di JPEG,
     # riconosciuti da file, data di modifica, peso e misura (un file cambiato ha un'altra chiave e si rifa')
     try:
@@ -1955,7 +1972,12 @@ class Handler(BaseHTTPRequestHandler):
                 pagina = open(os.path.join(HERE, 'ui.html'), 'rb').read()      # (5.32) con la lingua scelta con la bandierina, se SCN la sa
                 return self._send(200, pagina.replace(b'<html lang="en">', f'<html lang="en" data-lingua="{lingua.scelta()}">'.encode(), 1), 'text/html; charset=utf-8')
             if p == '/events':
-                return self.events()
+                v_ = parse_qs(u.query).get('secondo'); return self.events(v_[0][:40] if v_ else None)
+            if p == '/secondo':                                     # (5.34) la finestra del secondo monitor: carattere e lingua sono quelli della pagina di sempre
+                import lingua
+                ui = open(os.path.join(HERE, 'ui.html'), encoding='utf-8').read(); car = re.search(r"@font-face\{font-family:'Inter SCN'[^}]*\}", ui); lg = re.search(r'<svg viewBox="0 0 2272\.63.*?</svg>', ui, re.S)
+                pag = open(os.path.join(HERE, 'secondo.html'), encoding='utf-8').read().replace('/*CARATTERE*/', car.group(0) if car else '').replace('<!--LOGO-->', lg.group(0) if lg else 'SCN')
+                return self._send(200, pag.replace('data-lingua=""', f'data-lingua="{lingua.scelta()}"', 1), 'text/html; charset=utf-8')
             if p == '/api/temi':
                 return self._send(200, {'temi': list_themes()})
             if p.startswith('/temi/') and p.endswith('.css'):
@@ -2148,6 +2170,27 @@ class Handler(BaseHTTPRequestHandler):
             elif p == '/api/rescan': h.cmd_rescan()
             elif p == '/api/stop': h.cmd_stop()
             elif p == '/api/espelli': h.cmd_espelli()
+            elif p == '/api/zona': return self._send(200, h.cmd_zona(data.get('q') if isinstance(data.get('q'), list) and len(data['q']) == 4 else [0, 0, 1, 1]))
+            elif p == '/api/secondo':                            # (5.34) la finestra di sempre dice al secondo monitor che cosa mostrare
+                if data.get('via'):
+                    for q_ in list(h.viste):
+                        if q_.vista == data['via']: q_.put(None)
+                if 'aperta' in data: h.state['due'] = bool(data['aperta']); save_state(h.state)
+                if any(k in data for k in ('name', 'box')):
+                    n_ = data.get('name'); h.secondo = {'name': os.path.basename(n_) if isinstance(n_, str) and n_ else None, 'params': data.get('params') if isinstance(data.get('params'), dict) else None, 'box': data.get('box') if isinstance(data.get('box'), int) else None}
+                    h.push('secondo', secondo=h.secondo)
+            elif p == '/api/secondo_img':
+                import secondo
+                q_ = [_num(v, 0) for v in (data.get('q') or [0, 0, 1, 1])][:4]; mx_ = int(max(200, min(3000, _num(data.get('max'), 1600)))); nm = os.path.basename(data.get('name') or '')
+                try:
+                    if not nm: return self._send(200, secondo.vetro(h, q_, mx_))
+                    fo, fr = _view_file(nm, 'orig'), _view_file(nm, 'rest')
+                    if not fr: return self._send(200, {'ok': False})
+                    return self._send(200, secondo.foto(core, fo, fr, nm, data.get('params') if isinstance(data.get('params'), dict) else None, q_, mx_, bool(data.get('prima'))))
+                except Exception as e:
+                    log_line('secondo monitor: ' + traceback.format_exc()[-400:]); return self._send(200, {'ok': False, 'error': str(e)[:200]})
+            elif p == '/api/monitor':
+                import secondo; return self._send(200, {'profilo': secondo.profilo_monitor(_num(data.get('x'), 0), _num(data.get('y'), 0))})
             elif p == '/api/lingua':                         # (5.32) la bandierina in alto
                 import lingua; lingua.scegli(data.get('lingua'))
             elif p == '/api/settings':
@@ -2279,10 +2322,10 @@ class Handler(BaseHTTPRequestHandler):
                     return (bool(o.get('on')) == bool(b['on']) and abs(ox - b['cx']) < 0.6 and abs(oy - b['cy']) < 0.6
                             and abs(ow - b['w']) < 0.6 and abs(oh - b['h']) < 0.6 and abs(oa - b['a']) < 0.2)
                 for b in data.get('boxes', []):
-                    st_ = 'todo' if b['on'] else 'off'
+                    st_ = 'todo' if b['on'] else 'off'; nome_ = None
                     for o in h.boxes:
-                        if _same(o, b) and o.get('state') in ('done', 'todo', 'off'): st_ = o['state']; break
-                    nb.append({'rect': ((b['cx'], b['cy']), (b['w'], b['h']), b['a']), 'on': bool(b['on']), 'state': st_,
+                        if _same(o, b) and o.get('state') in ('done', 'todo', 'off'): st_ = o['state']; nome_ = o.get('name'); break
+                    nb.append({'name': nome_, 'rect': ((b['cx'], b['cy']), (b['w'], b['h']), b['a']), 'on': bool(b['on']), 'state': st_,
                                'fi': b.get('fi') if isinstance(b.get('fi'), int) else None, 'pv': b.get('pv')})
                 h.boxes = nb; h.reviewed = True; h.push('boxes', boxes=h.boxes_json())
             elif p == '/api/log':
@@ -2872,10 +2915,13 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             if blocca: blocca.release()
 
-    def events(self):
-        q = queue.Queue()
-        with HUB.lock: HUB.clients.append(q)
-        HUB.pinged = True; HUB.last_ping = time.time()
+    def events(self, vista=None):
+        q = queue.Queue(); q.vista = vista
+        with HUB.lock:
+            HUB.clients.append(q)
+            if vista: HUB.viste.add(q)                          # (5.34) il secondo monitor guarda e basta: da solo non tiene acceso SCN
+        if vista: HUB.push('viste', n=len(HUB.viste))
+        else: HUB.pinged = True; HUB.last_ping = time.time()
         try:
             self.send_response(200)
             self.send_header('Content-Type', 'text/event-stream'); self.send_header('Cache-Control', 'no-store')
@@ -2884,6 +2930,7 @@ class Handler(BaseHTTPRequestHandler):
             while True:
                 try:
                     msg = q.get(timeout=10)
+                    if msg is None: break                       # (5.34) la seconda finestra ha detto che si chiude
                     self.wfile.write(f'data: {msg}\n\n'.encode())
                 except queue.Empty:
                     self.wfile.write(b': ka\n\n')
@@ -2893,6 +2940,8 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             with HUB.lock:
                 if q in HUB.clients: HUB.clients.remove(q)
+                HUB.viste.discard(q)
+            if vista: HUB.push('viste', n=len(HUB.viste))
 
 
 # ------------------------------------------------------------------ avvio
@@ -3319,7 +3368,7 @@ def watchdog():
     told = False
     while True:
         time.sleep(5)
-        if HUB.clients:
+        if len(HUB.clients) > len(HUB.viste):
             HUB.last_ping = time.time(); HUB.pinged = True; told = False
         gone = time.time() - HUB.last_ping
         if not HUB.pinged or gone < 25: continue

@@ -1922,7 +1922,7 @@ header .ubtn:focus-visible,header .tabs button:focus-visible{outline:0!important
 .cside .xdet{height:190px;overflow:hidden;background:var(--g1,#1b1b1a);cursor:grab;position:relative}.cside .xdet:active{cursor:grabbing}.cside .xdet img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);user-select:none;image-rendering:auto}
 #cmpSide #xpFilP{width:100%}
 #cmpView.pesca,#cmpView.pesca *{cursor:crosshair!important}
-#ov.neu,#ov.neu *{cursor:crosshair!important}.xneu{margin-bottom:8px}.xneu .li,#fNeu .li{width:13px;height:13px;margin-right:6px;vertical-align:-2px}#fNeu{margin-left:4px}#fNeu.on{background:var(--acc);color:#fff}
+#ov.neu,#ov.neu *{cursor:crosshair!important}#bDue .due{width:7px;height:7px;border:1.5px solid currentColor;display:inline-block;margin-right:7px;flex:none}#bDue.on .due{background:var(--acc);border-color:var(--acc)}.xneu{margin-bottom:8px}.xneu .li,#fNeu .li{width:13px;height:13px;margin-right:6px;vertical-align:-2px}#fNeu{margin-left:4px}#fNeu.on{background:var(--acc);color:#fff}
 #cmpSide .oseg button{min-width:0;padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #cmpSide #xpAiB{width:100%}
 /* (5.33) ANIMATION: il palco a sinistra (vista, comandi, pellicola), al centro la stessa colonna di PHOTOS (schermo, righe, la misura e la velocita', i tasti),
@@ -2298,6 +2298,7 @@ body.anim.anedita #anOut{display:none!important}body.anim.anedita main{grid-temp
       <button class="ubtn" id="bRead" title="Reading: the OCR readers for the writing on the backs (ITA-OCR, olmOCR) and the AI that describes the fronts. Everything runs on this PC"><svg class="ic ic16" viewBox="0 0 16 16" aria-hidden="true"><g transform="translate(0 0)"><path d="M3 1.8h7l3 3v9.4H3zM9.7 1.8v3.3H13M5.5 8.2h5M5.5 10.8h5"/></g></svg>Reading</button>
       <button class="ubtn dlb" id="dlBadge" hidden title="A reader is being installed: click to see it in READING"><span class="spin"></span><span id="dlTxt"></span><b id="dlFill"></b></button>
       <button class="ubtn" data-open="arrivo" id="bArr" title="Folder where you save scans made with other programs" style="display:none"><svg class="ic ic16" viewBox="0 0 16 16" aria-hidden="true"><g transform="translate(0 0.29)"><path d="M8 1.8v7.4M4.9 6.2 8 9.3l3.1-3.1M1.8 9.6v4h12.4v-4"/></g></svg>Inbox</button>
+                                    <button class="ubtn" id="bDue" title="SECOND SCREEN: a window with only the pictures for your other monitor, better if it is the calibrated one. The whole glass or film, and the photo you choose, large, with your changes live. Click again to close it"><i class="due"></i>2nd screen</button>
                                     <button class="ubtn" id="bSet" title="Settings of the program: language, look, AI models, updates"><svg class="ic ic16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h12M2 8h12M2 11.5h12M5 2.8v3.4M11 6.3v3.4M7 9.8v3.4"/></svg>Settings</button>
                                     <button class="ubtn" id="bRep" title="Something wrong, or an idea? Write it and send: it reaches the SCN team with the technical log"><svg class="ic ic16" viewBox="0 0 16 16" aria-hidden="true"><g transform="translate(0 -0.6)"><path d="M2.5 3h11v8.2H7.2L3.6 14V11.2H2.5zM8 5.2v3M8 9.6v.4"/></g></svg>Report</button>
                                     <button class="ubtn mode" id="bMode" title="Light / dark look" aria-label="Light or dark look"><svg class="mi" viewBox="0 0 16 16" aria-hidden="true"></svg></button>
@@ -3145,7 +3146,7 @@ function handle(m){
       Object.assign(S,{busy:m.busy,health:m.health,scanner:m.scanner,t0:m.t0,progress:m.progress,reviewed:m.reviewed,settings:m.settings,results:m.results||[],nomi:m.nomi||{},iptc:m.iptc||{},counter:m.counter,pending:m.pending_fronts});
       $('#ver').textContent = m.version; S.agg=m.agg; S.cond=m.cond; paintAgg(); paintCond(); if(m.update) showUpdate(m.update);
       ritMod(m.rit); selPaint();
-      S.boxes = m.boxes||[]; if(m.preview_size) S.size = m.preview_size; S.film=!!m.film_preview; S.hasRaw=!!m.has_raw; S.geo=m.film_geo||[]; S.fkind=m.fkind||null; S.feeder=m.feeder||null;
+      S.boxes = m.boxes||[]; if(m.preview_size) S.size = m.preview_size; S.film=!!m.film_preview; S.hasRaw=!!m.has_raw; S.geo=m.film_geo||[]; S.fkind=m.fkind||null; S.feeder=m.feeder||null; dueViste(m.viste||0,!!m.due);
       if(m.device){ S.device=m.device; paintDevice() }
       if(m.first_run && !$('#devm').classList.contains('on')) openDevs('first');
       if(m.preview) loadPreview(m.preview);
@@ -3165,6 +3166,7 @@ function handle(m){
       S.size=m.size; S.boxes=m.boxes; S.reviewed=m.reviewed; S.film=!!m.film; S.hasRaw=!!m.has_raw; S.geo=m.geo||[]; S.fkind=m.fkind||null; S.feeder=m.feeder||null; selBox=-1;
       loadPreview(m.ver); paintBoxes(); paintBusy(); paintDevice(); fitBed(); paintSettings(); paintFilmCtl(); setDpi(curDpi()); break;
     case 'boxes': S.boxes=m.boxes; paintBoxes(); paintBusy(); paintPick(); if(isFilm()) setDpi(curDpi()); break;
+    case 'viste': dueViste(m.n); break;                                   // (5.34) il secondo monitor si e' aperto o chiuso
     case 'pick_hint': pickAuto=!!m.auto; paintPick(); toast('CLICK ON THE PHOTO'); break;
     case 'box_state': if(S.boxes[m.idx]){ S.boxes[m.idx].state=m.state; paintBoxes(); paintLamp() } break;
     case 'result': S.results.unshift(m.result); addCard(m.result, true); trayCount(); break;
@@ -4260,7 +4262,7 @@ async function openCmp(name){
   $('#cmpRest').src=`/view/${encodeURIComponent(name)}?src=rest&w=${w}&v=${v}`;
   cmpModeSet('compare'); clearTimeout(CM.t); CM.t=null; CM.su=false; $('#cmpMode').classList.add('vivo'); cmpModeVivo(false, 1800);
   try{ cmpData=await (await fetch('/api/rest?name='+encodeURIComponent(name))).json() }catch(e){ cmpData=null }
-  rpInit(name, cmpData);
+  rpInit(name, cmpData); secInvia();
   const n=(cmpData&&cmpData.punti||[]).length;
   const cmpLbl=(t,tok)=>`<span>${t}</span> · <span class="notr">${dirLabel(cmpData&&cmpData.film&&tok==='pronte'? 'cut_film' : REST_KEY[tok]||tok).replace(/[&<>]/g,'')}</span>`;   // (5.03) cartella vera del profilo, non tradotta
   $('#cmpTL').innerHTML=cmpLbl('ORIGINAL', cmpData&&cmpData.orig_dir||'originali'); $('#cmpTR').innerHTML=cmpLbl('RESTORED', cmpData&&cmpData.rest_dir||'pronte');
@@ -4275,7 +4277,7 @@ async function openCmp(name){
 function closeCmp(){ if(!RP.dirty) return closeCmpNow(); if($('#cmpAsk').classList.contains('on')) return; click(900,.02); $('#cmpAsk').classList.add('on'); $('#cmpAskY').focus() }
 function cmpAskOpen(){ return $('#cmpAsk').classList.contains('on') }
 function cmpAskCancel(){ $('#cmpAsk').classList.remove('on') }
-function closeCmpNow(){ $('#cmpAsk').classList.remove('on'); $('#cmp').classList.remove('on'); $('#cmpOrig').src=''; $('#cmpRest').src=''; RP.name=null; RP.dirty=false; xpPesca('') }
+function closeCmpNow(){ $('#cmpAsk').classList.remove('on'); $('#cmp').classList.remove('on'); $('#cmpOrig').src=''; $('#cmpRest').src=''; RP.name=null; RP.dirty=false; xpPesca(''); secInvia() }
 // (4.69) PANNELLO R: un piccolo Lightroom per il restauro di questa foto. Polvere (forza, puntini da lasciare o da
 // togliere a mano), restauro dei colori (quanto), cosa e' cambiato, applica. L'originale non si tocca mai.
 const RP={name:null, p:null, p0:null, dirty:false, tool:'', addmm:0.6, seq:0, data:null, t:null, z:1, mapOn:false, last:null};
@@ -4374,12 +4376,12 @@ function rpSpots(){ const D=RP.data, svg=$('#cmpSvg'); if(!D||!D.size) return; c
   svg.innerHTML = (D.punti||[]).map(([x,y,r])=>sq(x,y,r,'#e6332a')).join('') + (D.tenuti||[]).map(([x,y,r])=>sq(x,y,r,'#ffffff',true)).join('')
     + (D.aggiunti||[]).map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${Math.max(r*0.8, m*0.6)}" fill="none" stroke="#28c85a" stroke-width="${sw}"/>`).join('') }
 function rpChange(){ RP.dirty=true; $('#cmpTRi').hidden=true; rpPaint(); clearTimeout(RP.t); RP.t=setTimeout(rpTry, 150) }   // (5.08) l'anteprima ora e' veloce: si aspetta meno
-async function rpTry(){ if(!RP.name) return; const q=++RP.seq; $('#cmpBusy').hidden=false;
+async function rpTry(){ if(!RP.name) return; const q=++RP.seq; $('#cmpBusy').hidden=false; if(!XP.azione) secInvia();
   const w=Math.min(3000, Math.round(Math.max(innerWidth, innerHeight)*(devicePixelRatio||1)));
   let r=null; try{ r=await (await fetch('/api/rest_try',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:RP.name, params:RP.p, w, esp:xpChiede()})})).json() }catch(_){ }
   if(q!==RP.seq) return; $('#cmpBusy').hidden=true;
   if(!r||!r.ok){ XP.inviata=null; toast('RESTORE: '+((r&&r.error)||'not possible')); return }
-  xpArriva(r);
+  const az=!!XP.inviata; xpArriva(r); if(az) secInvia();
   RP.last=r; $('#cmpRest').src=RP.mapOn&&r.mappa? r.mappa : r.img; RP.data={punti:r.punti, tenuti:r.tenuti, aggiunti:r.aggiunti, size:r.size, info:r.info, dpi:r.dpi};
   $('#cmpSum').textContent=r.summary||''; rpPaint(); cmpTileSoon() }
 $('#rpDust').onclick=()=>{ if(!RP.p) return; click(1500,.02); RP.p.polvere=!RP.p.polvere; rpChange() };
@@ -4644,6 +4646,16 @@ $('#xpClip').onclick=()=>{ if(!xpE()) return; click(1500,.02); XP.tagli=!XP.tagl
 $('#xpCurP').onclick=e=>{ const b=e.target.closest('button'); if(!b||!xpE()) return; click(1500,.02); xpE().curve[XP.can]=({s1:[[0,0],[64,54],[192,202],[255,255]],s2:[[0,0],[64,42],[192,214],[255,255]],su:[[0,0],[118,148],[255,255]],giu:[[0,0],[138,108],[255,255]]})[b.dataset.p]; XP.sel=-1; xpPaint(); rpChange() };
 $('#xpPick').onclick=$('#xpDetP').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; click(1500,.02); xpPesca(XP.pesca===b.dataset.a? '' : b.dataset.a) };
 $('#xpEye').onclick=()=>{ click(1500,.02); xpPesca(XP.pesca==='occhio'? '' : 'occhio') };
+/* (5.34) SECONDO MONITOR: secondo.html mostra il vetro e la foto; qui il tasto e "che cosa sto guardando" */
+let DUE=null, dueN=0, dueSel=null; function secInvia(){ if(!dueN) return; const n=RP.name, o={name:n||null, params:n? RP.p : null, box:selBox>=0? selBox : null}; post('/api/secondo',o) }
+function dueViste(n, prima){ const era=dueN; dueN=n; $('#bDue').classList.toggle('on',n>0); if(n>era&&n>0) secInvia(); if(prima!==undefined&&prima&&!n&&!dueViste.fatto){ dueViste.fatto=true; dueApri(true) } }
+async function dueApri(sola){ for(let i=0;i<20&&sola&&!(window.pywebview&&window.pywebview.api&&window.pywebview.api.secondo);i++) await new Promise(r=>setTimeout(r,150));
+  const a=window.pywebview&&window.pywebview.api; if(a&&a.secondo){ const r=await a.secondo(!!sola).catch(()=>null); if(!sola){ post('/api/secondo',{aperta:!!(r&&r.aperta)}); if(r&&r.aperta&&r.unico) toast('ONLY ONE MONITOR: THE WINDOW OPENS ON THIS ONE') } return }
+  if(sola) return; if(dueN&&DUE&&!DUE.closed){ DUE.close(); DUE=null; return } let p='popup,width='+Math.min(1400,screen.availWidth-80)+',height='+Math.min(900,screen.availHeight-80), uno=true;
+  try{ if('getScreenDetails' in window&&screen.isExtended){ const d=await getScreenDetails(), o=d.screens.find(s=>s!==d.currentScreen); if(o){ uno=false; p=`popup,left=${o.availLeft},top=${o.availTop},width=${o.availWidth},height=${o.availHeight}` } } }catch(e){ uno=false }
+  DUE=window.open('/secondo','scn_secondo',p); if(!DUE) toast('THE BROWSER BLOCKED THE WINDOW: ALLOW IT AND TRY AGAIN'); else if(uno) toast('DRAG THE NEW WINDOW TO YOUR OTHER MONITOR, THEN PRESS F') }
+$('#bDue').onclick=()=>{ click(1500,.02); dueApri(false) }; window.addEventListener('pagehide',()=>{ if(DUE&&!DUE.closed) DUE.close() });
+setInterval(()=>{ if(dueN&&!RP.name&&selBox!==dueSel){ dueSel=selBox; if(selBox>=0) secInvia() } },200);
 /* (5.34) contagocce del bianco neutro: nel pannello R e, per tutto il rullino, sull'anteprima della pellicola */
 const neuDice=m=> m[0]==='neutro'? (m[1]<=.6? 'IT IS ALREADY NEUTRAL' : m[2]<=1.5? 'NEUTRAL: THE COLOUR CAST IS GONE' : 'COLOUR CAST REDUCED: IT IS TOO STRONG TO GO AWAY COMPLETELY')
   : ({bn:'BLACK AND WHITE: THERE IS NO COLOUR TO CORRECT', pieno:'THAT POINT IS BURNT OUT: CLICK ON A WHITE THAT IS A LITTLE DARKER', nero:'THAT POINT IS TOO DARK: CLICK ON A WHITE OR A GREY', fuori:'CLICK INSIDE THE PHOTO'})[m[1]];

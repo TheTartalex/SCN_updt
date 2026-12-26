@@ -1753,6 +1753,12 @@ class Worker(threading.Thread):
         F = getattr(self, 'film', None)
         if F: self._show_film_preview(F['arr'], F['mx'], F['plan'], F['pdpi'], live=True, restyle=True)
 
+    def do_zona(self, area, dpi, q, pv):
+        """(5.34) una zona del vetro letta nitida per il secondo monitor: solo da guardare, niente file nell'archivio. area = x, y, w, h in pollici"""
+        self.say('busy', on=True, text=f'Reading the zone at {int(dpi)} dpi…', total=1); self._dpi_img = None
+        img = self.scan(int(dpi), *area, color=True); d = float(self._dpi_img or dpi)
+        self.say('zona', img=img, q=q, dpi=round(d), pv=pv); self.say('status', text=f'Zone read at {round(d)} dpi: it is on the second screen.')
+
     def do_espelli(self):
         """(5.34) EJECT, dal caricatore di uno scanner per pellicola"""
         import caricatore
@@ -5336,6 +5342,7 @@ def rest_tile(name, p, d):
             k = min(1.0, 1600.0 / max(L['g'].shape[:2])); rz = lambda z: z if k >= 1 else cv2.resize(z, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
             fondo = esperto._fondo(rz(rd), rz(L['a']))
     H, W = L['g'].shape[:2]; n = lambda k, v: float(d[k]) if isinstance(d.get(k), (int, float)) and math.isfinite(d[k]) else float(v)
+    if d.get('rel'): d = dict(d, x=n('x', 0) * W, y=n('y', 0) * H, w=n('w', 1) * W, h=n('h', 1) * H)      # (5.34) il secondo monitor chiede in parti della foto
     x0, y0 = int(np.clip(n('x', 0), 0, W - 1)), int(np.clip(n('y', 0), 0, H - 1))
     x1, y1 = int(np.clip(math.ceil(n('x', 0) + n('w', W)), x0 + 1, W)), int(np.clip(math.ceil(n('y', 0) + n('h', H)), y0 + 1, H))
     sc = min(1.0, float(np.clip(n('max', 2000), 200, 3000)) / max(x1 - x0, y1 - y0)); m = int(math.ceil(48 / sc))     # un po' di bordo: rumore e nitidezza guardano i vicini
