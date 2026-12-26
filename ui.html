@@ -1922,6 +1922,7 @@ header .ubtn:focus-visible,header .tabs button:focus-visible{outline:0!important
 .cside .xdet{height:190px;overflow:hidden;background:var(--g1,#1b1b1a);cursor:grab;position:relative}.cside .xdet:active{cursor:grabbing}.cside .xdet img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);user-select:none;image-rendering:auto}
 #cmpSide #xpFilP{width:100%}
 #cmpView.pesca,#cmpView.pesca *{cursor:crosshair!important}
+#ov.neu,#ov.neu *{cursor:crosshair!important}.xneu{margin-bottom:8px}.xneu .li,#fNeu .li{width:13px;height:13px;margin-right:6px;vertical-align:-2px}#fNeu{margin-left:4px}#fNeu.on{background:var(--acc);color:#fff}
 #cmpSide .oseg button{min-width:0;padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #cmpSide #xpAiB{width:100%}
 /* (5.33) ANIMATION: il palco a sinistra (vista, comandi, pellicola), al centro la stessa colonna di PHOTOS (schermo, righe, la misura e la velocita', i tasti),
@@ -2314,7 +2315,7 @@ body.anim.anedita #anOut{display:none!important}body.anim.anedita main{grid-temp
   <main>
     <section class="bedwrap">
       <i class="reg a"></i><i class="reg b"></i><i class="reg c"></i><i class="reg d"></i>
-      <div class="mhead hbar" style="padding-left:18px"><b>Glass</b><span class="t tm hmeta" id="bedMm">216 × 297 mm</span><div class="htools"><button class="lbtn" id="bPick" title="Click a photo on the preview: SCN finds its edges by itself"><svg class="li" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="square" stroke-linejoin="miter"><path d="M9 15V6h3v6h3v1h3v2h2v4l-2 3h-8L5 18l2-2 2 1.5z"/><path d="M10.5 1.5v2M6.5 3l1.2 1.6M14.5 3l-1.2 1.6" stroke="var(--acc,#e6332a)"/></svg>CLICK A PHOTO</button><button class="lbtn htool" id="bLente" title="Magnifier on the preview (press L, or hold Z) · mouse wheel: zoom"><svg class="li" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter"><rect x="3" y="3" width="12" height="12"/><path d="M15 15l6.5 6.5" stroke-width="3.2"/></svg><span class="hl">loupe</span><kbd>L</kbd></button></div></div>
+      <div class="mhead hbar" style="padding-left:18px"><b>Glass</b><span class="t tm hmeta" id="bedMm">216 × 297 mm</span><div class="htools"><button class="lbtn" id="bPick" title="Click a photo on the preview: SCN finds its edges by itself"><svg class="li" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="square" stroke-linejoin="miter"><path d="M9 15V6h3v6h3v1h3v2h2v4l-2 3h-8L5 18l2-2 2 1.5z"/><path d="M10.5 1.5v2M6.5 3l1.2 1.6M14.5 3l-1.2 1.6" stroke="var(--acc,#e6332a)"/></svg>CLICK A PHOTO</button><button class="lbtn htool" id="bEspelli" hidden title="Ejects the film or the slide from the scanner’s feeder">eject</button><button class="lbtn htool" id="bLente" title="Magnifier on the preview (press L, or hold Z) · mouse wheel: zoom"><svg class="li" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter"><rect x="3" y="3" width="12" height="12"/><path d="M15 15l6.5 6.5" stroke-width="3.2"/></svg><span class="hl">loupe</span><kbd>L</kbd></button></div></div>
       <div class="bedframe">
         <div class="origin"></div><div class="ruler-x"></div><div class="ruler-y"></div>
           <div class="fctl" id="fctl">
@@ -2447,7 +2448,7 @@ body.anim.anedita #anOut{display:none!important}body.anim.anedita main{grid-temp
               <span class="fl" title="Light and contrast of each frame">tone</span><div class="chips" data-k="autoimg"><button data-v="true" title="PER FRAME: every frame gets its own light and contrast, like a printer choosing exposure and paper grade for each photo: deepest black near black, brightest light near white, colours of the roll kept. The sliders below become a fine touch on top.">per frame</button><button data-v="false" title="WHOLE ROLL: the same light and contrast for every frame, set with the sliders below (each frame still gets its own exposure)">whole roll</button></div></div>
             <div class="fr two"><span class="fl">clean</span><div class="togs one"><button class="tog" data-k="ir" id="fDust" title="DUST, the same button as for prints. Colour film and slides: cleaning with the scanner's infrared light, when it has one. Black &amp; white (silver) film, Kodachrome or no infrared: SCN finds the dust in the picture itself and cleans it, keeping the grain, the patterns and the edges."><i class="bx"></i><b>dust</b><small id="fDustSub">keeps grain</small></button></div>
               <span class="fl">also save</span><div class="togs one"><button class="tog" data-k="lineare" id="fRawT" title="ALSO save the negative of each frame as it came off the scanner: cropped, straightened, dust removed with infrared if there was any, 16-bit linear, nothing else. For converting it yourself later. Saved next to the photo as NAME_linear.tif. 48-bit only."><i class="bx"></i><b>raw negative</b></button></div></div>
-            <div class="fr fimg"><span class="fl">image <button class="fslr" id="fSlRst" title="All image sliders back to zero">reset</button></span><div class="fsl" id="fSliders">
+            <div class="fr fimg"><span class="fl">image <button class="fslr" id="fSlRst" title="All image sliders back to zero">reset</button><button class="fslr" id="fNeu" title="EYEDROPPER: then click on the preview, on something that was white or grey. SCN sets temp and tint for the whole roll so that it is neutral"><svg class="li" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter"><path d="M14 6l4 4M12 8l4 4-8 8H4v-4z"/><path d="M16 3l5 5-3 3-5-5z" fill="currentColor"/></svg>neutral</button></span><div class="fsl" id="fSliders">
               <label class="srow" data-k="luce" data-min="-2" data-max="2" data-step="0.1" data-def="0" title="EXPOSURE in stops · double-click: back to 0"><span>exposure</span><input type="range"><output></output></label>
               <label class="srow" data-k="contrasto" data-min="0.5" data-max="2" data-step="0.05" data-def="1" title="CONTRAST, like paper grade · double-click: back to 1"><span>contrast</span><input type="range"><output></output></label>
               <label class="srow" data-k="temp" data-min="-1" data-max="1" data-step="0.05" data-def="0" title="TEMPERATURE: right = warmer, left = cooler (colour film and slides) · double-click: back to 0"><span>temp</span><input type="range" class="trk-temp"><output></output></label>
@@ -2565,7 +2566,7 @@ body.anim.anedita #anOut{display:none!important}body.anim.anedita main{grid-temp
         </div>
       </div>
       <div class="csec xp xfilm" data-sec="xfilm" id="xpFilm"><div class="csh"><b title="Click: fold / unfold">film controls</b><span class="xr"><button class="ctg off" id="xpLega" title="LINKED: when you press APPLY, these values also go to the film controls on the main page, so the next frames are scanned the same way. NOT LINKED: they are only for this frame.">not linked</button><button class="ctg off creset" id="xpFilR" title="Back to the values used for the scan">reset</button></span></div>
-        <div class="cbody"><div class="creg"><div class="rg rx" data-x="xf_luce"></div><div class="rg rx" data-x="xf_contrasto"></div><div class="rg rx" data-x="xf_temp"></div><div class="rg rx" data-x="xf_tinta"></div><div class="rg rx" data-x="xf_nitid"></div></div>
+        <div class="cbody"><div class="oseg xneu"><button data-neu title="EYEDROPPER: then click on something in the photo that was white or grey (a shirt, a wall, the border of the print). SCN sets temperature and tint so that it is neutral"><svg class="li" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter"><path d="M14 6l4 4M12 8l4 4-8 8H4v-4z"/><path d="M16 3l5 5-3 3-5-5z" fill="currentColor"/></svg>pick neutral white</button></div><div class="creg"><div class="rg rx" data-x="xf_luce"></div><div class="rg rx" data-x="xf_contrasto"></div><div class="rg rx" data-x="xf_temp"></div><div class="rg rx" data-x="xf_tinta"></div><div class="rg rx" data-x="xf_nitid"></div></div>
         <p class="cnum" id="xpFilT"></p><button class="obtn" id="xpFilP" title="Give this frame the values that the film controls on the main page have now. The main page does not change">copy from main page</button></div>
       </div>
       <div class="csec" data-sec="auto"><div class="csh"><b title="Click: fold / unfold">auto restore</b><button class="ctg" id="rpRest" title="SCN's automatic restore of faded colours and contrast: on / off">on</button></div>
@@ -2587,7 +2588,7 @@ body.anim.anedita #anOut{display:none!important}body.anim.anedita main{grid-temp
         <div class="cbody creg" id="rpRegLight"></div>
       </div>
       <div class="csec" data-sec="colour"><div class="csh"><b title="Click: fold / unfold · double-click: all of COLOUR back to 0">colour</b><button class="ctg off creset" data-g="colour" title="Temperature, tint, vibrance, saturation back to 0">reset</button></div>
-        <div class="cbody creg" id="rpRegColour"></div>
+        <div class="cbody"><div class="oseg xneu"><button data-neu title="EYEDROPPER: then click on something in the photo that was white or grey (a shirt, a wall, the border of the print). SCN sets temperature and tint so that it is neutral"><svg class="li" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter"><path d="M14 6l4 4M12 8l4 4-8 8H4v-4z"/><path d="M16 3l5 5-3 3-5-5z" fill="currentColor"/></svg>pick neutral white</button></div><div class="creg" id="rpRegColour"></div></div>
       </div>
       <div class="csec xp" data-sec="xdetail" data-chiusa><div class="csh"><b title="Click: fold / unfold">noise and sharpness</b></div>
         <div class="cbody">
@@ -3144,7 +3145,7 @@ function handle(m){
       Object.assign(S,{busy:m.busy,health:m.health,scanner:m.scanner,t0:m.t0,progress:m.progress,reviewed:m.reviewed,settings:m.settings,results:m.results||[],nomi:m.nomi||{},iptc:m.iptc||{},counter:m.counter,pending:m.pending_fronts});
       $('#ver').textContent = m.version; S.agg=m.agg; S.cond=m.cond; paintAgg(); paintCond(); if(m.update) showUpdate(m.update);
       ritMod(m.rit); selPaint();
-      S.boxes = m.boxes||[]; if(m.preview_size) S.size = m.preview_size; S.film=!!m.film_preview; S.hasRaw=!!m.has_raw; S.geo=m.film_geo||[]; S.fkind=m.fkind||null;
+      S.boxes = m.boxes||[]; if(m.preview_size) S.size = m.preview_size; S.film=!!m.film_preview; S.hasRaw=!!m.has_raw; S.geo=m.film_geo||[]; S.fkind=m.fkind||null; S.feeder=m.feeder||null;
       if(m.device){ S.device=m.device; paintDevice() }
       if(m.first_run && !$('#devm').classList.contains('on')) openDevs('first');
       if(m.preview) loadPreview(m.preview);
@@ -3161,7 +3162,7 @@ function handle(m){
     case 'progress': S.progress=[m.i,m.n]; paintProgress(); break;
     case 'preview':
       if(!m.reanalyzed){ HIST.u=[]; HIST.r=[] }
-      S.size=m.size; S.boxes=m.boxes; S.reviewed=m.reviewed; S.film=!!m.film; S.hasRaw=!!m.has_raw; S.geo=m.geo||[]; S.fkind=m.fkind||null; selBox=-1;
+      S.size=m.size; S.boxes=m.boxes; S.reviewed=m.reviewed; S.film=!!m.film; S.hasRaw=!!m.has_raw; S.geo=m.geo||[]; S.fkind=m.fkind||null; S.feeder=m.feeder||null; selBox=-1;
       loadPreview(m.ver); paintBoxes(); paintBusy(); paintDevice(); fitBed(); paintSettings(); paintFilmCtl(); setDpi(curDpi()); break;
     case 'boxes': S.boxes=m.boxes; paintBoxes(); paintBusy(); paintPick(); if(isFilm()) setDpi(curDpi()); break;
     case 'pick_hint': pickAuto=!!m.auto; paintPick(); toast('CLICK ON THE PHOTO'); break;
@@ -3263,7 +3264,7 @@ addEventListener('DOMContentLoaded',()=>{ try{ const mo=new MutationObserver(()=
 function paintBusy(){
   const b=S.busy; $('#glass').classList.toggle('busy',b);
   if(b && pickT) pickCancel(); paintPick();
-  $('#kScan').disabled=b; $('#kPrev').disabled=b; $('#kStop').disabled=!b;
+  $('#kScan').disabled=b; $('#kPrev').disabled=b; $('#kStop').disabled=!b; $('#bEspelli').hidden=!S.feeder; $('#bEspelli').disabled=b;     // (5.34) caricatori Nikon
   $('#kRescan').disabled = b || jobMode==='docs' || !S.boxes.some(x=>x.on) || !S.boxes.some(x=>x.state==='done');   // (4.57) solo dopo una scansione
   $('#kStop').classList.toggle('armed', b && S.stopping===1);
   $('#stopLbl').innerHTML = !b? 'STOP' : S.stopping===1? 'STOP<br>NOW' : S.stopping===2? 'STOPPING…' : 'STOP';
@@ -3672,6 +3673,7 @@ function lenteSet(on){
   click(on?1900:1300,.015); lenteDraw();
 }
 new MutationObserver(()=>{ if(LENS.on) lenteDraw() }).observe($('#prev'), {attributes:true, attributeFilter:['class','src']});   // (5.32) l'anteprima compare o sparisce a mouse fermo
+$('#bEspelli').onclick = () => { if(S.busy) return; clunk(); post('/api/espelli') };                                 // (5.34)
 $('#bLente').onclick = () => { LENS.temp=false; lenteSet(!LENS.on) };
 window.addEventListener('pointermove', e => { LENS.x=e.clientX; LENS.y=e.clientY; if(LENS.on) lenteDraw() }, {passive:true});
 $('#glass').addEventListener('wheel', e => {
@@ -4560,7 +4562,8 @@ function xpChiede(){ if(!xpE()) return null; const b=$('#xpDet'), f=devicePixelR
   return Object.assign({tagli:XP.tagli}, b.offsetWidth? {dett:{x:XP.dett.x,y:XP.dett.y,w:Math.round(b.clientWidth*f),h:Math.round(b.clientHeight*f)}} : {}, a||{}) }
 function xpArriva(r){ const e=r.params&&r.params.esperto; if(!e||!xpE()) return; const mio=xpE();
   if(XP.inviata){ mio.livelli=e.livelli; mio.occhi=e.occhi; XP.inviata=null; const m=r.msg;
-    if(m&&m[0]==='red_found') toast(m[2]<0? 'THE FACE FINDER IS MISSING · USE BY HAND' : m[1]? (m[1]===1? '1 RED PUPIL CORRECTED' : m[1]+' RED PUPILS CORRECTED') : m[2]? 'NO RED EYES IN THIS PHOTO' : 'NO FACE FOUND · USE BY HAND'); else if(m) toast('NO RED PUPIL THERE · CLICK IN THE MIDDLE OF IT') }
+    if(r.neutro){ if(r.neutro.film) mio.film=Object.assign({},r.neutro.film); RP.p.reg=Object.assign({},RP.p.reg,r.neutro.reg); rpRegPaint(); rpXPaint() }      // (5.34)
+    if(m&&m[0].startsWith('neutro')) toast(neuDice(m),4200); else if(m&&m[0]==='red_found') toast(m[2]<0? 'THE FACE FINDER IS MISSING · USE BY HAND' : m[1]? (m[1]===1? '1 RED PUPIL CORRECTED' : m[1]+' RED PUPILS CORRECTED') : m[2]? 'NO RED EYES IN THIS PHOTO' : 'NO FACE FOUND · USE BY HAND'); else if(m) toast('NO RED PUPIL THERE · CLICK IN THE MIDDLE OF IT') }
   if(!mio.tipo) mio.tipo=e.tipo; if(r.reg){ XP.reg=r.reg; if(!mio.film){ mio.film=Object.assign({},e.film); if(RP.p0&&RP.p0.esperto&&!RP.p0.esperto.film) RP.p0.esperto.film=Object.assign({},e.film) } rpXPaint() } XP.hin=r.hist_in; XP.hout=r.hist||null; XP.ret=r.retino||0;
   { const h=XP.hout&&XP.hout.l, t=h? h.reduce((a,b)=>a+b,0)||1 : 1; $('#xpClip').classList.toggle('perso', !!h&&(h[0]/t>.02||h[h.length-1]/t>.02)) }   // un quadratino rosso: qualcosa e' nero o bianco pieno
  
@@ -4568,7 +4571,7 @@ function xpArriva(r){ const e=r.params&&r.params.esperto; if(!e||!xpE()) return;
   xpPaint() }
 function xpFa(a){ if(!xpE()) return; click(1500,.02); XP.azione=a; RP.dirty=true; clearTimeout(RP.t); rpTry() }
 function xpPesca(a){ XP.pesca=a; const v=$('#cmpView'); if(!v) return; v.classList.toggle('pesca', !!a); $('#xpPick').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.a===a));
-  $('#xpDetP button').classList.toggle('on', a==='dett'); $('#xpEye').classList.toggle('on', a==='occhio'); if(a){ RP.tool=''; v.classList.remove('tool'); $('#rpTool').querySelectorAll('button').forEach(b=>b.classList.toggle('on', !b.dataset.t)); cmpModeSet('after') } }
+  document.querySelectorAll('#cmpSide [data-neu]').forEach(b=>b.classList.toggle('on', a==='neutro')); $('#xpDetP button').classList.toggle('on', a==='dett'); $('#xpEye').classList.toggle('on', a==='occhio'); if(a){ RP.tool=''; v.classList.remove('tool'); $('#rpTool').querySelectorAll('button').forEach(b=>b.classList.toggle('on', !b.dataset.t)); cmpModeSet('after') } }
 function xpPaint(){ const e=xpE(); if(!e) return; document.querySelectorAll('.xch button').forEach(b=>b.classList.toggle('on', b.dataset.c===XP.can)); const L=e.livelli[XP.can];
   $('#xpLevN').querySelectorAll('input').forEach(i=>{ if(document.activeElement!==i) i.value= i.dataset.i==='1'? (+L[1]).toFixed(2) : Math.round(L[+i.dataset.i]) });
   $('#xpLevR').classList.toggle('off', XP_CH.every(c=>''+e.livelli[c]===''+XP_L0)); $('#xpCurR').classList.toggle('off', XP_CH.every(c=>''+e.curve[c]===''+XP_C0));
@@ -4641,6 +4644,17 @@ $('#xpClip').onclick=()=>{ if(!xpE()) return; click(1500,.02); XP.tagli=!XP.tagl
 $('#xpCurP').onclick=e=>{ const b=e.target.closest('button'); if(!b||!xpE()) return; click(1500,.02); xpE().curve[XP.can]=({s1:[[0,0],[64,54],[192,202],[255,255]],s2:[[0,0],[64,42],[192,214],[255,255]],su:[[0,0],[118,148],[255,255]],giu:[[0,0],[138,108],[255,255]]})[b.dataset.p]; XP.sel=-1; xpPaint(); rpChange() };
 $('#xpPick').onclick=$('#xpDetP').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; click(1500,.02); xpPesca(XP.pesca===b.dataset.a? '' : b.dataset.a) };
 $('#xpEye').onclick=()=>{ click(1500,.02); xpPesca(XP.pesca==='occhio'? '' : 'occhio') };
+/* (5.34) contagocce del bianco neutro: nel pannello R e, per tutto il rullino, sull'anteprima della pellicola */
+const neuDice=m=> m[0]==='neutro'? (m[1]<=.6? 'IT IS ALREADY NEUTRAL' : m[2]<=1.5? 'NEUTRAL: THE COLOUR CAST IS GONE' : 'COLOUR CAST REDUCED: IT IS TOO STRONG TO GO AWAY COMPLETELY')
+  : ({bn:'BLACK AND WHITE: THERE IS NO COLOUR TO CORRECT', pieno:'THAT POINT IS BURNT OUT: CLICK ON A WHITE THAT IS A LITTLE DARKER', nero:'THAT POINT IS TOO DARK: CLICK ON A WHITE OR A GREY', fuori:'CLICK INSIDE THE PHOTO'})[m[1]];
+$('#cmpSide').addEventListener('click',e=>{ const b=e.target.closest('[data-neu]'); if(!b||!xpE()) return; click(1500,.02); const on=XP.pesca!=='neutro'; xpPesca(on? 'neutro' : ''); if(on) toast('CLICK ON SOMETHING WHITE OR GREY IN THE PHOTO') });
+let NEU=false; function neuSet(on){ NEU=on; $('#fNeu').classList.toggle('on',on); $('#ov').classList.toggle('neu',on) }
+$('#fNeu').onclick=e=>{ e.preventDefault(); e.stopPropagation(); if(S.busy) return toast('wait for the current job to finish'); if(!S.film||prevVer===0) return toast('DO A PREVIEW OF THE FILM FIRST'); click(1500,.02); neuSet(!NEU); if(NEU) toast('CLICK ON SOMETHING WHITE OR GREY IN THE PREVIEW') };
+$('#ov').addEventListener('pointerdown', async e=>{ if(!NEU||e.button!==0) return; e.preventDefault(); e.stopImmediatePropagation(); const b=$('#ov').getBoundingClientRect(), x=(e.clientX-b.left)/b.width, y=(e.clientY-b.top)/b.height; neuSet(false);
+  let r=null; try{ r=await (await fetch('/api/neutro',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({x,y})})).json() }catch(_){ }
+  if(!r) return toast('NO ANSWER FROM THE APP'); if(!r.ok) return toast(neuDice(['neutro_no',r.error])||'DO A PREVIEW OF THE FILM FIRST',4200);
+  const ug=S.settings.temp===r.temp&&(S.settings.tinta||0)===r.tinta; setSl('temp',r.temp); setSl('tinta',r.tinta); click(2300,.02); toast(neuDice(['neutro',ug?0:9,r.oltre?9:0]),4200) }, {capture:true});
+window.addEventListener('keydown', e=>{ if(e.key==='Escape'&&NEU){ e.stopImmediatePropagation(); neuSet(false) } }, {capture:true});
 $('#cmpSide').addEventListener('click',e=>{ const b=e.target.closest('[data-az]'); if(b) xpFa({azione:b.dataset.az}) });
 $('#cmpView').addEventListener('click',e=>{ if(!XP.pesca||!xpE()||e.target.closest('.cmode')) return; const b=$('#cmpW').getBoundingClientRect(); if(!b.width) return; const x=(e.clientX-b.left)/b.width, y=(e.clientY-b.top)/b.height; if(x<0||y<0||x>1||y>1) return;
   if(XP.pesca==='dett'){ XP.dett={x,y}; xpPesca(''); click(1500,.02); rpTry() } else { const a=XP.pesca; if(a!=='occhio') xpPesca(''); xpFa({azione:a,x,y}) } });

@@ -251,6 +251,21 @@ def contagocce(img, x, y, e, cosa):
         for k, c in enumerate('bgr'): e['livelli'][c][1] = round(float(np.clip(math.log(t[k]) / math.log(m), 0.2, 5.0)), 2)
 
 
+def neutro_qui(rende, v, lim, fine=0.15):
+    """(5.34) i due valori (temperatura, tinta) entro +-lim che rendono grigio un punto. rende(v) -> (a, b) di Lab con quei valori"""
+    v = np.array(v, np.float64); c = np.array(rende(v), np.float64); buono = (float(np.hypot(*c)), v.copy())
+    for _ in range(10):
+        if buono[0] < fine: break
+        J = np.empty((2, 2))
+        for k in (0, 1):
+            d = np.zeros(2); d[k] = lim * 0.08 * (-1 if v[k] > 0 else 1); J[:, k] = (np.array(rende(v + d)) - c) / d[k]
+        passo = np.linalg.lstsq(J, -c, rcond=None)[0]; n = np.clip(v + passo, -lim, lim)
+        if np.allclose(n, v, atol=lim * 1e-4): break
+        v = n; c = np.array(rende(v), np.float64)
+        if np.hypot(*c) < buono[0]: buono = (float(np.hypot(*c)), v.copy())
+    return buono[1], buono[0]
+
+
 # ---------------------------------------------------------------- occhi rossi
 def _rossezza(f):
     b, g, r = f[..., 0], f[..., 1], f[..., 2]; m = np.maximum(g, b)

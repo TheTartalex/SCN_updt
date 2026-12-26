@@ -330,8 +330,13 @@ class Hub:
                         results=self.results[:60], contrast=self.contrast, reviewed=self.reviewed,
                         t0=self.job_t0, pending_fronts=len(self.fronts()), device=self.device_json(),
                         first_run=not self.state.get('setup_done'), film_preview=self.film_live,
-                        has_raw=self.preview_raw is not None, film_geo=self.film_geo, fkind=getattr(self, 'film_kind', None),
+                        has_raw=self.preview_raw is not None, film_geo=self.film_geo, fkind=getattr(self, 'film_kind', None), feeder=self.feeder(),
                         nomi=core.nomi_load(), iptc=__import__('iptc').segnate(), rit=rit_json(), layout=LY.public_info(), update=dict(UPDATE) or None, agg=agg_json(), cond=cond_json())                         # (5.29) versione nuova                                                        # (5.03) i nomi dell'archivio per la pagina
+
+    def feeder(self):
+        """(5.34) sul vetro c'e' la pellicola del caricatore di uno scanner per pellicola: 'striscia', 'diapo' o None"""
+        car = (getattr(self.worker, 'film', None) or {}).get('car') if self.film_live else None
+        return car['tipo'] if car and car.get('espelle') else None
 
     def device_json(self):
         sc = self.state.get('scanner') or {}; info = self.info()
@@ -580,6 +585,22 @@ class Hub:
                                           source=src[0] if src else None, src_dpi=src[1] if src else None)))
         self.source = None
 
+    def cmd_neutro(self, x, y):
+        """(5.34) CONTAGOCCE sull'anteprima della pellicola: il punto toccato (0-1) doveva essere bianco o grigio -> temp e tint per tutto il rullino"""
+        import film, numpy as np
+        F = getattr(self.worker, 'film', None)
+        if self.busy or not self.film_live or not F: return {'error': 'nopreview'}
+        arr, pl = F['arr'], F['plan']; st = pl.get('stats'); H, W = arr.shape[:2]; px, py = float(x) * W, float(y) * H; r = max(1, int(F['pdpi'] / 25.4 * .15))
+        if st is None or pl.get('kind') == 'bn': return {'error': 'bn' if pl.get('kind') == 'bn' else 'nopreview'}
+        i = next((k for k, f in enumerate(pl['frames']) if cv2.pointPolygonTest(np.float32(f['corners']), (px, py), False) >= 0), None)
+        if i is None: return {'error': 'fuori'}
+        lin = lambda a: film.linearize(film.fix_endian(np.ascontiguousarray(a)).astype(np.float32) / F['mx'], pl['gamma'])
+        v = lin(arr[max(0, int(py) - r):int(py) + r + 1, max(0, int(px) - r):int(px) + r + 1]).reshape(-1, 3).mean(0); s = film.frame_stats(st, i)
+        if v.max() > .985 and s['kind'] == 'diapo': return {'error': 'pieno'}
+        au = film.measure_auto(film._inner(lin(film.extract_patch(arr, np.array(pl['frames'][i]['corners']))[0])), s) if core.FILM.get('autoimg') else None
+        t, ti = film.neutro_qui(v, s, float(core.FILM.get('contrasto', 1.0) or 1.0), au); q = lambda k: round(max(-1.0, min(1.0, k)) * 20) / 20
+        return {'ok': True, 'temp': q(t), 'tinta': q(ti), 'oltre': max(abs(t), abs(ti)) > 1.05}
+
     def cmd_rescan(self):
         """(4.57) RESCAN: le stesse foto (i riquadri sul vetro, come sono adesso) scansionate di nuovo, senza preview"""
         if self.busy: return
@@ -603,6 +624,11 @@ class Hub:
     def cmd_film_reanalyze(self, job='film_reanalyze'):
         if self.busy or not self.film_live: return
         self.set_busy(True); self.worker.jobs.put((job, {}))
+
+    def cmd_espelli(self):
+        """(5.34) EJECT: la pellicola o la diapositiva esce dal caricatore"""
+        if self.busy or not self.feeder(): return
+        self.set_busy(True); self.worker.jobs.put(('espelli', {}))
 
     def cmd_stop(self):
         if not self.busy: return
@@ -637,6 +663,8 @@ class Hub:
         elif kind == 'step':
             b = self.boxes[kw['idx']]; b['state'] = 'doing'
             self.push('box_state', idx=kw['idx'], state='doing')
+            if kw.get('n', 0) > self.progress[1]:                    # (5.34) il caricatore di diapositive: quante sono si scopre strada facendo
+                self.progress = (self.progress[0], kw['n']); self.push('progress', i=self.progress[0], n=self.progress[1])
             self.set_status(kw['text'])
         elif kind == 'done_one':
             if 0 <= kw['idx'] < len(self.boxes):
@@ -741,7 +769,7 @@ class Hub:
         if kw.get('film') and kw.get('restyle'):
             self.push('preview', ver=self.preview_ver, size=self.preview_size, boxes=self.boxes_json(), contrast=True,
                       reviewed=self.reviewed, film=self.film_live, has_raw=self.preview_raw is not None, geo=self.film_geo,
-                      fkind=self.film_kind, reanalyzed=True, restyle=True)
+                      fkind=self.film_kind, reanalyzed=True, restyle=True, feeder=self.feeder())
             return
         if kw.get('film'):
             with self.lock:
@@ -772,7 +800,7 @@ class Hub:
                                 + '. Drag a box to move it (Shift: all), arrows to fine-tune, then SCAN.')
             self.push('preview', ver=self.preview_ver, size=self.preview_size, boxes=self.boxes_json(), contrast=True,
                       reviewed=self.reviewed, film=self.film_live, has_raw=self.preview_raw is not None, geo=self.film_geo,
-                      fkind=self.film_kind, reanalyzed=bool(kw.get('reanalyzed')))
+                      fkind=self.film_kind, reanalyzed=bool(kw.get('reanalyzed')), feeder=self.feeder())
             return
         self.film_live = False
         with self.lock:
@@ -2119,6 +2147,7 @@ class Handler(BaseHTTPRequestHandler):
             elif p == '/api/scan': h.cmd_scan()
             elif p == '/api/rescan': h.cmd_rescan()
             elif p == '/api/stop': h.cmd_stop()
+            elif p == '/api/espelli': h.cmd_espelli()
             elif p == '/api/lingua':                         # (5.32) la bandierina in alto
                 import lingua; lingua.scegli(data.get('lingua'))
             elif p == '/api/settings':
@@ -2240,6 +2269,8 @@ class Handler(BaseHTTPRequestHandler):
                 h.cmd_film_reanalyze()
             elif p == '/api/pick':
                 return self._send(200, h.cmd_pick(data.get('x', 0), data.get('y', 0)))
+            elif p == '/api/neutro':                         # (5.34)
+                return self._send(200, h.cmd_neutro(_num(data.get('x'), 0), _num(data.get('y'), 0)))
             elif p == '/api/boxes':
                 if h.busy: return self._send(409, {'error': 'busy'})
                 nb = []

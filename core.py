@@ -651,7 +651,7 @@ class Worker(threading.Thread):
             # dopo una pausa molti scanner spengono la lampada: la prima passata include il riscaldamento
             limit += 90
             self.say('status', text='The scanner is getting ready (after a pause the lamp can take up to 60 s)…')
-        for attempt in range(5):
+        for attempt in range(1 if getattr(self, '_una', False) else 5):          # (5.34) _una: una prova sola (oltre la fine della pellicola)
             if self.cancel.is_set(): raise Cancelled()
             try:
                 img = self._scan_once(dpi, x, y, w, h, path, color, limit, backend)
@@ -819,7 +819,8 @@ class Worker(threading.Thread):
             p = subprocess.Popen([py, os.path.join(HERE, 'scan_proc.py'), str(int(dpi)), f'{x:.4f}', f'{y:.4f}', f'{w:.4f}', f'{h:.4f}',
                                   '1' if color else '0', out, backend or CFG.get('backend', 'wia'), (dev_id or CFG.get('id')) or ''],
                                  stdout=ef, stderr=ef, env=dict(os.environ, PYTHONUTF8='1', PYTHONIOENCODING='utf-8', SCN_STOP=ff, SCN_SCANNER='' if dev_id else str(CFG.get('name') or ''),
-                                                                **({'SCN_BITS16': '1'} if getattr(self, '_want16', False) else {})),
+                                                                **({'SCN_BITS16': '1'} if getattr(self, '_want16', False) else {}),
+                                                                **({'SCN_FOTOGRAMMA': json.dumps(self._fotogramma)} if getattr(self, '_fotogramma', None) else {})),
                                  creationflags=NOWIN)
             self.proc = p; t0 = time.time(); warned = False; warned_stop = False; t_stop = 0; sa = si_ferma(backend or CFG.get('backend', 'wia'))
             remoto = (backend or CFG.get('backend')) == 'remoto'; detto = ''
@@ -1183,6 +1184,7 @@ class Worker(threading.Thread):
             self.say('status', text=FILM_FOLDER_MSG); self.guida_cartella('film')
             return
         mode = FILM.get('supporto')
+        if CFG.get('backend') == 'sane' and mode == 'auto' and str(CFG.get('id')).startswith('coolscan'): return self.film_sane()     # (5.34) fa solo pellicola
         if CFG.get('backend') in ('escl', 'sane', 'remoto') and mode == 'auto': mode = 'stampe'   # rete / SANE: stampe (pellicola: scegli FILM)
         tried = False
         if mode == 'auto' and getattr(self, '_auto_last', None) == 'film' and self._auto_can():      # (5.33)
@@ -1278,6 +1280,9 @@ class Worker(threading.Thread):
 
     def film_sane(self):
         """Pellicola con un driver universale SANE: tutta l'area pellicola in 16 bit, poi la solita ricerca dei fotogrammi."""
+        import caricatore                                    # (5.34) Nikon Coolscan: strisce, rullini e diapositive dal caricatore
+        c = caricatore.apri(self, sys.modules[__name__])
+        if c: return caricatore.anteprima(self, sys.modules[__name__], c)
         dpi = int(FILM.get('dpi') or 2400)
         name = LY.film_inbox_name(f'{datetime.datetime.now():%Y%m%d_%H%M%S}')   # (5.03)
         path = os.path.join(DIR_ARRIVO_FATTE, name)
@@ -1573,9 +1578,26 @@ class Worker(threading.Thread):
             return False
         try:
             sonda = json.load(open(os.path.join(HERE, 'twain_sonda.json'), encoding='utf-8'))
-            if 'ok' in str(sonda.get('tries', {}).get('infrarosso', '')).split(' ')[0]: return 'raw'
+            pr = str(sonda.get('tries', {}).get('infrarosso', ''))
+            if 'ok' in pr.split(' ')[0]: return 'raw'
+            if pr: return self._ice_senza(py32)
         except Exception:
             pass
+        # (5.34) il canale infrarosso si chiede al driver (TWAIN 2.1) una volta per scanner: se lo da' si usa sempre, se no non si chiede piu'
+        if (st.get('ice_twain') or {}).get(film_key()) is not False: return 'raw'
+        return self._ice_senza(py32)
+
+    def _ice_nota(self, ha, got):
+        """(5.34) il driver di questo scanner ha dato l'infrarosso o no: lo si ricorda"""
+        if not got: return
+        st = load_state(); q = dict(st.get('ice_twain') or {})
+        if q.get(film_key()) is ha: return
+        q[film_key()] = ha; st['ice_twain'] = q; save_state(st); log_line(f'infrarosso dal driver di {film_key()}: {"si" if ha else "no"}')
+
+    def _ice_senza(self, py32):
+        """niente infrarosso dal driver: resta da imparare il Digital ICE del produttore, o si pulisce senza"""
+        import subprocess
+        st = load_state()
         # La finestra Epson Scan per "imparare" ICE lascia lo scanner bloccato (GeneralFailure) se viene chiusa o non finisce:
         # non la apro piu' da sola durante una scansione. Si scansiona senza infrarosso e lo dico chiaramente.
         if not os.environ.get('SCN_LEARN_ICE'):
@@ -1719,7 +1741,9 @@ class Worker(threading.Thread):
         import film
         F = getattr(self, 'film', None)
         if not F: return
-        F['plan'] = film.analyze(F['arr'], F['mx'], F['pdpi'], FILM.get('tipo', 'auto'), gamma=F.get('gamma', film.GAMMA_EPSON), force=film_force())
+        if F.get('car'):                                     # (5.34) dal caricatore: il foglio di provini si rifa'
+            import caricatore; caricatore.piano(film, F, FILM.get('tipo', 'auto'), film_force())
+        else: F['plan'] = film.analyze(F['arr'], F['mx'], F['pdpi'], FILM.get('tipo', 'auto'), gamma=F.get('gamma', film.GAMMA_EPSON), force=film_force())
         self._roll_lock(F['plan'])
         F['pv'] = int(time.time() * 1000)
         self._show_film_preview(F['arr'], F['mx'], F['plan'], F['pdpi'], live=True, reanalyzed=True)
@@ -1728,6 +1752,12 @@ class Worker(threading.Thread):
         """Profilo cambiato: rifaccio solo l'anteprima in positivo, i riquadri restano come li hai sistemati."""
         F = getattr(self, 'film', None)
         if F: self._show_film_preview(F['arr'], F['mx'], F['plan'], F['pdpi'], live=True, restyle=True)
+
+    def do_espelli(self):
+        """(5.34) EJECT, dal caricatore di uno scanner per pellicola"""
+        import caricatore
+        self.say('status', text='Film feeder: ejecting…'); bene = caricatore.espelli(sys.modules[__name__])
+        self.say('status', text='Ejected. Load the next film or slides and press PREVIEW.' if bene else 'The scanner did not eject the film: see log.txt.', **({} if bene else {'kind_': 'warn'}))
 
     def do_film_scan(self, boxes, dpi):
         """Una passata ad alta risoluzione per ogni fotogramma scelto: i dpi valgono per la FOTO, non per tutto il porta-pellicola."""
@@ -1785,12 +1815,13 @@ class Worker(threading.Thread):
         if FILM.get('ir') and not use_ir:
             self.say('status', text='DUST on black & white: infrared does not work on silver film, so SCN cleans the dust in software, keeping the grain.')
         ir_mode = False
-        if use_ir:
+        if use_ir and F.get('car'): use_ir = bool(F['car']['ir'])          # (5.34) il Coolscan legge l'infrarosso nella stessa passata
+        elif use_ir:
             ir_mode = self._ice_mode(F['py32'])
             if not ir_mode:
                 use_ir = False
                 self.say('status', text='DUST: the driver did not provide infrared, SCN cleans the dust in software, keeping the grain (details in log.txt).')
-        meta['ir'] = use_ir; meta['passate'] = P
+        meta['ir'] = use_ir; meta['passate'] = P; meta['ir_qui'] = use_ir and ir_mode != 'driver'       # (5.34) lo toglie SCN: senza canale, pulizia software
         meta['polv_sw'] = bool(FILM.get('ir')) and not use_ir      # (4.14) senza infrarosso: pulizia della polvere che rispetta la grana
         got = {}
 
@@ -1823,12 +1854,15 @@ class Worker(threading.Thread):
 
         def area_s(it):
             return ','.join(f'{v:.4f}' for v in it['area'])
-        res = self._bridge(F['py32'], base, dpi, area=[area_s(it) for it in items for _ in range(P)], on_line=on_line, ir=ir_mode)
+        if F.get('car'):                                     # (5.34)
+            import caricatore; res = caricatore.scansiona(self, sys.modules[__name__], items, dpi, base, meta, use_ir, P)
+        else: res = self._bridge(F['py32'], base, dpi, area=[area_s(it) for it in items for _ in range(P)], on_line=on_line, ir=ir_mode)
+        if ir_mode == 'raw': self._ice_nota(any(r_.get('ir') for g_ in got.values() for r_ in g_), got)        # (5.34)
         if res.get('no_comm') and not res.get('n_done'):
             raise RuntimeError(FILM_DRIVER_MSG if self._glass_ok() else NOCOMM_MSG.replace('PREVIEW', 'SCAN'))
         # fotogrammi non arrivati: uno alla volta, ognuno con il suo ponte
         for k, it in enumerate(items):
-            if it.get('ok'): continue
+            if it.get('ok') or F.get('car'): continue
             if self.cancel.is_set(): raise Cancelled()
             self.say('step', i=k + 1, n=n, idx=it['idx'], text=f'{roll} · frame {k + 1}/{n}: retrying automatically…')
             t0 = time.time()
@@ -1843,6 +1877,7 @@ class Worker(threading.Thread):
         catalog_put(roll, {'dpi_chiesti': dpi, 'tipo': kind, 'formato': plan.get('format'), 'base_pellicola': plan.get('base'),
                            'luce': exp, 'contrasto': con, **out_opts, 'gamma': plan['gamma']}, meta['frames'], append=bool(start))
         # memoria del rullino per le strisce successive (STESSO RULLINO)
+        if meta.get('fatte'): n = meta['fatte']; ok = [items[0]] * n               # (5.34) diapositive dal caricatore: quante erano lo si sa alla fine
         self.roll_ref = dict(roll=roll, next=start + n, base=plan.get('base'), stats=plan.get('stats'), crops=plan.get('crops'),
                              kind=plan.get('kind'), gamma=plan.get('gamma'))
         miss = n - len(ok)
@@ -1852,7 +1887,7 @@ class Worker(threading.Thread):
             self.say('status', text=f'{roll}: warning, asked for {dpi} dpi but the driver gave {got}. '
                                     f'See log.txt ("zona" lines) and send it over.')
             self.say('ding', ok=False); return
-        self.say('status', text=f'{roll}: {len(ok)} frames ready at {got} dpi · {ok[0].get("nota_bit") or "24 bit"}' +
+        if not (F.get('car') and res.get('fermo')): self.say('status', text=f'{roll}: {len(ok)} frames ready at {got} dpi · {ok[0].get("nota_bit") or "24 bit"}' +
                                  (f' · {miss} missing (see log.txt)' if miss else '') + ' · in ' + LY.display_path('cut_film'))   # (5.03)
         self.say('ding', ok=not miss)
 
@@ -1882,6 +1917,7 @@ class Worker(threading.Thread):
                 ira, imx, _ = film.load_raw(r['ir']); ira = film.fix_endian(ira)
                 rd0 = float(r.get('xres_img') or 0) or 2400.0
                 patch = film.ir_clean(patch, ira, pmx, imx, rd0, meta['kind'], info=ice)
+                if ice: log_line(f'pellicola, infrarosso: {ice}')
             except Exception:
                 log_line(traceback.format_exc())
         pg = float(r.get('gamma') or (F.get('gamma') if pmx > 255 and F.get('bits') == 16 else film.GAMMA_EPSON))
@@ -1917,7 +1953,8 @@ class Worker(threading.Thread):
         out16 = out16[..., ::-1]
         if not bn: out16 = colour.convert(out16, 'diapo' if meta.get('kind') == 'diapo' else 'negativo')   # spazio colore + calibrazione
         dust_sw = {}
-        if meta.get('polv_sw'):
+        if ice.get('ir_no'): ice = {}                          # (5.34) l'infrarosso vedeva la foto (argento, Kodachrome): pulizia software
+        if meta.get('polv_sw') or (meta.get('ir_qui') and not ice):
             try:
                 import restore
                 out16 = restore.dust_film(np.ascontiguousarray(out16), rdpi, info=dust_sw, neg=meta.get('kind') != 'diapo')
@@ -5228,6 +5265,7 @@ def _esperto_azioni(name, p, esp, L, sd, sf, sa, info, ctx):
         c = dict(ctx); _rest_finish(sd, sf, sa, p, L['gray'], {}, c); return c['prima']
     if az in ('auto', 'canali'): esperto.auto_livelli(prima(), sa, e, az == 'canali')
     elif az in ('nero', 'grigio', 'bianco'): esperto.contagocce(prima(), x, y, e, az)
+    elif az == 'neutro': out['msg'] = _neutro_qui(p, x, y, L, sd, sf, sa, out)
     elif az == 'occhi':
         n, o = esperto.trova_occhi(L['g']); vecchi = [q for q in e['occhi'] if not any(abs(q[0] - v[0]) + abs(q[1] - v[1]) < v[2] * 2 for v in o)]
         e['occhi'] = vecchi + o; out['msg'] = ('red_found', len(o), n)
@@ -5240,6 +5278,37 @@ def _esperto_azioni(name, p, esp, L, sd, sf, sa, info, ctx):
             if q: e['occhi'].append(q)
             else: out['msg'] = ('red_none', 0, 0)
     return out
+
+
+def _neutro_qui(p, x, y, L, sd, sf, sa, out):
+    """(5.34) CONTAGOCCE DEL BIANCO: il punto toccato doveva essere bianco o grigio. Si muovono temperatura e tinta (della pellicola, se la foto e' un
+    fotogramma, se no quelle di "colour") finche' alla fine di tutti i passaggi e' neutro; se i cursori non bastano, il resto lo fanno i livelli
+    -> ('neutro', dominante prima, dopo) o ('neutro_no', perche')"""
+    import esperto, film, restore
+    if L['gray']: return ('neutro_no', 'bn', 0)
+    H, W = sd.shape[:2]; r = max(3, round(max(H, W) / 400)); py, px = int(y * (H - 1)), int(x * (W - 1)); z = (slice(max(0, py - r), py + r + 1), slice(max(0, px - r), px + r + 1))
+    if sa[z].min() < 200: return ('neutro_no', 'fuori', 0)
+    d, f, a = esperto.a16(sd[z]), None if sf is None else esperto.a16(sf[z]), sa[z]; e = p['esperto']; q = json.loads(json.dumps(p)); qe = q['esperto']
+    for k in ('rumore', 'rumore_col', 'ai', 'nitidezza', 'retino', 'carta', 'inchiostro'): qe[k] = 0          # conta solo il colore
+    qe['occhi'] = []
+    def fine():
+        v = _rest_finish(d, f, a, q, False, {}, {'sc': .5, 'L': L}).reshape(-1, 3).astype(np.float32).mean(0) / (65535 if d.dtype == np.uint16 else 255); return v
+    def ab():
+        v = cv2.cvtColor(np.clip(fine(), 0, 1).reshape(1, 1, 3).astype(np.float32), cv2.COLOR_BGR2LAB)[0, 0]; return float(v[1]), float(v[2])
+    v0 = fine(); prima = dopo = float(np.hypot(*ab()))
+    if v0.min() < .02: return ('neutro_no', 'nero', 0)
+    if v0.max() > .992: return ('neutro_no', 'pieno', 0)              # bruciato: il suo colore non dice niente
+    if dopo > .6 and e.get('film') and L.get('reg') is not None and L['reg'].get('tipo') != 'bn':
+        def rf(v): qe['film'].update(temp=float(v[0]), tinta=float(v[1])); return ab()
+        v, dopo = esperto.neutro_qui(rf, [e['film']['temp'], e['film']['tinta']], .99); v = [round(float(k), 2) for k in v]; dopo = float(np.hypot(*rf(v))); e['film'].update(temp=v[0], tinta=v[1])
+    if dopo > .6:
+        rg = p['reg'] = dict(p.get('reg') or {}); q['reg'] = dict(rg)
+        def rr(v): q['reg'].update(temp=float(v[0]), tinta=float(v[1])); return ab()
+        v, dopo = esperto.neutro_qui(rr, [float(rg.get(k) or 0) for k in ('temp', 'tinta')], 99.0); v = [round(float(k), 1) for k in v]; dopo = float(np.hypot(*rr(v))); rg.update(temp=v[0], tinta=v[1])
+    if dopo > 1.5:                                             # dominante enorme (stampa virata, negativo non convertito): i cursori sono a fondo corsa
+        c = dict(sc=.5, L=L); _rest_finish(d, f, a, q, False, {}, c); esperto.contagocce(c['prima'], .5, .5, e, 'grigio'); qe['livelli'] = e['livelli']; dopo = float(np.hypot(*ab()))
+    out['neutro'] = {'film': e.get('film'), 'reg': {k: p['reg'].get(k, 0) for k in ('temp', 'tinta')} if p.get('reg') else {'temp': 0, 'tinta': 0}}
+    return ('neutro', round(prima, 1), round(dopo, 1))
 
 
 def _esperto_dettaglio(p, d, L, rd, rf, sd, sf, sa):
