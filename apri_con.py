@@ -73,6 +73,15 @@ def dove(app_paths='', win=(), mac=(), linux=()):
     return ''
 
 
+_TROV = [0, []]
+
+
+def trovati(sicuro=False):
+    """come trova(), ma senza rifare la ricerca ogni volta che la pagina si ridisegna"""
+    if sicuro or time.time() - _TROV[0] > 60: _TROV[:] = [time.time(), trova()]
+    return _TROV[1]
+
+
 def trova():
     """i programmi conosciuti che ci sono qui, nell'ordine in cui SCN li preferisce -> [dict(nome, path, fmt, nativi)]"""
     o = []
@@ -94,7 +103,7 @@ def conosce(path):
 def scelta(stato):
     """il programma da usare: quello scelto in SETTINGS se c'e' ancora, se no il primo che si trova -> dict o None"""
     e = stato.get('editor') if isinstance(stato.get('editor'), dict) else {}; p = e.get('path') or ''; auto = not (p and os.path.exists(p))
-    if auto: r = next(iter(trova()), None)
+    if auto: r = next(iter(trovati()), None)
     else: r = dict(nome=e.get('nome') or os.path.splitext(os.path.basename(p))[0], path=p, **conosce(p))
     if r: r = dict(r, auto=auto, proprio=r['fmt']); r['fmt'] = e['fmt'] if e.get('fmt') in EST else r['fmt']
     return r
@@ -358,6 +367,12 @@ def importa(nome, f):
         c._mask_cache.pop(nome, None)
         with c._RC_LOCK: c._RC.clear()
     c.log_line(f'{nome}: aggiornata da {f} ({g.dtype}, {g.shape[1]}x{g.shape[0]})'); return fin
+
+
+def modificate():
+    """le foto che adesso sono quelle salvate in un altro programma: si puo' tornare alla scansione"""
+    try: return sorted(e.name[:-5] for e in os.scandir(_prima()) if e.name.endswith('.json') and not e.name.startswith('.'))
+    except OSError: return []
 
 
 def modificata(nome): return os.path.exists(os.path.join(_prima(), nome + '.json'))

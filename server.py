@@ -332,7 +332,7 @@ class Hub:
                         t0=self.job_t0, pending_fronts=len(self.fronts()), device=self.device_json(),
                         first_run=not self.state.get('setup_done'), film_preview=self.film_live,
                         has_raw=self.preview_raw is not None, film_geo=self.film_geo, fkind=getattr(self, 'film_kind', None), feeder=self.feeder(), viste=len(self.viste), due=bool(self.state.get('due')), secondo=self.secondo, zona=dict(q=self.zona['q'], dpi=self.zona['dpi']) if self.zona and self.zona['pv'] == self.preview_ver else None,
-                        nomi=core.nomi_load(), iptc=__import__('iptc').segnate(), rit=rit_json(), layout=LY.public_info(), update=dict(UPDATE) or None, agg=agg_json(), cond=cond_json())                         # (5.29) versione nuova                                                        # (5.03) i nomi dell'archivio per la pagina
+                        nomi=core.nomi_load(), iptc=__import__('iptc').segnate(), rit=rit_json(), ed=ed_json(), layout=LY.public_info(), update=dict(UPDATE) or None, agg=agg_json(), cond=cond_json())                         # (5.29) versione nuova                                                        # (5.03) i nomi dell'archivio per la pagina
 
     def feeder(self):
         """(5.34) sul vetro c'e' la pellicola del caricatore di uno scanner per pellicola: 'striscia', 'diapo' o None"""
@@ -1074,6 +1074,37 @@ def rit_avvia():
             HUB.set_status(f"Preset {st['nome']}: {st['fatti'] - st['errori']} photo{'s' if st['fatti'] - st['errori'] != 1 else ''} ready." + (f" {st['errori']} not done: see log.txt." if st['errori'] else ''), 'warn' if st['errori'] else 'ok')
     ritocco.OCCUPATO = lambda: bool(HUB.busy); ritocco.FATTA[0] = fatta; ritocco.PRIMA[0] = prima; ritocco.AVVISA[0] = avvisa
     ritocco.spegni(); ritocco.riprendi()
+
+
+def nome_ok(n): return isinstance(n, str) and bool(re.fullmatch(r'CS_\d{4,}', n) or core.FILM_NOME.fullmatch(n))   # (5.34)
+
+
+def ed_json(sicuro=False):
+    """(5.34) il programma che apre le foto, per la pagina: nessun percorso da usare, solo quello che si vede"""
+    import apri_con
+    try:
+        L = apri_con.trovati(sicuro); e = apri_con.scelta(HUB.state); st = HUB.state.get('editor') or {}
+        return dict(nome=e and e['nome'], path=e and e['path'], fmt=st.get('fmt') or '', proprio=e and e['proprio'], nativi=bool(e and e.get('nativi')), auto=bool(not e or e['auto']), lista=[x['nome'] for x in L], esterne=apri_con.modificate())
+    except Exception: log_line('programma delle foto: ' + traceback.format_exc()[-300:]); return dict(nome=None, lista=[], esterne=[], fmt='', auto=True)
+
+
+def ed_avvia():
+    """(5.34) le foto salvate in Photoshop (o in un altro programma) tornano in SCN: scheda, anteprima, copie. E le risposte dei cataloghi"""
+    import apri_con, catalogo
+    def fatta(nome, p):
+        import copie; copie.sveglia()
+        make_thumb(p, nome); v = int(time.time() * 1000); card = next((x for x in HUB.results if x['name'] == nome), None)
+        try:
+            with open(os.path.join(core.DIR_ORIG, nome + '.json'), encoding='utf-8') as fh: rest = json.load(fh).get('summary') or ''   # tornata a una scansione gia' ritoccata in SCN
+        except (OSError, ValueError): rest = ''
+        if card is not None: card.update(v=v, rest=rest)
+        HUB.push('ritoccata', name=nome, v=v, rest=rest); HUB.push('editor', ed=ed_json())
+    def attendi(nome):
+        core.extras_wait(nome)
+        if film_paths(nome): HUB.worker._bg_wait()
+    dice = lambda t, k='ok': HUB.busy or HUB.set_status(t, k)
+    apri_con.FATTA[0] = fatta; apri_con.ATTENDI[0] = attendi; apri_con.DICE[0] = catalogo.DICE[0] = dice; catalogo.CAMBIA[0] = lambda: HUB.push('catalogo')
+    apri_con.guarda(); catalogo.guarda()
 
 
 def log_rows(limit=3000):
@@ -2377,6 +2408,47 @@ class Handler(BaseHTTPRequestHandler):
                     else: return self._send(400, {'error': 'bad action'})
                 except ValueError as e: return self._send(200, dict(copie.info(), ok=False, msg=str(e)))
                 return self._send(200, dict(copie.info(), ok=not msg, msg=msg))
+            elif p == '/api/editor':                                     # (5.34) SETTINGS: il programma che apre le foto. Il percorso non arriva mai dalla pagina
+                import apri_con
+                act = data.get('action'); e = dict(h.state.get('editor') or {}); msg = ''; L = apri_con.trovati(act == 'stato')
+                if act == 'usa':
+                    x = next((x for x in L if x['nome'] == data.get('nome')), None)
+                    if not x: return self._send(400, {'error': 'bad program'})
+                    e.update(path=x['path'], nome=x['nome']); e.pop('fmt', None)
+                elif act == 'auto': e = {}
+                elif act == 'fmt':
+                    if data.get('fmt') not in ('', *apri_con.EST): return self._send(400, {'error': 'bad format'})
+                    e['fmt'] = data['fmt']
+                elif act == 'scegli':
+                    got = apri_con.scegli_a_mano()
+                    if got is None: msg = 'NO SYSTEM WINDOW HERE'
+                    elif got: e = dict(path=got, nome=next((x['nome'] for x in L if os.path.normcase(x['path']) == os.path.normcase(got)), None) or os.path.splitext(os.path.basename(got))[0])
+                elif act != 'stato': return self._send(400, {'error': 'bad action'})
+                if act != 'stato' and e != (h.state.get('editor') or {}): h.state['editor'] = e; save_state(h.state)
+                j = ed_json(); h.push('editor', ed=j); return self._send(200, dict(ok=not msg, ed=j, msg=msg))
+            elif p == '/api/editor_apri':                                # (5.34) apre una o piu' foto nel programma scelto
+                import apri_con
+                nn = [n for n in dict.fromkeys(data.get('names') or []) if isinstance(n, str) and nome_ok(n) and apri_con.finita(n) and os.path.exists(apri_con.finita(n))]; e = apri_con.scelta(h.state)
+                if not nn: return self._send(200, {'ok': False, 'msg': 'NO PHOTO TO OPEN'})
+                if len(nn) > 20: return self._send(200, {'ok': False, 'msg': 'AT MOST 20 PHOTOS AT A TIME'})
+                if not e: return self._send(200, {'ok': False, 'manca': True, 'msg': 'CHOOSE THE PROGRAM FIRST'})
+                apri_con.apri(nn, e); return self._send(200, {'ok': True})
+            elif p == '/api/editor_torna':                               # (5.34) via le modifiche dell'altro programma: di nuovo la scansione
+                import apri_con, ritocco
+                n = str(data.get('name'))
+                if not nome_ok(n) or not apri_con.modificata(n): return self._send(200, {'ok': False, 'msg': 'NOTHING TO UNDO'})
+                try:
+                    apri_con.ATTENDI[0](n)
+                    with ritocco.LAVORO: f = apri_con.torna(n)
+                except Exception as x: log_line(f'{n}, ritorno: ' + traceback.format_exc()[-400:]); return self._send(200, {'ok': False, 'msg': 'NOT DONE: SEE LOG.TXT'})
+                apri_con.FATTA[0](n, f); return self._send(200, {'ok': True})
+            elif p == '/api/catalogo':                                   # (5.34) le scansioni in un catalogo di Lightroom o di LightCraft
+                import catalogo
+                act = data.get('action'); sel = [n for n in data.get('nomi') or [] if isinstance(n, str)]; k = data.get('prog') if data.get('prog') in catalogo.NOMI else None
+                if act == 'stato': return self._send(200, catalogo.stato(sel, k, data.get('cat')))
+                if act == 'scegli' and k: return self._send(200, dict(catalogo.scegli(k, 'dove' if data.get('cosa') == 'dove' else 'cat'), nuovo=data.get('cosa') == 'dove'))
+                if act == 'manda' and k: return self._send(200, catalogo.manda(k, data.get('quali'), sel, bool(data.get('nuovo')), data.get('cat'), data.get('nome'), data.get('album'), bool(data.get('retri'))))
+                return self._send(400, {'error': 'bad action'})
             elif p == '/api/modelli':
                 # (5.32) i modelli AI: scarica / controlla / ferma / elimina, e la cartella
                 import modelli
@@ -3621,7 +3693,7 @@ if __name__ == '__main__':
     HUB.status, HUB.status_kind = 'Starting: freeing the scanner…', 'warn'
     try:                                               # (5.33) i file provvisori rimasti se SCN o il PC si e' spento a meta' di una scrittura
         import upath
-        n_ = sum(upath.pulisci(d_) for d_ in {DIR_PRONTE, DIR_MINI, core.DIR_GREZZE, core.DIR_ORIG, core.DIR_REST, core.DIR_MASTER, LY.path(core.OUT, 'cut_film'), LY.path(core.OUT, 'uncut_film')})
+        n_ = sum(upath.pulisci(d_) for d_ in {DIR_PRONTE, DIR_MINI, core.DIR_GREZZE, core.DIR_ORIG, core.DIR_REST, core.DIR_MASTER, LY.path(core.OUT, 'cut_film'), LY.path(core.OUT, 'uncut_film'), LY.path(core.OUT, 'edited')})
         if n_: log_line(f'tolti {n_} file provvisori di una scrittura interrotta')
     except Exception: log_line('file provvisori: ' + traceback.format_exc()[-200:])
     log_line(f'SCN {VERSION}: server su in {time.time() - T_START:.1f} s (moduli {T_IMPORT:.1f} s · controllo copie aperte {T_PROBE:.1f} s, porte occupate: {len(_probe)})')
@@ -3673,6 +3745,8 @@ if __name__ == '__main__':
     threading.Thread(target=drops_runner, daemon=True).start()
     threading.Thread(target=deep_monitor, daemon=True).start()
     threading.Thread(target=sane_startup, daemon=True).start()
+    try: ed_avvia()                                      # (5.34) quello che si e' salvato in Photoshop con SCN chiuso entra adesso
+    except Exception: log_line('programma delle foto: ' + traceback.format_exc()[-300:])
     try: rit_avvia()                                     # (5.33) i preset di ritocco (quello delle nuove scansioni riparte sempre spento)
     except Exception: log_line('preset di ritocco: ' + traceback.format_exc()[-300:])
     HUB.ready = True
